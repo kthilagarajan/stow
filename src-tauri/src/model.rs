@@ -205,6 +205,15 @@ pub struct FileIconSet {
     pub dark: String,
 }
 
+// A common folder the sidebar offers to keep, when it exists and is not kept yet.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SuggestedFolder {
+    pub path: String,
+    pub name: String,
+    pub summary: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderResult {

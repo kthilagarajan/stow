@@ -134,6 +134,14 @@ pub async fn go_to(state: State<'_, AppState>, path: Option<serde_json::Value>) 
     Ok(state.scanner.go_to(path).await)
 }
 
+#[tauri::command(rename = "suggestedFolders")]
+pub async fn suggested_folders() -> Result<Vec<crate::model::SuggestedFolder>, String> {
+    if is_demo() {
+        return Ok(demo::demo_suggested_folders());
+    }
+    off_main(crate::suggest::suggested_folders).await
+}
+
 // The panel must run on the main thread, inside Stow, so macOS brings it to the front.
 #[tauri::command(rename = "pickFolder")]
 pub async fn pick_folder(app: AppHandle) -> Option<String> {

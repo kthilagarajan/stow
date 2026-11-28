@@ -1,8 +1,8 @@
 import type { SegmentTotals } from '@shared/segments'
 import type { Place } from '@shared/places'
-import type { ActivityTask, StorageItem } from '@shared/types'
+import type { ActivityTask, StorageItem, SuggestedFolder } from '@shared/types'
 import type { ReactNode } from 'react'
-import { Folder, Plus, TerminalSquare, Trash2, X } from 'lucide-react'
+import { Folder, FolderPlus, Plus, TerminalSquare, Trash2, X } from 'lucide-react'
 import { IconAction } from '@/components/common/ListRow'
 import { Skeleton } from '@/components/common/Skeletons'
 import { ActivityStatus } from '@/components/layout/ActivityStatus'
@@ -10,6 +10,9 @@ import { formatBytes } from '@/lib/format'
 import { shelves, type ShelfId } from '@/lib/verdicts'
 import { cn } from '@/lib/utils'
 import { BIN } from '@/lib/bin'
+
+// The sidebar offers a few at a time; Go to folder lists them all.
+const SIDEBAR_SUGGESTIONS = 3
 
 function shelfBytes(id: ShelfId, totals: SegmentTotals, items: StorageItem[], used: number): number {
   if (id === 'everything') return used
@@ -37,6 +40,9 @@ export function ShelfNav({
   onPlace,
   onAddPlace,
   onRemovePlace,
+  suggestions,
+  onSuggestion,
+  onHideSuggestion,
   onEmptyTrash
 }: {
   active: ShelfId
@@ -61,6 +67,10 @@ export function ShelfNav({
   onPlace: (place: Place) => void
   onAddPlace: () => void
   onRemovePlace: (filePath: string) => void
+  // Common folders on this Mac that are not in the sidebar yet.
+  suggestions: SuggestedFolder[]
+  onSuggestion: (folder: SuggestedFolder) => void
+  onHideSuggestion: (filePath: string) => void
   onEmptyTrash: () => void
 }) {
   const shelfShowing = !tools && !activePlace
@@ -121,6 +131,26 @@ export function ShelfNav({
                 </li>
               ))}
             </ul>
+          )}
+          {suggestions.length > 0 && (
+            <div className="mt-2">
+              <h3 className="text-mist/80 px-2.5 text-[11px] font-medium">Suggested</h3>
+              <ul className="mt-1 flex flex-col gap-1">
+                {suggestions.slice(0, SIDEBAR_SUGGESTIONS).map((folder) => (
+                  <li key={folder.path} className="group/suggestion relative">
+                    <NavButton selected={false} onClick={() => onSuggestion(folder)} title={`${folder.path}\n${folder.summary}`}>
+                      <span className="text-mist/70 grid size-6 shrink-0 place-items-center" aria-hidden>
+                        <FolderPlus className="size-3.5" />
+                      </span>
+                      <span className="text-mist min-w-0 flex-1 truncate pr-6 text-sm font-medium tracking-tight">{folder.name}</span>
+                    </NavButton>
+                    <span className="absolute top-1/2 right-0.5 -translate-y-1/2 opacity-0 transition-opacity group-hover/suggestion:opacity-100 focus-within:opacity-100">
+                      <IconAction label={`Stop suggesting ${folder.name}`} icon={X} onClick={() => onHideSuggestion(folder.path)} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </section>
       </div>

@@ -241,6 +241,10 @@ pub fn demo_icons(icons: &crate::icons::Icons, paths: &[String]) -> HashMap<Stri
     paths.iter().filter(|path| !looks_like_file(&paths::basename(path))).map(|path| (path.clone(), sample.clone())).collect()
 }
 
+pub fn demo_suggested_folders() -> Vec<crate::model::SuggestedFolder> {
+    crate::suggest::pick(HOME, Some("/Users/alex/Pictures/Screenshots"), |path| !path.ends_with("/Projects"))
+}
+
 pub fn expand_demo_home(file_path: &str) -> String {
     if let Some(rest) = file_path.strip_prefix('~') {
         format!("{HOME}{rest}")

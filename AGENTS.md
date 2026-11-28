@@ -39,7 +39,7 @@ src-tauri/     Rust: scanning, trashing, persistence, and Tauri commands.
 
 - `types.ts` holds every type that crosses the command boundary, including `StowApi`, the shape of `window.stow`.
 - `ipc.ts` lists the event names the bridge listens for (`scan:event`, `folder:update`, `update:progress`, `update:requested`, `activity:update`).
-- `segments.ts` splits the disk into the storage bar's groups. `items.ts` does the Bin bookkeeping (`applyTrash`, `addToTrash`, `clearTrash`). `version.ts` compares release versions. `listing.ts` shapes a folder listing for the window. `places.ts` keeps the sidebar's Folders list. All are pure functions with tests beside them.
+- `segments.ts` splits the disk into the storage bar's groups. `items.ts` does the Bin bookkeeping (`applyTrash`, `addToTrash`, `clearTrash`). `version.ts` compares release versions. `listing.ts` shapes a folder listing for the window. `places.ts` keeps the sidebar's Folders list and filters its suggestions. All are pure functions with tests beside them.
 
 ### Rust (`src-tauri/src`)
 
@@ -60,6 +60,7 @@ src-tauri/     Rust: scanning, trashing, persistence, and Tauri commands.
 | `updates.rs` | Checks GitHub releases for a newer version, downloads the zipped app for this chip (checked against GitHub's SHA-256), unpacks it, and on Restart to update swaps it in for the running app with a small shell script and reopens it. The repository comes from `package.json` (`repository.url`); `STOW_UPDATE_REPO` overrides it for testing. |
 | `devtools.rs` | Developer tools (Docker, npm, pnpm, Yarn, Homebrew, pip, Go, unavailable simulators): finds each one on the login shell's PATH, measures what its cleanup frees, and runs its fixed cleanup command. |
 | `demo.rs` | Demo mode (`STOW_DEMO=1`): made-up scan data built from the real catalog, used by `npm run demo` and for screenshots. It keeps its own profile and never touches files. |
+| `suggest.rs` | The common folders offered under Folders (Downloads, Desktop, the screenshot folder and others) that exist on this Mac. |
 | `volume.rs`, `icons.rs`, `assistant.rs`, `exec.rs` | Disk totals, Finder icons, Ask AI hand-off, and child-process helpers. |
 
 ### Renderer (`src/renderer/src`)

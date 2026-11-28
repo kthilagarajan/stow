@@ -226,6 +226,13 @@ export interface DevCleanResult {
 
 export type UpdateResult = { ok: true } | { ok: false; error: string }
 
+export interface SuggestedFolder {
+  path: string
+  name: string
+  // Why it is worth keeping an eye on, in a few words.
+  summary: string
+}
+
 export interface StowApi {
   meta: () => Promise<AppMeta>
   getVolume: () => Promise<VolumeInfo>
@@ -239,6 +246,8 @@ export interface StowApi {
   goTo: (filePath: string) => Promise<FolderResult>
   onFolderUpdate: (listener: (update: FolderUpdate) => void) => () => void
   pickFolder: () => Promise<string | null>
+  // Common folders on this Mac that exist, like Downloads and Desktop, for the sidebar to offer.
+  suggestedFolders: () => Promise<SuggestedFolder[]>
   info: (filePath: string) => Promise<ItemInfo | null>
   setTheme: (choice: ThemeChoice) => Promise<void>
   checkUpdate: () => Promise<UpdateInfo | null>

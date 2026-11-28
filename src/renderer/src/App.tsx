@@ -35,7 +35,7 @@ export function App() {
   const update = useUpdate()
   const activity = useActivity()
   const devTools = useDevTools()
-  const { places, add: addPlace, remove: removePlace } = usePlaces()
+  const { places, suggestions, add: addPlace, remove: removePlace, hideSuggestion } = usePlaces()
   const [shelf, setShelf] = useState<ShelfId>('everything')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [trashTargets, setTrashTargets] = useState<TrashTarget[] | null>(null)
@@ -163,6 +163,9 @@ export function App() {
             onPlace={(place) => void goTo(place.path)}
             onAddPlace={() => void addFolder()}
             onRemovePlace={removePlace}
+            suggestions={suggestions}
+            onSuggestion={(folder) => void goTo(folder.path)}
+            onHideSuggestion={hideSuggestion}
             onEmptyTrash={() => setConfirmEmpty(true)}
           />
           <main className="bg-sheet flex min-h-0 min-w-0 flex-col rounded-2xl">
@@ -235,7 +238,7 @@ export function App() {
         </div>
       </div>
       <UpdateDialog update={update} current={state.version} />
-      <GoToDialog open={goingTo} onClose={() => setGoingTo(false)} onGo={goTo} />
+      <GoToDialog open={goingTo} onClose={() => setGoingTo(false)} onGo={goTo} suggestions={suggestions} />
       <CleanToolDialog
         tool={devTools.tools?.find((entry) => entry.id === confirmTool) ?? null}
         onCancel={() => setConfirmTool(null)}

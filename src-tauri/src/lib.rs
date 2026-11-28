@@ -20,6 +20,7 @@ mod model;
 mod paths;
 mod scanner;
 mod store;
+mod suggest;
 mod updates;
 mod version;
 mod volume;
@@ -103,6 +104,7 @@ pub fn run() {
             commands::open_folder,
             commands::go_to,
             commands::pick_folder,
+            commands::suggested_folders,
             commands::info,
             commands::set_theme,
             commands::check_update,

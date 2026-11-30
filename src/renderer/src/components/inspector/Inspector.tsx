@@ -85,9 +85,9 @@ export function Inspector({
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <FileIcon src={icons[item.path]} kind={canLookInside(item.path) ? 'folder' : 'file'} />
+            <FileIcon src={icons[item.path]} kind={canLookInside(item.path) ? 'folder' : 'file'} className="compact:size-7" />
             <div className="min-w-0 pt-1">
-              <h2 className="font-display text-lg leading-tight tracking-tight break-all">{diskName(item.path, item.title)}</h2>
+              <h2 className="font-display text-lg leading-tight tracking-tight break-all compact:text-base">{diskName(item.path, item.title)}</h2>
               {tagFor(item) && <p className="text-mist mt-0.5 text-xs">{item.title}</p>}
             </div>
           </div>
@@ -100,7 +100,7 @@ export function Inspector({
         </div>
         <p className="font-mono text-sm">{formatBytes(item.bytes)}</p>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="flex flex-col gap-4 compact:gap-3">
         <p className="text-mist break-all font-mono text-[11px] leading-relaxed">{pathLabel}</p>
         {canReveal && <Metadata path={item.path} />}
         <Separator />
@@ -114,11 +114,11 @@ export function Inspector({
               <p className="text-sm leading-relaxed">{item.detail}</p>
             </TabsContent>
             <TabsContent value="inside">
-              <ul className="flex flex-col gap-2">
+              <ul className="flex flex-col gap-2 compact:gap-1">
                 {item.children.map((child) => {
                   const openable = canLookInside(child.path)
                   return (
-                  <li key={child.path} className="rounded-xl bg-fog/80 px-3 py-2">
+                  <li key={child.path} className="rounded-xl bg-fog/80 px-3 py-2 compact:rounded-lg compact:px-2.5 compact:py-1.5">
                     <div className="flex items-center gap-2">
                       <FileIcon src={icons[child.path]} kind={child.kind ?? (openable ? 'folder' : 'file')} className="size-7" />
                       <span className="min-w-0 flex-1">
@@ -229,8 +229,8 @@ function DetailCard({
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <FileIcon src={icons[path]} kind={kind ?? (canOpen ? 'folder' : 'file')} />
-            <h2 className="font-display min-w-0 pt-1 text-lg leading-tight tracking-tight break-all">{title}</h2>
+            <FileIcon src={icons[path]} kind={kind ?? (canOpen ? 'folder' : 'file')} className="compact:size-7" />
+            <h2 className="font-display min-w-0 pt-1 text-lg leading-tight tracking-tight break-all compact:text-base">{title}</h2>
           </div>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -243,7 +243,7 @@ function DetailCard({
           {measuring && bytes === 0 ? <Skeleton className="inline-block h-4 w-16 align-middle" /> : formatBytes(bytes)}
         </p>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="flex flex-col gap-4 compact:gap-3">
         <p className="text-mist break-all font-mono text-[11px] leading-relaxed">{path}</p>
         <Metadata path={path} />
         <Separator />
@@ -284,14 +284,14 @@ function Actions({
   onTrash: () => void
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="grid auto-cols-fr grid-flow-col gap-2">
+    <div className="flex flex-col gap-2 compact:gap-1.5">
+      <div className="grid auto-cols-fr grid-flow-col gap-2 compact:gap-1.5">
         {canOpen && <ActionTile icon={FolderOpen} label="Look inside" hint="Browse what this folder holds" onClick={onOpen} />}
         {canReveal && <ActionTile icon={FolderSearch} label="Reveal" hint="Reveal in Finder" onClick={onReveal} />}
         <AskButton subject={subject} />
       </div>
       {trashable && (
-        <Button variant="destructive" className="h-10 w-full" disabled={busy} onClick={onTrash}>
+        <Button variant="destructive" className="h-10 w-full compact:h-8" disabled={busy} onClick={onTrash}>
           <Trash2 aria-hidden />
           {busy ? 'Moving…' : `Move to ${BIN}`}
           {!busy && subject.bytes > 0 && <span className="font-mono text-xs font-normal opacity-80">{formatBytes(subject.bytes)}</span>}

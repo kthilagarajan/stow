@@ -66,7 +66,7 @@ export function FolderBrowser({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="px-4 pt-4 pb-3">
+      <div className="px-4 pt-4 pb-3 compact:px-3 compact:pt-3 compact:pb-2">
         <nav aria-label="Folder" className="flex flex-wrap items-center gap-1">
           <button
             type="button"
@@ -95,11 +95,11 @@ export function FolderBrowser({
             )
           })}
         </nav>
-        <div className="mt-3 flex items-end justify-between gap-3">
+        <div className="mt-3 flex items-end justify-between gap-3 compact:mt-2">
           <div className="flex min-w-0 items-center gap-3">
-            <FileIcon src={icons[frame.path]} kind="folder" className="size-10" />
+            <FileIcon src={icons[frame.path]} kind="folder" className="size-10 compact:size-8" />
             <div className="min-w-0">
-              <h1 className="font-display truncate text-[1.65rem] leading-none tracking-tight">{frame.label}</h1>
+              <h1 className="font-display truncate text-[1.65rem] leading-none tracking-tight compact:text-xl">{frame.label}</h1>
               {frame.measuring && frame.bytes === 0 ? (
                 <Skeleton className="mt-1 h-3 w-16" />
               ) : (
@@ -110,7 +110,7 @@ export function FolderBrowser({
           {trashable.length > 1 && <MultiHint />}
         </div>
         {!compact && <p className="text-mist mt-2 text-sm leading-relaxed">{frame.summary}</p>}
-        <search className="relative mt-3">
+        <search className="relative mt-3 compact:mt-2">
           <label htmlFor="folder-filter" className="sr-only">
             Filter folders inside {frame.label}
           </label>
@@ -123,7 +123,7 @@ export function FolderBrowser({
             placeholder="Filter by name"
             spellCheck={false}
             autoComplete="off"
-            className="border-line bg-fog/70 focus-visible:outline-harbor h-9 w-full rounded-lg border pr-3 pl-9 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="border-line bg-fog/70 focus-visible:outline-harbor h-9 w-full rounded-lg border pr-3 pl-9 text-sm compact:h-8 focus-visible:outline-2 focus-visible:outline-offset-2"
           />
         </search>
         {frame.measuring && !opening && (
@@ -141,7 +141,7 @@ export function FolderBrowser({
         )}
       </div>
       <div className="relative min-h-0 flex-1">
-        <div className={cn('h-full overflow-auto px-3 pt-1', picked.length > 1 ? 'pb-20' : 'pb-4')} {...steady.hover}>
+        <div className={cn('h-full overflow-auto px-3 pt-1 compact:px-2', picked.length > 1 ? 'pb-20' : 'pb-4')} {...steady.hover}>
           {opening ? (
             <RowSkeletons compact={compact} count={Math.min(8, Math.max(3, entries.length))} label="Measuring the next folder" />
           ) : entries.length === 0 ? (

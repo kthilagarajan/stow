@@ -3,6 +3,8 @@
 @import '@fontsource-variable/geist-mono/wght.css';
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Compact layout: App sets data-density on <html>, so dialogs in portals tighten up too. */
+@custom-variant compact (&:where([data-density='compact'], [data-density='compact'] *));
 
 @theme inline {
   --font-display: 'Geist Variable', -apple-system, sans-serif;

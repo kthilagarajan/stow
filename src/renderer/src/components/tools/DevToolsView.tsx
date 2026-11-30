@@ -27,9 +27,9 @@ export function DevToolsView({
 
   return (
     <>
-      <div className="px-4 pt-4 pb-3">
+      <div className="px-4 pt-4 pb-3 compact:px-3 compact:pt-3 compact:pb-2">
         <div className="flex items-end justify-between gap-3">
-          <h1 className="font-display text-[1.65rem] leading-none tracking-tight">Developer tools</h1>
+          <h1 className="font-display text-[1.65rem] leading-none tracking-tight compact:text-xl">Developer tools</h1>
           <button type="button" disabled={checking} onClick={onCheck} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
             <RefreshCw className={checking ? 'animate-spin motion-reduce:animate-none' : undefined} aria-hidden />
             {checking ? 'Checking…' : 'Check again'}
@@ -43,13 +43,13 @@ export function DevToolsView({
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">
         <ScrollArea className="h-full">
-          <div className="px-3 pb-4">
+          <div className="px-3 pb-4 compact:px-2 compact:pb-2">
             {!tools ? (
               <RowSkeletons compact={compact} count={5} label="Checking developer tools" />
             ) : (
               <>
                 {found.length === 0 && <p className="text-mist px-1 py-6 text-center text-sm">None of these tools are on this Mac.</p>}
-                <ul className="flex flex-col gap-1.5">
+                <ul className="flex flex-col gap-1.5 compact:gap-0.5">
                   {found.map((tool, index) => (
                     <ListRow
                       key={tool.id}

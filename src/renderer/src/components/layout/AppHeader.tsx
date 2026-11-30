@@ -53,7 +53,7 @@ export function AppHeader({
         <img data-tauri-drag-region src={mark} alt="" width={28} height={28} draggable={false} className="size-7" />
         <div data-tauri-drag-region className="flex min-w-0 items-baseline gap-2">
           <p data-tauri-drag-region className="font-display text-[17px] leading-none font-semibold tracking-tight">Stow</p>
-          <p data-tauri-drag-region className="text-mist truncate text-xs leading-none">What can go, and what stays</p>
+          <p data-tauri-drag-region className="text-mist truncate text-xs leading-none compact:hidden">What can go, and what stays</p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
@@ -68,7 +68,7 @@ export function AppHeader({
             <TooltipContent>Stow {update.version} is available</TooltipContent>
           </Tooltip>
         )}
-        <div className="border-line/70 bg-sheet/70 flex h-8 items-center gap-2 rounded-lg border px-3">
+        <div className="border-line/70 bg-sheet/70 flex h-8 items-center gap-2 rounded-lg border px-3 compact:h-7 compact:px-2.5">
           <HardDrive className="text-harbor size-4" aria-hidden />
           <span className="text-sm font-semibold tracking-tight">{volume?.name ?? 'Macintosh HD'}</span>
           {volume ? (
@@ -89,13 +89,13 @@ export function AppHeader({
         >
           <ThemeIcon key={theme} className="fade-in" aria-hidden />
         </IconButton>
-        <IconButton label="Compact rows" hint={compact ? 'Roomy rows' : 'Compact rows'} pressed={compact} onClick={onToggleCompact}>
+        <IconButton label="Compact layout" hint={compact ? 'Roomy layout' : 'Compact layout'} pressed={compact} onClick={onToggleCompact}>
           {compact ? <Rows4 aria-hidden /> : <Rows3 aria-hidden />}
         </IconButton>
         <p role="status" className="text-mist max-w-56 truncate pl-2 text-xs" title={note}>
           {note}
         </p>
-        <Button className="ml-1 h-8" onClick={onScan} disabled={scanning} aria-label={scanLabel}>
+        <Button className="ml-1 h-8 compact:h-7" onClick={onScan} disabled={scanning} aria-label={scanLabel}>
           <RefreshCw className={scanning ? 'motion-safe:animate-spin' : undefined} aria-hidden />
           {scanLabel}
         </Button>
@@ -121,7 +121,7 @@ function IconButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className="text-mist hover:text-ink size-8" aria-label={label} aria-pressed={pressed} onClick={onClick}>
+        <Button variant="ghost" size="icon" className="text-mist hover:text-ink size-8 compact:size-7" aria-label={label} aria-pressed={pressed} onClick={onClick}>
           {children}
         </Button>
       </TooltipTrigger>

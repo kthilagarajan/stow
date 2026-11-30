@@ -146,7 +146,7 @@ export function ItemList({
       <div className={cn('flex flex-col', compact ? 'gap-3' : 'gap-5', picked.length > 1 && 'pb-16')}>
         {groups.map((group) => (
           <section key={group.id} aria-labelledby={`group-${group.id}`}>
-            <div className="mb-2 flex items-baseline justify-between gap-3 px-1">
+            <div className="mb-2 flex items-baseline justify-between gap-3 px-1 compact:mb-1">
               <h2 id={`group-${group.id}`} className="font-display text-sm tracking-tight">
                 {group.label}
               </h2>

@@ -65,7 +65,7 @@ export function ShelfNav({
 }) {
   const shelfShowing = !tools && !activePlace
   return (
-    <nav aria-label="What to show" className="flex h-full min-h-0 flex-col rounded-2xl px-2 pb-3">
+    <nav aria-label="What to show" className="flex h-full min-h-0 flex-col rounded-2xl px-2 pb-3 compact:px-1 compact:pb-1 compact:[&_ul]:gap-0.5">
       <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
         <ul className="flex flex-col gap-1">
           {shelves.map((shelf) => (
@@ -124,7 +124,7 @@ export function ShelfNav({
           )}
         </section>
       </div>
-      <div className="mt-auto pt-4">
+      <div className="mt-auto pt-4 compact:pt-2">
         <ActivityStatus tasks={activity} />
         {emptyError && (
           <div role="alert" className="fade-in border-coral/30 bg-coral/10 mb-2 flex items-start gap-1 rounded-xl border py-2 pr-1 pl-2.5">
@@ -136,7 +136,7 @@ export function ShelfNav({
           type="button"
           onClick={onEmptyTrash}
           disabled={emptying}
-          className="border-coral/30 text-coral hover:bg-coral/10 focus-visible:outline-harbor w-full rounded-xl border px-2.5 py-2 text-left disabled:pointer-events-none disabled:opacity-40"
+          className="border-coral/30 text-coral hover:bg-coral/10 focus-visible:outline-harbor w-full rounded-xl border px-2.5 py-2 text-left compact:rounded-lg compact:py-1.5 disabled:pointer-events-none disabled:opacity-40"
         >
           <span className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-2 text-sm font-semibold tracking-tight">
@@ -147,7 +147,7 @@ export function ShelfNav({
             {trashBytes > 0 && <span className="font-mono text-[11px]">{formatBytes(trashBytes)}</span>}
           </span>
         </button>
-        {version && <p className="text-mist/70 px-2.5 pt-3 text-[11px]">Version {version}</p>}
+        {version && <p className="text-mist/70 px-2.5 pt-3 text-[11px] compact:pt-1.5">Version {version}</p>}
       </div>
     </nav>
   )
@@ -161,7 +161,7 @@ function NavButton({ selected, onClick, title, children }: { selected: boolean; 
       title={title}
       onClick={onClick}
       className={cn(
-        'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor',
+        'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left compact:gap-2 compact:rounded-lg compact:py-1 transition-[background-color,box-shadow,transform] duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor',
         selected ? 'bg-raised' : 'hover:bg-raised/60'
       )}
     >

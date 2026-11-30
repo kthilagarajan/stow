@@ -37,13 +37,13 @@ export function ShelfView({
 
   return (
     <>
-      <div className="px-4 pt-4 pb-3">
+      <div className="px-4 pt-4 pb-3 compact:px-3 compact:pt-3 compact:pb-2">
         <div className="flex items-end justify-between gap-3">
-          <h1 className="font-display text-[1.65rem] leading-none tracking-tight">{shelf.label}</h1>
+          <h1 className="font-display text-[1.65rem] leading-none tracking-tight compact:text-xl">{shelf.label}</h1>
           <MultiHint />
         </div>
         {!compact && <p className="text-mist mt-2 text-sm leading-relaxed">{shelf.instruction}</p>}
-        <search className="relative mt-3">
+        <search className="relative mt-3 compact:mt-2">
           <label htmlFor={filterId} className="sr-only">
             Filter the list
           </label>
@@ -56,14 +56,14 @@ export function ShelfView({
             placeholder="Filter by name or path"
             spellCheck={false}
             autoComplete="off"
-            className="border-line bg-fog/70 focus-visible:outline-harbor h-9 w-full rounded-lg border pr-3 pl-9 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="border-line bg-fog/70 focus-visible:outline-harbor h-9 w-full rounded-lg border pr-3 pl-9 text-sm compact:h-8 focus-visible:outline-2 focus-visible:outline-offset-2"
           />
         </search>
         {error && <p className="text-coral mt-2 text-sm leading-relaxed">{error}</p>}
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">
         <ScrollArea className="h-full">
-          <div className="px-3 pb-4">
+          <div className="px-3 pb-4 compact:px-2 compact:pb-2">
             <ItemList
               items={items}
               shelf={shelf.id}

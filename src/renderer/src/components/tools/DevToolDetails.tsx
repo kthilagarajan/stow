@@ -44,7 +44,7 @@ export function DevToolDetails({
         <h2 className="font-display text-lg leading-tight tracking-tight">{tool.name}</h2>
         {size && <p className="font-mono text-sm">{size}</p>}
       </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="flex flex-col gap-4 compact:gap-3">
         <p className="text-sm leading-relaxed">{tool.summary}</p>
         <p className="text-mist text-sm leading-relaxed">{tool.detail}</p>
         {tool.note && <p className="text-sm leading-relaxed">{tool.note}</p>}

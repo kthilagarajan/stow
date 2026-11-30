@@ -47,6 +47,11 @@ export function App() {
   const [compact, setCompact] = useCompact()
   const activeShelf = shelves.find((entry) => entry.id === shelf) ?? shelves[0]
 
+  // Compact tightens the whole window, not only the rows: components read it through the `compact:` variant.
+  useEffect(() => {
+    document.documentElement.dataset.density = compact ? 'compact' : 'roomy'
+  }, [compact])
+
   useShortcut('g', () => setGoingTo(true), { shift: true })
 
   // Switching shelves starts fresh: no folder open, nothing in the details pane.
@@ -131,18 +136,19 @@ export function App() {
           }
         />
 
-        <section className="px-5 pt-4 pb-3" aria-label="Disk">
+        <section className="px-5 pt-4 pb-3 compact:px-3 compact:pt-2.5 compact:pb-2" aria-label="Disk">
           {state.volumeError && <p className="text-coral mb-2 text-sm">{state.volumeError}</p>}
           <StorageWall
             totals={totals}
             active={shelf}
             onSelect={selectShelf}
             ready={Boolean(state.volume)}
+            compact={compact}
           />
           {state.done && <AccessNote limited={state.limited} />}
         </section>
 
-        <div className="grid min-h-0 flex-1 grid-cols-[244px_minmax(0,1fr)_332px] grid-rows-[minmax(0,1fr)] gap-3 px-3 pb-3">
+        <div className="grid min-h-0 flex-1 grid-cols-[244px_minmax(0,1fr)_332px] grid-rows-[minmax(0,1fr)] gap-3 px-3 pb-3 compact:grid-cols-[228px_minmax(0,1fr)_300px] compact:gap-2 compact:px-2 compact:pb-2">
           <ShelfNav
             active={shelf}
             onSelect={selectShelf}
@@ -168,7 +174,7 @@ export function App() {
             onHideSuggestion={hideSuggestion}
             onEmptyTrash={() => setConfirmEmpty(true)}
           />
-          <main className="bg-sheet flex min-h-0 min-w-0 flex-col rounded-2xl">
+          <main className="bg-sheet flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
             {showTools ? (
               <DevToolsView
                 tools={devTools.tools}

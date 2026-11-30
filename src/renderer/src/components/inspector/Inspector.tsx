@@ -18,6 +18,8 @@ import { formatBytes } from '@/lib/format'
 import type { PromptSubject } from '@/lib/prompt'
 import { verdicts } from '@/lib/verdicts'
 import { BIN } from '@/lib/bin'
+import { criticalNote, type CriticalNote } from '@shared/critical'
+import { CriticalWarning } from '@/components/inspector/CriticalWarning'
 
 export function Inspector({
   item,
@@ -181,6 +183,7 @@ export function Inspector({
               summary: child.summary
             }))
           }}
+          note={item.id === 'node-modules' ? null : criticalNote(item.path)}
           canOpen={canLookInside(item.path)}
           canReveal={canReveal}
           trashable={item.trashable}
@@ -250,6 +253,7 @@ function DetailCard({
         <p className="text-sm leading-relaxed">{detail || summary}</p>
         <Actions
           subject={{ title, path, bytes, verdict, summary, detail, entries }}
+          note={criticalNote(path)}
           canOpen={canOpen}
           canReveal={canReveal}
           trashable={trashable}
@@ -266,6 +270,7 @@ function DetailCard({
 
 function Actions({
   subject,
+  note,
   canOpen,
   canReveal,
   trashable,
@@ -275,6 +280,7 @@ function Actions({
   onTrash
 }: {
   subject: PromptSubject
+  note: CriticalNote | null
   canOpen: boolean
   canReveal: boolean
   trashable: boolean
@@ -297,6 +303,7 @@ function Actions({
           {!busy && subject.bytes > 0 && <span className="font-mono text-xs font-normal opacity-80">{formatBytes(subject.bytes)}</span>}
         </Button>
       )}
+      <CriticalWarning note={note} className="mt-1" />
     </div>
   )
 }

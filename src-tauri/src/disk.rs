@@ -63,6 +63,12 @@ pub struct Tree {
     pub dirs: Vec<(String, u64)>,
 }
 
+/// What a file takes on disk, counted like `du`, not its apparent length. Sparse files such as
+/// Docker.raw or a VM disk can claim the whole drive while holding far less.
+pub fn on_disk(meta: &Metadata) -> u64 {
+    meta.blocks().saturating_mul(512)
+}
+
 /// Measures like `du -k`: allocated blocks, each hard link once, symlinks not followed, one volume only.
 pub struct Walk<'a> {
     stop: &'a (dyn Fn() -> bool + Sync),
@@ -214,7 +220,7 @@ impl<'a> Walk<'a> {
                 return 0;
             }
         }
-        meta.blocks().saturating_mul(512)
+        on_disk(meta)
     }
 
     fn note(&self, error: &std::io::Error) {

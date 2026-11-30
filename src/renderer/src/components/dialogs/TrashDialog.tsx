@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { TrashTarget } from '@shared/types'
 import { buttonVariants } from '@/components/ui/button'
 import { formatBytes } from '@/lib/format'
 import { BIN } from '@/lib/bin'
+import { criticalNote } from '@shared/critical'
+import { CriticalWarning } from '@/components/inspector/CriticalWarning'
 
 export function TrashDialog({
   targets,
@@ -15,6 +17,7 @@ export function TrashDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const open = Boolean(targets && targets.length > 0)
+  const [understood, setUnderstood] = useState(false)
 
   useEffect(() => {
     const dialog = ref.current
@@ -24,12 +27,18 @@ export function TrashDialog({
     dialog.querySelector<HTMLButtonElement>('[value="cancel"]')?.focus()
   }, [open, targets])
 
+  useEffect(() => setUnderstood(false), [targets])
+
   const many = (targets?.length ?? 0) > 1
   const cautious = targets?.some((target) => target.verdict !== 'clear') ?? false
   // Keep is only offered for things inside a folder the person opened themselves, which Stow cannot vouch for.
   const unknown = targets?.some((target) => target.verdict === 'keep') ?? false
   const shown = targets?.slice(0, 8) ?? []
   const extra = (targets?.length ?? 0) - shown.length
+  const notes = (targets ?? []).map((target) => ({ target, note: criticalNote(target.path) }))
+  const critical = notes.filter((entry) => entry.note?.level === 'critical')
+  const single = notes.length === 1 ? notes[0]?.note ?? null : null
+  const blocked = critical.length > 0 && !understood
   const bytes = targets?.reduce((sum, target) => sum + (target.bytes ?? 0), 0) ?? 0
 
   return (
@@ -62,6 +71,17 @@ export function TrashDialog({
               it could be your only copy. Check it in Finder first. Until you empty the {BIN}, you can put {many ? 'them' : 'it'} back.
             </p>
           )}
+          {single && <CriticalWarning note={single} className="mt-3" />}
+          {many && critical.length > 0 && (
+            <CriticalWarning
+              note={{
+                level: 'critical',
+                title: critical.length === 1 ? `${critical[0]?.target.title} needs care` : `${critical.length} of these need care`,
+                message: critical.map((entry) => `${entry.target.title}: ${entry.note?.message}`).join(' ')
+              }}
+              className="mt-3"
+            />
+          )}
           {many ? (
             <ul className="mt-4 flex flex-col gap-1.5">
               {shown.map((target) => (
@@ -83,11 +103,22 @@ export function TrashDialog({
               <p className="mt-3 font-mono text-[11px] leading-relaxed break-all">{targets[0]?.path}</p>
             </>
           )}
+          {critical.length > 0 && (
+            <label className="mt-4 flex items-start gap-2.5 text-sm leading-relaxed">
+              <input
+                type="checkbox"
+                className="accent-coral mt-1 size-4 shrink-0"
+                checked={understood}
+                onChange={(event) => setUnderstood(event.currentTarget.checked)}
+              />
+              <span>I know what {critical.length === 1 ? 'this is' : 'these are'} and want to move {critical.length === 1 ? 'it' : 'them'} anyway.</span>
+            </label>
+          )}
           <div className="mt-6 flex justify-end gap-2">
             <button value="cancel" className={buttonVariants({ variant: 'outline' })}>
               Cancel
             </button>
-            <button value="confirm" className={buttonVariants({ variant: 'destructive' })}>
+            <button value="confirm" disabled={blocked} className={buttonVariants({ variant: 'destructive' })}>
               Move to {BIN}
             </button>
           </div>

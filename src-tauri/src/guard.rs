@@ -28,6 +28,8 @@ const NEVER_PREFIX: &[&str] = &[
     "/Library/CloudStorage",
     "/Library/Finance",
     "/Library/com.apple.appleaccountd",
+    "/.ssh",
+    "/.gnupg",
 ];
 
 const NEVER_EXACT: &[&str] = &["/Library", "/Library/Application Support", "/Library/Developer", "/Library/Containers"];
@@ -117,7 +119,7 @@ fn protected(relative: &str) -> Result<(), String> {
     if NEVER_EXACT.contains(&relative)
         || NEVER_PREFIX.iter().any(|fragment| relative == *fragment || relative.starts_with(&format!("{fragment}/")))
     {
-        return Err("Stow will not move that part of your Library.".to_string());
+        return Err(if relative.starts_with("/.") { "Stow will not move your keys." } else { "Stow will not move that part of your Library." }.to_string());
     }
     if relative.ends_with(".app") || relative.contains(".app/") {
         return Err("Stow will not uninstall an app.".to_string());
@@ -218,9 +220,11 @@ mod tests {
             "/Users/alex/Library/Group Containers/group.com.example",
             "/Users/alex/Library/Mobile Documents/com~apple~CloudDocs",
             "/Users/alex/Library/com.apple.appleaccountd",
+            "/Users/alex/.ssh",
+            "/Users/alex/.gnupg/private-keys-v1.d",
         ] {
             let error = trash_decision(path, HOME, Some(allow(Verdict::Clear))).unwrap_err();
-            assert_eq!(error, "Stow will not move that part of your Library.", "{path}");
+            assert!(error == "Stow will not move that part of your Library." || error == "Stow will not move your keys.", "{path}");
         }
         assert_eq!(
             trash_decision("/Users/alex/Applications/Notes.app", HOME, Some(allow(Verdict::Optional))).unwrap_err(),

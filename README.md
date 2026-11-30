@@ -57,7 +57,7 @@ macOS hides some folders, the Bin among them, unless an app has Full Disk Access
 
 ## Install
 
-Download the `.dmg` for your Mac from the [latest release](https://github.com/kthilagarajan/stow/releases/latest): `arm64` for Apple silicon, `x64` for Intel. Then drag Stow to Applications.
+Stow runs on Macs with Apple silicon. Download the `.dmg` from the [latest release](https://github.com/kthilagarajan/stow/releases/latest), open it, and drag Stow to Applications.
 
 Stow is signed with a Developer ID and notarized by Apple, so it opens like any other app.
 

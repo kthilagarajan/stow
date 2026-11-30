@@ -149,7 +149,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NOTES: |
-            Download the disk image for your Mac: **aarch64** for Apple silicon, **x86_64** for Intel. Open it and drag Stow to Applications.
+            Stow runs on Macs with Apple silicon. Download the disk image, open it, and drag Stow to Applications.
 
             Stow is signed and notarized by Apple, so it opens like any other app.
 

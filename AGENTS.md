@@ -39,7 +39,7 @@ src-tauri/     Rust: scanning, trashing, persistence, and Tauri commands.
 
 - `types.ts` holds every type that crosses the command boundary, including `StowApi`, the shape of `window.stow`.
 - `ipc.ts` lists the event names the bridge listens for (`scan:event`, `folder:update`, `update:progress`, `update:requested`, `activity:update`).
-- `segments.ts` splits the disk into the storage bar's groups. `items.ts` does the Bin bookkeeping (`applyTrash`, `addToTrash`, `clearTrash`). `version.ts` compares release versions. `listing.ts` shapes a folder listing for the window. `places.ts` keeps the sidebar's Folders list. All are pure functions with tests beside them.
+- `segments.ts` splits the disk into the storage bar's groups. `items.ts` does the Bin bookkeeping (`applyTrash`, `addToTrash`, `clearTrash`). `version.ts` compares release versions. `listing.ts` shapes a folder listing for the window. `places.ts` keeps the sidebar's Folders list. `detail.ts` words a folder row's own facts (what it is, what makes up its size, item count, last change) for roomy rows. All are pure functions with tests beside them.
 
 ### Rust (`src-tauri/src`)
 
@@ -53,7 +53,7 @@ src-tauri/     Rust: scanning, trashing, persistence, and Tauri commands.
 | `scanner.rs` | Streams `ScanEvent`s to the window, opens folders, moves things to the Bin, and keeps the registry of measured paths. All of its state sits behind one lock (`Inner`), including folders being measured, so there is no lock order to get wrong. |
 | `disk.rs` | `Walk`: measures folders in parallel on `rayon` pools, counted like `du -k`. Browsing has its own pool so an opened folder never waits behind the scan. |
 | `activity.rs` | The list of background work (`activity:update`). Hold a `Busy` from `Activity::begin` while work runs; the window words it in `components/layout/ActivityStatus.tsx`. |
-| `classify.rs`, `describe.rs` | Verdicts and summaries for entries found inside a folder. |
+| `classify.rs`, `describe.rs` | Verdicts and summaries for entries found inside a folder, and what a folder or file is from its contents (`folder_kind`, `file_kind`). A row whose summary only repeats its folder's (`EntryClass::generic`) gets an `EntryDetail` from the walk that measured it. |
 | `guard.rs` | `trash_decision` and the path helpers it relies on. |
 | `store.rs` | Saves the last scan and folder listings to `stow.sqlite` in the app's user data folder (`rusqlite`). `Db` queues writes on one thread; reads go through `Db::read` from a blocking task. |
 | `info.rs` | Per-item metadata for the details pane: dates (with last opened from Spotlight) and item count. |

@@ -336,7 +336,9 @@ fn parse_entries(raw: &str) -> Vec<SavedFolderEntry> {
             let bytes = entry.get("bytes").and_then(|value| value.as_u64()).unwrap_or(0);
             let kind = parse_kind(entry.get("kind").and_then(|value| value.as_str()));
             let sized = entry.get("sized").and_then(|value| value.as_bool()).unwrap_or(false);
-            Some(SavedFolderEntry { name, path, bytes, kind, sized })
+            // Listings saved before rows had details simply have none.
+            let detail = entry.get("detail").cloned().and_then(|value| serde_json::from_value(value).ok());
+            Some(SavedFolderEntry { name, path, bytes, kind, sized, detail })
         })
         .collect()
 }

@@ -45,6 +45,33 @@ pub struct SavedFolderEntry {
     pub bytes: u64,
     pub kind: EntryKind,
     pub sized: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<EntryDetail>,
+}
+
+/// The biggest thing directly inside a folder, by name exactly as it is on disk.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LargestPart {
+    pub name: String,
+    pub bytes: u64,
+}
+
+/// Facts about one row, found while it was measured. The window words them for roomy rows in place of a summary every row shares.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntryDetail {
+    // What the row looks like from its contents, such as "Rust project" or "Video".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    // Items directly inside a folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub items: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub largest: Option<LargestPart>,
+    // The newest change anywhere inside, in milliseconds since 1970.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modified: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -157,6 +184,8 @@ pub struct FolderEntry {
     #[serde(default)]
     pub chosen: bool,
     pub measured: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<EntryDetail>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -181,6 +210,8 @@ pub struct FolderListing {
 pub struct SizeUpdate {
     pub path: String,
     pub bytes: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<EntryDetail>,
 }
 
 /// `entries` is null while sizes are still arriving, and the finished list when they are not.

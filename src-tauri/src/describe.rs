@@ -88,3 +88,128 @@ pub fn describe_child(spec_id: &str, name: &str) -> String {
     }
     "A folder inside this one.".to_string()
 }
+
+/// What a folder is, judged by the names directly inside it. Project markers win over a folder that is mostly one kind of file.
+pub fn folder_kind(names: &[String]) -> Option<String> {
+    let has = |marker: &str| names.iter().any(|name| name == marker);
+    let ends = |suffix: &str| names.iter().any(|name| name.ends_with(suffix));
+    let project = if ends(".xcodeproj") || ends(".xcworkspace") {
+        Some("Xcode project")
+    } else if has("Package.swift") {
+        Some("Swift package")
+    } else if has("pubspec.yaml") {
+        Some("Flutter project")
+    } else if has("Cargo.toml") {
+        Some("Rust project")
+    } else if has("go.mod") {
+        Some("Go project")
+    } else if has("package.json") {
+        Some("JavaScript project")
+    } else if has("pyproject.toml") || has("requirements.txt") || has("setup.py") || has("Pipfile") {
+        Some("Python project")
+    } else if has("Gemfile") {
+        Some("Ruby project")
+    } else if has("pom.xml") || has("build.gradle") || has("build.gradle.kts") {
+        Some("Java project")
+    } else if has("composer.json") {
+        Some("PHP project")
+    } else if has("CMakeLists.txt") {
+        Some("C or C++ project")
+    } else if has(".git") {
+        Some("Git repository")
+    } else {
+        None
+    };
+    if let Some(project) = project {
+        return Some(project.to_string());
+    }
+    mostly(names).map(str::to_string)
+}
+
+/// What a file is, from its extension.
+pub fn file_kind(name: &str) -> Option<String> {
+    if let Some(category) = category(name) {
+        return Some(category.single.to_string());
+    }
+    let (stem, extension) = name.rsplit_once('.')?;
+    if stem.is_empty() || extension.is_empty() || extension.len() > 8 || !extension.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return None;
+    }
+    Some(format!("{} file", extension.to_uppercase()))
+}
+
+struct Category {
+    single: &'static str,
+    many: &'static str,
+    extensions: &'static [&'static str],
+}
+
+const CATEGORIES: &[Category] = &[
+    Category { single: "Video", many: "Videos", extensions: &["mov", "mp4", "m4v", "mkv", "avi", "webm"] },
+    Category { single: "Image", many: "Images", extensions: &["jpg", "jpeg", "png", "heic", "gif", "tiff", "tif", "webp", "raw", "cr2", "nef", "dng", "psd"] },
+    Category { single: "Audio", many: "Audio files", extensions: &["mp3", "m4a", "wav", "aiff", "aif", "flac", "aac"] },
+    Category { single: "Disk image", many: "Disk images", extensions: &["dmg", "iso", "img"] },
+    Category { single: "Installer", many: "Installers", extensions: &["pkg", "mpkg"] },
+    Category { single: "Archive", many: "Archives", extensions: &["zip", "gz", "tgz", "tar", "rar", "7z", "xz", "bz2"] },
+    Category { single: "PDF", many: "PDFs", extensions: &["pdf"] },
+    Category {
+        single: "Document",
+        many: "Documents",
+        extensions: &["doc", "docx", "pages", "txt", "md", "rtf", "key", "ppt", "pptx", "xls", "xlsx", "numbers", "csv"],
+    },
+];
+
+fn category(name: &str) -> Option<&'static Category> {
+    let (_, extension) = name.rsplit_once('.')?;
+    let extension = extension.to_lowercase();
+    CATEGORIES.iter().find(|category| category.extensions.contains(&extension.as_str()))
+}
+
+// A folder where at least two thirds of five or more items share one kind of file.
+fn mostly(names: &[String]) -> Option<&'static str> {
+    let shown: Vec<&String> = names.iter().filter(|name| !name.starts_with('.')).collect();
+    if shown.len() < 5 {
+        return None;
+    }
+    CATEGORIES
+        .iter()
+        .map(|wanted| (wanted, shown.iter().filter(|name| category(name).is_some_and(|found| std::ptr::eq(found, wanted))).count()))
+        .filter(|(_, count)| *count * 3 >= shown.len() * 2)
+        .max_by_key(|(_, count)| *count)
+        .map(|(category, _)| category.many)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|name| (*name).to_string()).collect()
+    }
+
+    #[test]
+    fn recognises_projects_by_their_markers() {
+        assert_eq!(folder_kind(&names(&[".git", "package.json", "node_modules", "src"])).as_deref(), Some("JavaScript project"));
+        assert_eq!(folder_kind(&names(&["Cargo.toml", "src", "target"])).as_deref(), Some("Rust project"));
+        assert_eq!(folder_kind(&names(&["Stow.xcodeproj", "Sources"])).as_deref(), Some("Xcode project"));
+        assert_eq!(folder_kind(&names(&[".git", "notes"])).as_deref(), Some("Git repository"));
+        assert_eq!(folder_kind(&names(&["notes", "drafts"])), None);
+    }
+
+    #[test]
+    fn names_a_folder_that_is_mostly_one_kind_of_file() {
+        assert_eq!(folder_kind(&names(&["a.mov", "b.MP4", "c.mov", "d.mov", "notes.txt", ".DS_Store"])).as_deref(), Some("Videos"));
+        assert_eq!(folder_kind(&names(&["a.mov", "b.jpg", "c.pdf", "d.zip", "e.txt"])), None);
+        assert_eq!(folder_kind(&names(&["a.mov", "b.mov"])), None);
+    }
+
+    #[test]
+    fn names_files_by_extension() {
+        assert_eq!(file_kind("trip.MOV").as_deref(), Some("Video"));
+        assert_eq!(file_kind("Figma.dmg").as_deref(), Some("Disk image"));
+        assert_eq!(file_kind("model.safetensors"), None);
+        assert_eq!(file_kind("data.sqlite").as_deref(), Some("SQLITE file"));
+        assert_eq!(file_kind(".zshrc"), None);
+        assert_eq!(file_kind("README"), None);
+    }
+}

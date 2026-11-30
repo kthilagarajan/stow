@@ -11,14 +11,14 @@ use tokio::sync::watch;
 use crate::activity::{Activity, Busy};
 use crate::catalog::{discover_roots, is_heavy, RootSpec};
 use crate::classify::{classify_entry, classify_large_file, ParentClass};
-use crate::describe::describe_child;
-use crate::disk::{browse_pool, scan_pool, Walk};
+use crate::describe::{describe_child, file_kind, folder_kind};
+use crate::disk::{browse_pool, scan_pool, Profile, Walk};
 use crate::exec::{self, Tracked};
 use crate::guard::{self, TrashRecord};
 use crate::items::apply_trash;
 use crate::model::{
-    now_ms, EntryKind, FolderEntry, FolderListing, FolderResult, FolderUpdate, SavedFolder, SavedFolderEntry, SavedScan, ScanEvent, SizeUpdate,
-    StorageChild, StorageItem, TrashBatchResult, TrashResult, Verdict,
+    now_ms, EntryDetail, EntryKind, FolderEntry, FolderListing, FolderResult, FolderUpdate, SavedFolder, SavedFolderEntry, SavedScan, ScanEvent, SizeUpdate,
+    LargestPart, StorageChild, StorageItem, TrashBatchResult, TrashResult, Verdict,
 };
 use crate::paths::{self, cmp_name};
 use crate::store::{Db, TrashedPath};
@@ -38,6 +38,7 @@ struct MeasuredEntry {
     bytes: u64,
     kind: EntryKind,
     sized: bool,
+    detail: Option<EntryDetail>,
 }
 
 #[derive(Clone)]
@@ -194,6 +195,7 @@ impl Scanner {
                         path: entry.path,
                         bytes: entry.bytes,
                         kind: entry.kind,
+                        detail: entry.detail,
                     })
                     .collect(),
             };
@@ -797,6 +799,7 @@ fn reuse_sizes(preview: &mut [MeasuredEntry], saved: &[MeasuredEntry]) {
             if old.sized {
                 entry.bytes = old.bytes;
                 entry.sized = true;
+                entry.detail = old.detail.clone();
             }
         }
     }
@@ -822,6 +825,8 @@ fn to_folder_entry(inner: &Inner, entry: &MeasuredEntry, parent: &Label, measure
         trashable: classified.trashable,
         chosen: classified.chosen,
         measured,
+        // A row whose summary only repeats its folder's gets facts of its own instead.
+        detail: if classified.generic { entry.detail.clone() } else { None },
     }
 }
 
@@ -875,7 +880,7 @@ fn preview_entries(folder: &str) -> Option<Vec<MeasuredEntry>> {
                     return None;
                 }
                 let directory = entry.file_type().map(|kind| kind.is_dir()).unwrap_or(false);
-                Some(MeasuredEntry { path: paths::join(&[folder, &name]), kind: entry_kind(&name, !directory), name, bytes: 0, sized: false })
+                Some(MeasuredEntry { path: paths::join(&[folder, &name]), kind: entry_kind(&name, !directory), name, bytes: 0, sized: false, detail: None })
             })
             .collect(),
     )
@@ -909,20 +914,43 @@ fn row_sized(shared: &Shared, folder: &str, token: u64, index: usize) -> bool {
     inner.running.get(folder).filter(|job| job.token == token).and_then(|job| job.entries.get(index)).map_or(true, |entry| entry.sized)
 }
 
-fn record_size(shared: &Shared, folder: &str, token: u64, index: usize, file_path: &str, bytes: u64) -> bool {
+fn record_size(shared: &Shared, folder: &str, token: u64, index: usize, file_path: &str, bytes: u64, detail: Option<EntryDetail>) -> bool {
     let mut inner = lock(&shared.inner);
     let Some(job) = inner.running.get_mut(folder).filter(|job| job.token == token) else { return false };
     let Some(entry) = job.entries.get_mut(index).filter(|entry| entry.path == file_path) else { return false };
     entry.bytes = bytes;
     entry.sized = true;
+    entry.detail = detail;
     true
 }
 
+fn folder_detail(profile: Profile) -> EntryDetail {
+    EntryDetail {
+        kind: folder_kind(&profile.names),
+        items: Some(profile.items),
+        largest: profile.largest.map(|(name, bytes)| LargestPart { name, bytes }),
+        modified: profile.newest,
+    }
+}
+
+fn file_detail(name: &str, profile: Profile) -> EntryDetail {
+    EntryDetail { kind: file_kind(name), items: None, largest: None, modified: profile.newest }
+}
+
 async fn measure_folder(shared: Arc<Shared>, folder: String, token: u64, generation: u64, cancel: Arc<AtomicBool>) {
-    let targets: Vec<(usize, String, EntryKind)> = {
+    let targets: Vec<(usize, String, String, EntryKind, bool)> = {
         let inner = lock(&shared.inner);
         let Some(job) = inner.running.get(&folder).filter(|job| job.token == token) else { return };
-        job.entries.iter().enumerate().filter(|(_, entry)| !entry.sized).map(|(index, entry)| (index, entry.path.clone(), entry.kind)).collect()
+        let parent = ParentClass { verdict: job.class.verdict, trashable: job.class.trashable, chosen: job.class.chosen };
+        job.entries
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| !entry.sized)
+            .map(|(index, entry)| {
+                let generic = classify_entry(&entry.name, &entry.path, &parent).generic;
+                (index, entry.path.clone(), entry.name.clone(), entry.kind, generic)
+            })
+            .collect()
     };
     let total = targets.len() as u32;
     let batch = Arc::new(Mutex::new(Vec::<SizeUpdate>::new()));
@@ -935,15 +963,20 @@ async fn measure_folder(shared: Arc<Shared>, folder: String, token: u64, generat
         let stop = || cancel.load(Ordering::Relaxed) || generation != walker.generation.load(Ordering::SeqCst);
         let walk = Walk::new(&stop, None);
         browse_pool().install(|| {
-            targets.par_iter().for_each(|(index, file_path, kind)| {
+            targets.par_iter().for_each(|(index, file_path, name, kind, generic)| {
                 if walk.halted() || row_sized(&walker, &walked, token, *index) {
                     return;
                 }
-                let bytes = if *kind == EntryKind::File { file_bytes(file_path) } else { walk.size(Path::new(file_path)) };
-                if walk.halted() || !record_size(&walker, &walked, token, *index, file_path, bytes) {
+                let (bytes, detail) = if *kind == EntryKind::File {
+                    (file_bytes(file_path), file_detail(name, walk.profile(Path::new(file_path))))
+                } else {
+                    let profile = walk.profile(Path::new(file_path));
+                    (profile.total, folder_detail(profile))
+                };
+                if walk.halted() || !record_size(&walker, &walked, token, *index, file_path, bytes, Some(detail.clone())) {
                     return;
                 }
-                lock(&batch).push(SizeUpdate { path: file_path.clone(), bytes });
+                lock(&batch).push(SizeUpdate { path: file_path.clone(), bytes, detail: generic.then_some(detail) });
                 done.fetch_add(1, Ordering::Relaxed);
             });
         });
@@ -1097,7 +1130,7 @@ fn bubble(shared: &Shared, child_path: &str, bytes: u64) {
             path: parent.path.clone(),
             token: parent.token,
             bytes: parent.bytes(),
-            sizes: vec![SizeUpdate { path: child_path.to_string(), bytes }],
+            sizes: vec![SizeUpdate { path: child_path.to_string(), bytes, detail: None }],
             entries: None,
             smaller_count: 0,
             smaller_bytes: 0,
@@ -1129,7 +1162,7 @@ fn bubble(shared: &Shared, child_path: &str, bytes: u64) {
         path: parent_path,
         token,
         bytes: saved.bytes,
-        sizes: vec![SizeUpdate { path: child_path.to_string(), bytes }],
+        sizes: vec![SizeUpdate { path: child_path.to_string(), bytes, detail: None }],
         entries: None,
         smaller_count: 0,
         smaller_bytes: 0,
@@ -1151,7 +1184,14 @@ fn save(shared: &Shared, listing: &CachedListing) {
         entries: listing
             .entries
             .iter()
-            .map(|entry| SavedFolderEntry { name: entry.name.clone(), path: entry.path.clone(), bytes: entry.bytes, kind: entry.kind, sized: entry.sized })
+            .map(|entry| SavedFolderEntry {
+                name: entry.name.clone(),
+                path: entry.path.clone(),
+                bytes: entry.bytes,
+                kind: entry.kind,
+                sized: entry.sized,
+                detail: entry.detail.clone(),
+            })
             .collect(),
     };
     shared.db.write(move |store| store.save_folder(&folder));
@@ -1266,7 +1306,7 @@ async fn measure_root(shared: Arc<Shared>, spec: RootSpec, generation: u64) -> O
             continue;
         }
         let kind = entry_kind(&name, false);
-        merged.insert(paths::resolve(&dir_path), MeasuredEntry { name, path: dir_path, bytes, kind, sized: true });
+        merged.insert(paths::resolve(&dir_path), MeasuredEntry { name, path: dir_path, bytes, kind, sized: true, detail: None });
     }
     for file in file_children {
         merged.insert(paths::resolve(&file.path), file);
@@ -1343,7 +1383,7 @@ async fn top_level_files(dir: &str) -> Vec<MeasuredEntry> {
                     return None;
                 }
                 let name = entry.file_name().to_string_lossy().into_owned();
-                Some(MeasuredEntry { path: paths::join(&[&dir, &name]), name, bytes: meta.len(), kind: EntryKind::File, sized: true })
+                Some(MeasuredEntry { path: paths::join(&[&dir, &name]), name, bytes: meta.len(), kind: EntryKind::File, sized: true, detail: None })
             })
             .collect()
     })

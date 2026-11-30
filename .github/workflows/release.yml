@@ -104,6 +104,21 @@ jobs:
           codesign -dv "$app" 2>&1 | grep -q 'TeamIdentifier=${{ secrets.APPLE_TEAM_ID }}'
           xcrun stapler validate "$app"
           spctl --assess --type execute -vv "$app" 2>&1 | tee /dev/stderr | grep -q 'source=Notarized Developer ID'
+      # The app inside is notarized above; the disk image needs its own ticket so
+      # Gatekeeper accepts the download itself, not only the app once copied.
+      - name: Notarize and staple the disk image
+        if: steps.macsign.outputs.signed == 'true'
+        env:
+          APPLE_API_KEY_PATH: ${{ steps.macsign.outputs.api_key }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          for dmg in src-tauri/target/release/bundle/dmg/*.dmg; do
+            xcrun notarytool submit "$dmg" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait
+            xcrun stapler staple "$dmg"
+            xcrun stapler validate "$dmg"
+            spctl --assess --type open --context context:primary-signature -vv "$dmg" 2>&1 | tee /dev/stderr | grep -q 'source=Notarized Developer ID'
+          done
       # The in-app updater downloads this zip, unpacks it, and swaps it in for the running app.
       - name: Zip the app for in-app updates
         run: |

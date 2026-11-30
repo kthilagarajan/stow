@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ThemeChoice } from '@shared/types'
-import { applyTheme, effectiveAppearance, NEXT_THEME, storedTheme } from '@/lib/theme'
+import { applyTheme, effectiveAppearance, storedTheme } from '@/lib/theme'
 
 // The appearance icons follow: the in-app choice, or macOS when the choice is Match macOS.
 export function useAppearance(): 'light' | 'dark' {
@@ -13,12 +13,12 @@ export function useAppearance(): 'light' | 'dark' {
   return appearance
 }
 
-export function useTheme(): { theme: ThemeChoice; cycle: () => void } {
+export function useTheme(): { theme: ThemeChoice; choose: (choice: ThemeChoice) => void } {
   const [theme, setTheme] = useState<ThemeChoice>(storedTheme)
-  function cycle(): void {
-    const next = NEXT_THEME[theme]
-    setTheme(next)
-    applyTheme(next, true)
+  function choose(choice: ThemeChoice): void {
+    if (choice === theme) return
+    setTheme(choice)
+    applyTheme(choice, true)
   }
-  return { theme, cycle }
+  return { theme, choose }
 }

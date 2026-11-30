@@ -14,17 +14,20 @@ import { AccessNote } from '@/components/layout/AccessNote'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ShelfNav } from '@/components/layout/ShelfNav'
 import { StorageWall } from '@/components/layout/StorageWall'
+import { SettingsDialog } from '@/components/settings/SettingsDialog'
 import { DevToolDetails } from '@/components/tools/DevToolDetails'
 import { DevToolsView } from '@/components/tools/DevToolsView'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useActivity } from '@/hooks/useActivity'
+import { useAutoScan } from '@/hooks/useAutoScan'
 import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useShortcut } from '@/hooks/useShortcut'
 import { useCompact } from '@/hooks/useStoredFlag'
 import { useStow } from '@/hooks/useStow'
+import { useTheme } from '@/hooks/useTheme'
 import { useUpdate } from '@/hooks/useUpdate'
 import { formatScannedAt } from '@/lib/format'
 import { shelves, type ShelfId } from '@/lib/verdicts'
@@ -45,9 +48,15 @@ export function App() {
   const [toolId, setToolId] = useState<DevToolId | null>(null)
   const [confirmTool, setConfirmTool] = useState<DevToolId | null>(null)
   const [compact, setCompact] = useCompact()
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const { theme, choose: chooseTheme } = useTheme()
+  const [autoScan, setAutoScan] = useAutoScan({ loaded: state.loaded, scanning: state.scanning, scannedAt: state.scannedAt, scan: rescan })
   const activeShelf = shelves.find((entry) => entry.id === shelf) ?? shelves[0]
 
   useShortcut('g', () => setGoingTo(true), { shift: true })
+
+  // The app menu's Settings… item, which also owns ⌘,.
+  useEffect(() => window.stow?.onSettingsRequested(() => setSettingsOpen(true)), [])
 
   // Switching shelves starts fresh: no folder open, nothing in the details pane.
   useEffect(() => {
@@ -119,9 +128,8 @@ export function App() {
           scanning={state.scanning}
           scanned={state.done}
           progress={progress}
-          compact={compact}
-          onToggleCompact={() => setCompact(!compact)}
           onGoTo={() => setGoingTo(true)}
+          onSettings={() => setSettingsOpen(true)}
           onScan={rescan}
           note={state.scanning || !state.scannedAt ? state.status : formatScannedAt(state.scannedAt)}
           update={
@@ -235,6 +243,16 @@ export function App() {
         </div>
       </div>
       <UpdateDialog update={update} current={state.version} />
+      <SettingsDialog
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        theme={theme}
+        onTheme={chooseTheme}
+        compact={compact}
+        onCompact={setCompact}
+        autoScan={autoScan}
+        onAutoScan={setAutoScan}
+      />
       <GoToDialog open={goingTo} onClose={() => setGoingTo(false)} onGo={goTo} />
       <CleanToolDialog
         tool={devTools.tools?.find((entry) => entry.id === confirmTool) ?? null}

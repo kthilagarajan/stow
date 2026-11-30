@@ -45,7 +45,7 @@ The storage bar across the top splits the disk into five groups. Click a group t
 - **⌘-click** to select several rows, then move them to the Bin together. **⌘A** selects every row that can go and **Esc** clears the selection.
 - **⇧⌘G** goes to any folder by path, like Finder's Go to Folder. Outside the usual places, only caches, installers and dependencies can be moved.
 - **Ask AI** builds a prompt about the selected folder and opens it in ChatGPT, Claude, Cursor or Codex, or copies it. Stow never sends it anywhere itself.
-- The header buttons switch between **light, dark, and matching macOS**, and between roomy and **compact** rows.
+- **Settings** (the gear in the header, or ⌘,) switches between **light, dark, and matching macOS**, between roomy and **compact** rows, and can **scan automatically** when Stow opens, daily, or weekly.
 
 Moving to the Bin is always the way out: you can put things back from Finder. **Empty Bin** is the only permanent step, and Stow asks first.
 

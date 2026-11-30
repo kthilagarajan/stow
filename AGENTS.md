@@ -38,8 +38,8 @@ src-tauri/     Rust: scanning, trashing, persistence, and Tauri commands.
 ### Shared (`src/shared`)
 
 - `types.ts` holds every type that crosses the command boundary, including `StowApi`, the shape of `window.stow`.
-- `ipc.ts` lists the event names the bridge listens for (`scan:event`, `folder:update`, `update:progress`, `update:requested`, `activity:update`).
-- `segments.ts` splits the disk into the storage bar's groups. `items.ts` does the Bin bookkeeping (`applyTrash`, `addToTrash`, `clearTrash`). `version.ts` compares release versions. `listing.ts` shapes a folder listing for the window. `places.ts` keeps the sidebar's Folders list. All are pure functions with tests beside them.
+- `ipc.ts` lists the event names the bridge listens for (`scan:event`, `folder:update`, `update:progress`, `update:requested`, `settings:requested`, `activity:update`).
+- `segments.ts` splits the disk into the storage bar's groups. `items.ts` does the Bin bookkeeping (`applyTrash`, `addToTrash`, `clearTrash`). `version.ts` compares release versions. `listing.ts` shapes a folder listing for the window. `places.ts` keeps the sidebar's Folders list. `autoscan.ts` decides when an automatic scan is due. All are pure functions with tests beside them.
 
 ### Rust (`src-tauri/src`)
 
@@ -47,7 +47,7 @@ src-tauri/     Rust: scanning, trashing, persistence, and Tauri commands.
 | --- | --- |
 | `lib.rs` | App lifecycle: single-instance lock, startup, quit. Kept short. |
 | `window.rs` | Window icon and the background colour for each theme. |
-| `menu.rs` | The application menu, including Check for Updates. |
+| `menu.rs` | The application menu, including Check for Updates and Settings… (⌘,). |
 | `commands.rs` | Every Tauri command, with argument checks. |
 | `catalog.rs` | The places Stow knows about (`RootSpec`): path, verdict, group and wording. |
 | `scanner.rs` | Streams `ScanEvent`s to the window, opens folders, moves things to the Bin, and keeps the registry of measured paths. All of its state sits behind one lock (`Inner`), including folders being measured, so there is no lock order to get wrong. |
@@ -72,10 +72,11 @@ src-tauri/     Rust: scanning, trashing, persistence, and Tauri commands.
 | `components/browse` | `ShelfView` (a shelf with its filter), `ItemList`, `FolderBrowser`, `SelectionBar` |
 | `components/tools` | `DevToolsView` (the developer tools list) and `DevToolDetails` (its details pane, with Clean up) |
 | `components/inspector` | `Inspector` (the details pane), `Metadata` |
+| `components/settings` | `SettingsDialog`: theme, row density and automatic scans, opened from the header gear or Settings… (⌘,) in the app menu |
 | `components/dialogs` | Move to Bin, Empty Bin, Go to folder, Clean up a developer tool, Ask AI, Update |
 | `components/common` | Shared pieces: `ListRow` and `IconAction`, `Skeleton`s, `FileIcon`, `ActionTile` |
 | `components/ui` | Unstyled-to-themed primitives in the shadcn/ui style. Keep these generic. |
-| `hooks` | `useStow` (scan state and actions), `useBrowse` (folder navigation), `useSelection` (⌘-click picking), `useSteadyRows` (rows that hold still under the pointer and slide into place), `useUpdate` (release checks and download), `useActivity` (background work), `useDevTools` (developer tool reports and cleanups), `usePlaces` (the sidebar's Folders), `useTheme`, `useShortcut`, `useStoredFlag`, `useFileIcons` |
+| `hooks` | `useStow` (scan state and actions), `useBrowse` (folder navigation), `useSelection` (⌘-click picking), `useSteadyRows` (rows that hold still under the pointer and slide into place), `useUpdate` (release checks and download), `useActivity` (background work), `useDevTools` (developer tool reports and cleanups), `usePlaces` (the sidebar's Folders), `useTheme`, `useAutoScan` (the automatic scan choice and its timer), `useShortcut`, `useStoredFlag`, `useFileIcons` |
 | `lib` | Pure helpers: formatting, verdict styles and shelves, theme, the Bin/Trash word, browse helpers |
 | `state.ts` | The reducer for scan state. The window applies Bin moves optimistically through `@shared/items`. |
 

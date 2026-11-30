@@ -43,6 +43,30 @@ pub fn classify_large_file(file_path: &str) -> ClassifiedFile {
             &format!("Already counted inside its folder. {base}"),
         );
     }
+    if is_container_disk(&lower) {
+        return labelled(
+            Verdict::Keep,
+            false,
+            "Docker's virtual disk. Every image, container and volume lives inside it.",
+            "Moving this file wipes all of Docker's data at once, including database volumes. To free space, use Docker under Developer tools, or Docker Desktop's own clean up. Stow will not move it.",
+        );
+    }
+    if is_virtual_machine(&lower) {
+        return labelled(
+            Verdict::Keep,
+            false,
+            "A virtual machine's disk. Everything inside the machine lives here.",
+            "Delete the machine from the app that runs it, such as Parallels, UTM or VMware, so nothing is left half removed. Stow will not move it.",
+        );
+    }
+    if lower.contains("/library/application support/mobilesync/backup/") || lower.contains(".sparsebundle") || lower.contains(".backupbundle") {
+        return labelled(
+            Verdict::Keep,
+            false,
+            "A backup. It may be the only copy of what it holds.",
+            "Manage iPhone and iPad backups in Finder, and Time Machine backups in Time Machine. Stow will not move it.",
+        );
+    }
     if lower.contains("/library/caches/") || lower.contains("/.npm/") || lower.contains("/deriveddata/") || lower.contains("/.trash/") {
         return labelled(
             Verdict::Clear,
@@ -95,6 +119,24 @@ pub fn classify_large_file(file_path: &str) -> ClassifiedFile {
         "A large file outside the usual folders. Open it before you decide.",
         "Already counted inside whatever folder holds it.",
     )
+}
+
+fn is_container_disk(lower: &str) -> bool {
+    lower.ends_with("/docker.raw")
+        || lower.ends_with("/docker.qcow2")
+        || lower.contains("/library/containers/com.docker.docker/data/vms/")
+        || lower.contains("/.colima/")
+        || lower.contains("/.orbstack/")
+}
+
+fn is_virtual_machine(lower: &str) -> bool {
+    const BUNDLES: &[&str] = &[".pvm/", ".vmwarevm/", ".utm/"];
+    const DISKS: &[&str] = &[".vdi", ".vmdk", ".vhd", ".vhdx", ".hdd", ".pvm", ".vmwarevm", ".utm"];
+    BUNDLES.iter().any(|bundle| lower.contains(bundle))
+        || DISKS.iter().any(|disk| lower.ends_with(disk))
+        || lower.contains("/virtualbox vms/")
+        || lower.contains("/.lima/")
+        || lower.contains("/.tart/vms/")
 }
 
 const PERSONAL: &[&str] = &[
@@ -285,6 +327,15 @@ mod tests {
         let photo = classify_large_file("/Users/alex/Pictures/Library.photoslibrary/originals/IMG.mov");
         assert_eq!(photo.verdict, Verdict::Keep);
         assert!(!photo.trashable);
+        let docker = classify_large_file("/Users/alex/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw");
+        assert_eq!(docker.verdict, Verdict::Keep);
+        assert!(!docker.trashable);
+        let vm = classify_large_file("/Users/alex/Parallels/Windows 11.pvm/harddisk.hdd");
+        assert!(!vm.trashable);
+        let backup = classify_large_file("/Users/alex/Library/Application Support/MobileSync/Backup/0001/Manifest.db");
+        assert!(!backup.trashable);
+        let installer = classify_large_file("/Users/alex/Downloads/Ubuntu.iso");
+        assert!(installer.trashable);
         let app = classify_large_file("/Applications/Xcode.app");
         assert_eq!(app.verdict, Verdict::Keep);
         assert!(!app.trashable);

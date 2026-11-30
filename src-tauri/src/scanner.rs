@@ -12,7 +12,7 @@ use crate::activity::{Activity, Busy};
 use crate::catalog::{discover_roots, is_heavy, RootSpec};
 use crate::classify::{classify_entry, classify_large_file, ParentClass};
 use crate::describe::describe_child;
-use crate::disk::{browse_pool, scan_pool, Walk};
+use crate::disk::{self, browse_pool, scan_pool, Walk};
 use crate::exec::{self, Tracked};
 use crate::guard::{self, TrashRecord};
 use crate::items::apply_trash;
@@ -894,7 +894,7 @@ fn entry_kind(name: &str, file: bool) -> EntryKind {
 fn file_bytes(file_path: &str) -> u64 {
     match std::fs::symlink_metadata(file_path) {
         Ok(meta) if meta.is_dir() => 0,
-        Ok(meta) => meta.len(),
+        Ok(meta) => disk::on_disk(&meta),
         Err(_) => 0,
     }
 }
@@ -1339,11 +1339,12 @@ async fn top_level_files(dir: &str) -> Vec<MeasuredEntry> {
             .into_iter()
             .filter_map(|entry| {
                 let meta = entry.metadata().ok()?;
-                if !meta.is_file() || meta.len() < 1_000_000 {
+                let bytes = disk::on_disk(&meta);
+                if !meta.is_file() || bytes < 1_000_000 {
                     return None;
                 }
                 let name = entry.file_name().to_string_lossy().into_owned();
-                Some(MeasuredEntry { path: paths::join(&[&dir, &name]), name, bytes: meta.len(), kind: EntryKind::File, sized: true })
+                Some(MeasuredEntry { path: paths::join(&[&dir, &name]), name, bytes, kind: EntryKind::File, sized: true })
             })
             .collect()
     })
@@ -1457,7 +1458,7 @@ async fn find_large_files(shared: Arc<Shared>, generation: u64) -> Vec<StorageIt
                     return;
                 }
                 let bytes = if meta.is_file() {
-                    meta.len()
+                    disk::on_disk(&meta)
                 } else if meta.is_dir() {
                     let known = known_size(&lock(&shared.inner), &file_path);
                     if let Some(known) = known {

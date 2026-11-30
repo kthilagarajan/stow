@@ -5,6 +5,7 @@ use crate::model::app_version;
 
 pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
     let check = MenuItem::with_id(app, "check-updates", "Check for Updates…", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("CmdOrCtrl+,"))?;
     let about = PredefinedMenuItem::about(
         app,
         None,
@@ -22,6 +23,8 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
         &[
             &about,
             &check,
+            &PredefinedMenuItem::separator(app)?,
+            &settings,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::hide(app, None)?,
             &PredefinedMenuItem::hide_others(app, None)?,
@@ -57,10 +60,13 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&app_menu, &edit, &window])?;
     app.set_menu(menu)?;
     app.on_menu_event(|app, event| {
-        if event.id() == "check-updates" {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.emit("update:requested", ());
-            }
+        let name = match event.id().as_ref() {
+            "check-updates" => "update:requested",
+            "settings" => "settings:requested",
+            _ => return,
+        };
+        if let Some(window) = app.get_webview_window("main") {
+            let _ = window.emit(name, ());
         }
     });
     Ok(())

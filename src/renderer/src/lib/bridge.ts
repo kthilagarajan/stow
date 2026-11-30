@@ -49,6 +49,7 @@ const onEvent = hub<ScanEvent>('scan:event')
 const onFolderUpdate = hub<FolderUpdate>('folder:update')
 const onUpdateProgress = hub<UpdateProgress>('update:progress')
 const onUpdateRequested = hub<undefined>('update:requested')
+const onSettingsRequested = hub<undefined>('settings:requested')
 const onActivity = hub<ActivityTask[]>('activity:update')
 
 const api: StowApi = {
@@ -73,6 +74,7 @@ const api: StowApi = {
   openReleasePage: () => invoke<void>('openReleasePage'),
   onUpdateProgress,
   onUpdateRequested: (listener) => onUpdateRequested(() => listener()),
+  onSettingsRequested: (listener) => onSettingsRequested(() => listener()),
   fileIcons: (paths) => invoke<Record<string, FileIconSet>>('fileIcons', { paths }),
   ask: (target: AssistantTarget, prompt: string) => invoke<AssistantResult>('ask', { target, prompt }),
   onEvent,

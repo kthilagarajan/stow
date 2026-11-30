@@ -1,23 +1,20 @@
 import type { ReactNode } from 'react'
-import { ArrowDownToLine, FolderInput, HardDrive, Monitor, Moon, RefreshCw, Rows3, Rows4, Sun } from 'lucide-react'
+import { ArrowDownToLine, FolderInput, HardDrive, RefreshCw, Settings } from 'lucide-react'
 import type { VolumeInfo } from '@shared/types'
 import mark from '@/assets/icon.png'
 import { Skeleton } from '@/components/common/Skeletons'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useTheme } from '@/hooks/useTheme'
 import { formatBytes } from '@/lib/format'
-import { NEXT_THEME, THEME_LABEL } from '@/lib/theme'
 
 export function AppHeader({
   volume,
   scanning,
   scanned,
   progress,
-  compact,
-  onToggleCompact,
   onGoTo,
+  onSettings,
   onScan,
   note,
   update
@@ -27,17 +24,14 @@ export function AppHeader({
   scanned: boolean
   // 0 to 100 while a scan runs.
   progress: number
-  compact: boolean
-  onToggleCompact: () => void
   onGoTo: () => void
+  onSettings: () => void
   onScan: () => void
   // When the disk was last scanned, or what the scan is doing now.
   note: string
   // Shown only when a newer release is out.
   update: { version: string; downloading: boolean; ready: boolean; onOpen: () => void } | null
 }) {
-  const { theme, cycle } = useTheme()
-  const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : Monitor
   const scanLabel = scanning ? 'Scanning' : scanned ? 'Scan again' : 'Scan'
 
   return (
@@ -82,19 +76,12 @@ export function AppHeader({
         <IconButton label="Go to a folder" hint="Go to a folder (⇧⌘G)" onClick={onGoTo}>
           <FolderInput aria-hidden />
         </IconButton>
-        <IconButton
-          label={`Theme: ${THEME_LABEL[theme]}`}
-          hint={`${THEME_LABEL[theme]} — click for ${THEME_LABEL[NEXT_THEME[theme]].toLowerCase()}`}
-          onClick={cycle}
-        >
-          <ThemeIcon key={theme} className="fade-in" aria-hidden />
-        </IconButton>
-        <IconButton label="Compact layout" hint={compact ? 'Roomy layout' : 'Compact layout'} pressed={compact} onClick={onToggleCompact}>
-          {compact ? <Rows4 aria-hidden /> : <Rows3 aria-hidden />}
-        </IconButton>
         <p role="status" className="text-mist max-w-56 truncate pl-2 text-xs" title={note}>
           {note}
         </p>
+        <IconButton label="Settings" hint="Settings (⌘,)" onClick={onSettings}>
+          <Settings aria-hidden />
+        </IconButton>
         <Button className="ml-1 h-8 compact:h-7" onClick={onScan} disabled={scanning} aria-label={scanLabel}>
           <RefreshCw className={scanning ? 'motion-safe:animate-spin' : undefined} aria-hidden />
           {scanLabel}
@@ -108,20 +95,18 @@ export function AppHeader({
 function IconButton({
   label,
   hint,
-  pressed,
   onClick,
   children
 }: {
   label: string
   hint: string
-  pressed?: boolean
   onClick: () => void
   children: ReactNode
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className="text-mist hover:text-ink size-8 compact:size-7" aria-label={label} aria-pressed={pressed} onClick={onClick}>
+        <Button variant="ghost" size="icon" className="text-mist hover:text-ink size-8 compact:size-7" aria-label={label} onClick={onClick}>
           {children}
         </Button>
       </TooltipTrigger>

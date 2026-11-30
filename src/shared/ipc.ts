@@ -24,5 +24,6 @@ export const IPC = {
   openReleasePage: 'update:page',
   updateProgress: 'update:progress',
   updateRequested: 'update:requested',
+  settingsRequested: 'settings:requested',
   activity: 'activity:update'
 } as const

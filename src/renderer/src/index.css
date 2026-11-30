@@ -210,6 +210,10 @@ input[type='checkbox'] {
   box-shadow: 0 24px 80px rgb(var(--shadow) / 0.32);
 }
 
+.settings-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+
 .trash-dialog::backdrop {
   background: rgb(21 32 51 / 0.42);
 }

@@ -271,6 +271,8 @@ export interface StowApi {
   onUpdateProgress: (listener: (progress: UpdateProgress) => void) => () => void
   // The app menu's Check for Updates… item.
   onUpdateRequested: (listener: () => void) => () => void
+  // The app menu's Settings… item (⌘,).
+  onSettingsRequested: (listener: () => void) => () => void
   fileIcons: (paths: string[]) => Promise<Record<string, FileIconSet>>
   ask: (target: AssistantTarget, prompt: string) => Promise<AssistantResult>
   onEvent: (listener: (event: ScanEvent) => void) => () => void

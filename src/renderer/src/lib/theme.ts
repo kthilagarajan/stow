@@ -3,7 +3,6 @@ import type { ThemeChoice } from '@shared/types'
 const KEY = 'stow.theme'
 
 export const THEME_LABEL: Record<ThemeChoice, string> = { system: 'Match macOS', light: 'Light', dark: 'Dark' }
-export const NEXT_THEME: Record<ThemeChoice, ThemeChoice> = { system: 'light', light: 'dark', dark: 'system' }
 const dark = window.matchMedia('(prefers-color-scheme: dark)')
 
 export function storedTheme(): ThemeChoice {

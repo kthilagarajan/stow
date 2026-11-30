@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::catalog::static_roots;
-use crate::model::{EntryKind, FileIconSet, FolderEntry, FolderResult, ItemInfo, SavedScan, StorageChild, StorageItem, Verdict, VolumeInfo};
+use crate::model::{EntryDetail, EntryKind, FileIconSet, FolderEntry, FolderResult, ItemInfo, SavedScan, StorageChild, StorageItem, Verdict, VolumeInfo};
 use crate::paths;
 
 pub fn is_demo() -> bool {
@@ -193,6 +193,7 @@ pub fn demo_listing(file_path: &str) -> FolderResult {
             trashable: owner.trashable,
             chosen: false,
             measured: true,
+            detail: Some(demo_detail(&name, bytes)),
             name,
             bytes,
         })
@@ -211,6 +212,23 @@ pub fn demo_listing(file_path: &str) -> FolderResult {
         measuring: false,
         token: 0,
     })
+}
+
+// Made-up facts for a row, steady for a given name, so roomy rows read the way they do on a real Mac.
+fn demo_detail(name: &str, bytes: u64) -> EntryDetail {
+    let value = seed(name) as u64;
+    let modified = Some((crate::model::now_ms() as u64).saturating_sub((1 + value % 40) * DAY as u64));
+    if looks_like_file(name) {
+        return EntryDetail { kind: crate::describe::file_kind(name), modified, ..EntryDetail::default() };
+    }
+    let part = INSIDE[(value % INSIDE.len() as u64) as usize];
+    let share = [0.82, 0.64, 0.38][(value % 3) as usize];
+    EntryDetail {
+        kind: None,
+        items: Some(3 + (value % 120) as u32),
+        largest: Some(crate::model::LargestPart { name: part.to_string(), bytes: ((bytes as f64) * share).round() as u64 }),
+        modified,
+    }
 }
 
 fn invented(file_path: &str, total: u64) -> Vec<(String, u64)> {

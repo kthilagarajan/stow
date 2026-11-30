@@ -136,6 +136,8 @@ pub struct EntryClass {
     pub trashable: bool,
     pub chosen: bool,
     pub summary: &'static str,
+    // True when the summary only repeats what the parent folder says, so every row in it would read the same.
+    pub generic: bool,
 }
 
 pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> EntryClass {
@@ -143,17 +145,18 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
     let lower_name = name.to_lowercase();
 
     if lower_path.contains(".photoslibrary") || lower_name.ends_with(".app") || lower_path.contains(".app/") {
-        return EntryClass { chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Part of an app or a photo library. Stow will not move it." };
+        return EntryClass { generic: false, chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Part of an app or a photo library. Stow will not move it." };
     }
     if lower_path.contains("/.cargo/") && (lower_name == "registry" || lower_name == "git") {
-        return EntryClass { chosen: false, verdict: Verdict::Optional, trashable: true, summary: "Downloaded Rust crates. The next build fetches them again." };
+        return EntryClass { generic: false, chosen: false, verdict: Verdict::Optional, trashable: true, summary: "Downloaded Rust crates. The next build fetches them again." };
     }
 
     if let Some(cache) = cache_kind(name) {
         if cache == Verdict::Clear {
-            return EntryClass { chosen: false, verdict: Verdict::Clear, trashable: true, summary: "A cache. The app rebuilds it. Your documents stay." };
+            return EntryClass { generic: false, chosen: false, verdict: Verdict::Clear, trashable: true, summary: "A cache. The app rebuilds it. Your documents stay." };
         }
         return EntryClass {
+            generic: false,
             chosen: false,
             verdict: Verdict::Optional,
             trashable: true,
@@ -162,6 +165,7 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
     }
     if lower_name == "node_modules" {
         return EntryClass {
+            generic: false,
             chosen: false,
             verdict: Verdict::Optional,
             trashable: true,
@@ -170,6 +174,7 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
     }
     if lower_name.ends_with(".dmg") || lower_name.ends_with(".pkg") || lower_name.ends_with(".iso") {
         return EntryClass {
+            generic: false,
             chosen: false,
             verdict: Verdict::Optional,
             trashable: true,
@@ -177,13 +182,14 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
         };
     }
     if parent.verdict == Verdict::Mandatory {
-        return EntryClass { chosen: false, verdict: Verdict::Mandatory, trashable: false, summary: "The account needs this. Stow will not move it." };
+        return EntryClass { generic: false, chosen: false, verdict: Verdict::Mandatory, trashable: false, summary: "The account needs this. Stow will not move it." };
     }
     if PERSONAL.iter().any(|fragment| lower_path.contains(fragment)) {
-        return EntryClass { chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Your files. Stow will not move them." };
+        return EntryClass { generic: true, chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Your files. Stow will not move them." };
     }
     if parent.verdict == Verdict::Clear {
         return EntryClass {
+            generic: true,
             chosen: false,
             verdict: Verdict::Clear,
             trashable: parent.trashable,
@@ -192,6 +198,7 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
     }
     if lower_path.contains("/library/application support/") || lower_path.contains("/library/containers/") {
         return EntryClass {
+            generic: true,
             chosen: false,
             verdict: Verdict::Optional,
             trashable: true,
@@ -199,17 +206,18 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
         };
     }
     if parent.verdict == Verdict::Optional {
-        return EntryClass { chosen: false, verdict: Verdict::Optional, trashable: parent.trashable, summary: "Inside an optional folder. Look at it before you move it." };
+        return EntryClass { generic: true, chosen: false, verdict: Verdict::Optional, trashable: parent.trashable, summary: "Inside an optional folder. Look at it before you move it." };
     }
     if parent.chosen {
         return EntryClass {
+            generic: true,
             chosen: true,
             verdict: Verdict::Keep,
             trashable: true,
             summary: "In a folder you opened. Stow does not know what this is, so look before you move it.",
         };
     }
-    EntryClass { chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Stow will not move this. Reveal it in Finder if you want to decide there." }
+    EntryClass { generic: true, chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Stow will not move this. Reveal it in Finder if you want to decide there." }
 }
 
 #[cfg(test)]
@@ -226,6 +234,7 @@ mod tests {
         let notes = classify_entry("notes", "/Users/alex/Projects/notes", &chosen);
         assert_eq!(notes.verdict, Verdict::Keep);
         assert!(notes.trashable && notes.chosen);
+        assert!(notes.generic);
         let app = classify_entry("Tool.app", "/Users/alex/Projects/Tool.app", &chosen);
         assert!(!app.trashable);
         let personal = classify_entry("tax.pdf", "/Users/alex/Projects/Documents/tax.pdf", &chosen);

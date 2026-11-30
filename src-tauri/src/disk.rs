@@ -34,6 +34,30 @@ fn build_pool(name: &'static str, threads: usize) -> ThreadPool {
         .expect("Stow could not start its disk threads")
 }
 
+/// Bytes, and the newest modification time seen, in milliseconds since 1970.
+#[derive(Clone, Copy, Default)]
+struct Sum {
+    bytes: u64,
+    newest: u64,
+}
+
+impl Sum {
+    fn add(self, other: Sum) -> Sum {
+        Sum { bytes: self.bytes + other.bytes, newest: self.newest.max(other.newest) }
+    }
+}
+
+/// A measured row with what it is made of: its size, items directly inside, the biggest of them, and the newest change anywhere inside.
+#[derive(Default)]
+pub struct Profile {
+    pub total: u64,
+    pub items: u32,
+    pub largest: Option<(String, u64)>,
+    pub newest: Option<u64>,
+    // Names directly inside, used to recognise what the folder is.
+    pub names: Vec<String>,
+}
+
 pub struct Tree {
     pub total: u64,
     pub dirs: Vec<(String, u64)>,
@@ -75,7 +99,7 @@ impl<'a> Walk<'a> {
     /// Bytes on disk for a file or a whole folder.
     pub fn size(&self, path: &Path) -> u64 {
         match fs::symlink_metadata(path) {
-            Ok(meta) if meta.is_dir() => self.blocks(&meta) + self.inside(path, meta.dev()),
+            Ok(meta) if meta.is_dir() => self.blocks(&meta) + self.inside(path, meta.dev()).bytes,
             Ok(meta) => self.blocks(&meta),
             Err(error) => {
                 self.note(&error);
@@ -91,41 +115,93 @@ impl<'a> Walk<'a> {
         let dirs: Vec<(String, u64)> = dirs
             .into_par_iter()
             .map(|(child, own)| {
-                let bytes = own + self.inside(Path::new(&child), meta.dev());
+                let bytes = own + self.inside(Path::new(&child), meta.dev()).bytes;
                 (child, bytes)
             })
             .collect();
-        let total = self.blocks(&meta) + files + dirs.iter().map(|(_, bytes)| bytes).sum::<u64>();
+        let total = self.blocks(&meta) + files.bytes + dirs.iter().map(|(_, bytes)| bytes).sum::<u64>();
         Tree { total, dirs }
     }
 
-    fn inside(&self, path: &Path, device: u64) -> u64 {
-        if self.halted() {
-            return 0;
+    /// Like `size`, and also what the row is made of. Costs the same walk: every entry is already read once to be counted.
+    pub fn profile(&self, path: &Path) -> Profile {
+        let meta = match fs::symlink_metadata(path) {
+            Ok(meta) => meta,
+            Err(error) => {
+                self.note(&error);
+                return Profile::default();
+            }
+        };
+        if !meta.is_dir() {
+            return Profile { total: self.blocks(&meta), newest: Some(modified_ms(&meta)).filter(|ms| *ms > 0), ..Profile::default() };
         }
-        let (files, dirs) = self.read(path, device);
-        files + dirs.into_par_iter().map(|(child, own)| own + self.inside(Path::new(&child), device)).sum::<u64>()
-    }
-
-    // Returns the bytes of everything that is not a folder, and each folder with its own blocks.
-    fn read(&self, path: &Path, device: u64) -> (u64, Vec<(String, u64)>) {
+        let device = meta.dev();
         let entries = match fs::read_dir(path) {
             Ok(entries) => entries,
             Err(error) => {
                 self.note(&error);
-                return (0, Vec::new());
+                return Profile { total: self.blocks(&meta), ..Profile::default() };
             }
         };
-        let mut files = 0;
+        let mut newest = modified_ms(&meta);
+        let mut names = Vec::new();
+        let mut parts: Vec<(String, u64)> = Vec::new();
+        let mut dirs: Vec<(String, String, u64)> = Vec::new();
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Ok(child) = entry.metadata() else { continue };
+            newest = newest.max(modified_ms(&child));
+            if child.is_dir() {
+                if child.dev() == device {
+                    dirs.push((name.clone(), entry.path().to_string_lossy().into_owned(), self.blocks(&child)));
+                }
+            } else {
+                parts.push((name.clone(), self.blocks(&child)));
+            }
+            names.push(name);
+        }
+        let measured: Vec<(String, Sum)> = dirs
+            .into_par_iter()
+            .map(|(name, child, own)| (name, Sum { bytes: own, newest: 0 }.add(self.inside(Path::new(&child), device))))
+            .collect();
+        for (name, sum) in measured {
+            newest = newest.max(sum.newest);
+            parts.push((name, sum.bytes));
+        }
+        let total = self.blocks(&meta) + parts.iter().map(|(_, bytes)| bytes).sum::<u64>();
+        let items = names.iter().filter(|name| name.as_str() != ".DS_Store").count() as u32;
+        let largest = parts.into_iter().filter(|(name, bytes)| *bytes > 0 && name != ".DS_Store").max_by(|a, b| a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0)));
+        Profile { total, items, largest, newest: Some(newest).filter(|ms| *ms > 0), names }
+    }
+
+    fn inside(&self, path: &Path, device: u64) -> Sum {
+        if self.halted() {
+            return Sum::default();
+        }
+        let (files, dirs) = self.read(path, device);
+        dirs.into_par_iter().map(|(child, own)| Sum { bytes: own, newest: 0 }.add(self.inside(Path::new(&child), device))).reduce(Sum::default, Sum::add).add(files)
+    }
+
+    // Returns everything that is not a folder, and each folder with its own blocks.
+    fn read(&self, path: &Path, device: u64) -> (Sum, Vec<(String, u64)>) {
+        let entries = match fs::read_dir(path) {
+            Ok(entries) => entries,
+            Err(error) => {
+                self.note(&error);
+                return (Sum::default(), Vec::new());
+            }
+        };
+        let mut files = Sum::default();
         let mut dirs = Vec::new();
         for entry in entries.flatten() {
             let Ok(meta) = entry.metadata() else { continue };
+            files.newest = files.newest.max(modified_ms(&meta));
             if meta.is_dir() {
                 if meta.dev() == device {
                     dirs.push((entry.path().to_string_lossy().into_owned(), self.blocks(&meta)));
                 }
             } else {
-                files += self.blocks(&meta);
+                files.bytes += self.blocks(&meta);
             }
         }
         (files, dirs)
@@ -146,6 +222,11 @@ impl<'a> Walk<'a> {
             self.denied.store(true, Ordering::Relaxed);
         }
     }
+}
+
+fn modified_ms(meta: &Metadata) -> u64 {
+    let ms = meta.mtime().saturating_mul(1000).saturating_add(meta.mtime_nsec() / 1_000_000);
+    u64::try_from(ms).unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -170,6 +251,28 @@ mod tests {
         assert_eq!(tree.dirs.len(), 1);
         assert!(tree.dirs[0].1 >= 128 * 1024);
         assert!(tree.total >= tree.dirs[0].1 + 64 * 1024);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn profiles_a_folder_with_its_largest_part() {
+        let dir = scratch("profile");
+        fs::write(dir.join(".DS_Store"), vec![0_u8; 4096]).unwrap();
+        let never = || false;
+        let walk = Walk::new(&never, None);
+        let profile = walk.profile(&dir);
+        assert_eq!(profile.total, Walk::new(&never, None).size(&dir));
+        assert_eq!(profile.items, 2);
+        let (name, bytes) = profile.largest.expect("a largest part");
+        assert_eq!(name, "inner");
+        assert!(bytes >= 128 * 1024);
+        assert!(profile.newest.is_some_and(|ms| ms > 1_600_000_000_000));
+        assert!(profile.names.iter().any(|name| name == "top.bin"));
+
+        let file = walk.profile(&dir.join("top.bin"));
+        assert!(file.total >= 64 * 1024);
+        assert_eq!(file.items, 0);
+        assert!(file.largest.is_none());
         let _ = fs::remove_dir_all(&dir);
     }
 

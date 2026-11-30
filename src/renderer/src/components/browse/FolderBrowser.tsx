@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FolderEntry, TrashTarget } from '@shared/types'
+import { describeDetail } from '@shared/detail'
 import { ChevronRight, Search } from 'lucide-react'
 import { FileIcon } from '@/components/common/FileIcon'
 import { IconAction, ListRow } from '@/components/common/ListRow'
@@ -49,7 +50,7 @@ export function FolderBrowser({
   const entries = useMemo(() => {
     if (!frame) return []
     if (!q) return frame.entries
-    return frame.entries.filter((entry) => `${entry.name} ${entry.path} ${entry.summary}`.toLowerCase().includes(q))
+    return frame.entries.filter((entry) => `${entry.name} ${entry.path} ${entry.summary} ${entry.detail?.kind ?? ''}`.toLowerCase().includes(q))
   }, [frame, q])
 
   const trashable = entries.filter((entry) => entry.trashable)
@@ -159,7 +160,7 @@ export function FolderBrowser({
                     title={entry.name}
                     bytes={entry.bytes}
                     pending={!entry.measured}
-                    summary={entry.summary}
+                    summary={(!compact && describeDetail(entry.detail, entry.bytes, formatBytes)) || entry.summary}
                     color={verdicts[entry.verdict].bin}
                     icon={<FileIcon src={icons[entry.path]} kind={entry.kind} className={compact ? 'size-6' : undefined} />}
                     selected={selected}

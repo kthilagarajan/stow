@@ -1,4 +1,4 @@
-import type { FolderEntry, FolderListing, FolderUpdate } from './types'
+import type { EntryDetail, FolderEntry, FolderListing, FolderUpdate } from './types'
 
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
@@ -19,6 +19,8 @@ export interface FolderProgress {
   token: number
   bytes: number
   sizes: Record<string, number>
+  // Details found with those sizes, for rows whose summary only repeats the folder's.
+  details: Record<string, EntryDetail>
   entries: FolderListing['entries'] | null
   smallerCount: number
   smallerBytes: number
@@ -26,18 +28,25 @@ export interface FolderProgress {
   limited: boolean
 }
 
-function fillWaiting(entries: FolderListing['entries'], sizes: Record<string, number>): FolderListing['entries'] {
-  return entries.map((entry) => {
-    const bytes = sizes[entry.path]
-    if (bytes === undefined || entry.measured) return entry
-    return { ...entry, bytes, measured: true }
-  })
+function fill(entry: FolderEntry, sizes: Record<string, number>, details: Record<string, EntryDetail>): FolderEntry {
+  const bytes = sizes[entry.path]
+  const detail = entry.detail ?? details[entry.path]
+  if (bytes === undefined || entry.measured) return detail === entry.detail ? entry : { ...entry, detail }
+  return { ...entry, bytes, measured: true, detail }
+}
+
+function fillWaiting(entries: FolderListing['entries'], sizes: Record<string, number>, details: Record<string, EntryDetail>): FolderListing['entries'] {
+  return entries.map((entry) => fill(entry, sizes, details))
 }
 
 export function noteFolderUpdate(current: FolderProgress | undefined, update: FolderUpdate): FolderProgress {
   if (current && current.token !== update.token) return current
   const sizes = { ...(current?.sizes ?? {}) }
-  for (const entry of update.sizes) sizes[entry.path] = entry.bytes
+  const details = { ...(current?.details ?? {}) }
+  for (const entry of update.sizes) {
+    sizes[entry.path] = entry.bytes
+    if (entry.detail) details[entry.path] = entry.detail
+  }
   const finished = update.entries !== null
   // A folder can finish while some rows are still waiting. A size found by opening one of them still fills that row.
   if (current && !current.measuring && current.entries && !finished) {
@@ -45,7 +54,8 @@ export function noteFolderUpdate(current: FolderProgress | undefined, update: Fo
       ...current,
       bytes: update.bytes > 0 ? update.bytes : current.bytes,
       sizes,
-      entries: fillWaiting(current.entries, sizes),
+      details,
+      entries: fillWaiting(current.entries, sizes, details),
       limited: Boolean(current.limited || update.limited)
     }
   }
@@ -55,7 +65,8 @@ export function noteFolderUpdate(current: FolderProgress | undefined, update: Fo
     token: update.token,
     bytes: update.bytes > 0 ? update.bytes : (current?.bytes ?? 0),
     sizes,
-    entries: entries ? fillWaiting(entries, sizes) : null,
+    details,
+    entries: entries ? fillWaiting(entries, sizes, details) : null,
     smallerCount: finished ? update.smallerCount : (current?.smallerCount ?? 0),
     smallerBytes: finished ? update.smallerBytes : (current?.smallerBytes ?? 0),
     measuring: update.measuring,
@@ -73,7 +84,7 @@ export function mergeListing(previous: FolderListing | undefined, incoming: Fold
     entries: incoming.entries.map((entry) => {
       const old = prior.get(entry.path)
       if (entry.measured || !old?.measured) return entry
-      return { ...entry, bytes: old.bytes, measured: true }
+      return { ...entry, bytes: old.bytes, measured: true, detail: entry.detail ?? old.detail }
     })
   }
 }
@@ -98,7 +109,9 @@ export function applyFolderProgress(listing: FolderListing, progress: FolderProg
     limited: listing.limited || progress.limited,
     entries: listing.entries.map((entry) => {
       const bytes = progress.sizes[entry.path]
-      return bytes === undefined ? entry : { ...entry, bytes, measured: true }
+      const detail = entry.detail ?? progress.details[entry.path]
+      if (bytes !== undefined) return { ...entry, bytes, measured: true, detail }
+      return detail === entry.detail ? entry : { ...entry, detail }
     })
   }
 }

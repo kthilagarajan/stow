@@ -111,6 +111,16 @@ const newer = mergeListing(measured, listing([entry('src', 9000, true), entry('r
 assert.equal(newer.entries[0]?.bytes, 9000)
 assert.equal(newer.entries[1]?.bytes, 1200)
 
+// Details travel with sizes, so a row's own facts show up the moment its size does.
+const described = noteFolderUpdate(
+  undefined,
+  update({ sizes: [{ path: '/Users/alex/ag/src', bytes: 8000, detail: { kind: 'Rust project', items: 4 } }] })
+)
+assert.deepEqual(applyFolderProgress(start, described).entries[0]?.detail, { kind: 'Rust project', items: 4 })
+assert.equal(applyFolderProgress(start, described).entries[1]?.detail, undefined)
+const describedDone = noteFolderUpdate(described, update({ measuring: false, entries: [entry('src', 8000, true), entry('readme.md', 0, true)] }))
+assert.equal(applyFolderProgress(start, describedDone).entries[0]?.detail?.kind, 'Rust project')
+
 // Measured rows lead by size; rows still waiting follow by name, with numbers in number order.
 const ordered = orderEntries([entry('b'), entry('a10'), entry('small', 10, true), entry('a2'), entry('big', 900, true), entry('Also', 10, true)])
 assert.deepEqual(ordered.map((item) => item.name), ['big', 'Also', 'small', 'a2', 'a10', 'b'])

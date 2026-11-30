@@ -90,6 +90,18 @@ export interface SavedScan {
   items: StorageItem[]
 }
 
+// Facts about one row, found while it was measured. Roomy rows show them instead of a summary every row in the folder shares.
+export interface EntryDetail {
+  // What the row looks like from its contents, such as "Rust project" or "Video".
+  kind?: string
+  // Items directly inside a folder.
+  items?: number
+  // The biggest thing directly inside, named exactly as it is on disk.
+  largest?: { name: string; bytes: number }
+  // The newest change anywhere inside, in milliseconds since 1970.
+  modified?: number
+}
+
 export interface FolderEntry {
   name: string
   path: string
@@ -100,6 +112,7 @@ export interface FolderEntry {
   trashable: boolean
   // False while this row's size is still on its way. bytes is 0 until then.
   measured: boolean
+  detail?: EntryDetail
 }
 
 export interface FolderListing {
@@ -124,7 +137,7 @@ export interface FolderUpdate {
   path: string
   token: number
   bytes: number
-  sizes: { path: string; bytes: number }[]
+  sizes: { path: string; bytes: number; detail?: EntryDetail }[]
   entries: FolderEntry[] | null
   smallerCount: number
   smallerBytes: number

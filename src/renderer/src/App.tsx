@@ -143,6 +143,7 @@ export function App() {
             active={shelf}
             onSelect={selectShelf}
             ready={Boolean(state.volume)}
+            compact={compact}
           />
           {state.done && <AccessNote limited={state.limited} />}
         </section>

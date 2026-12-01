@@ -2,7 +2,7 @@ import type { SegmentTotals } from '@shared/segments'
 import type { Place } from '@shared/places'
 import type { ActivityTask, StorageItem, SuggestedFolder } from '@shared/types'
 import type { ReactNode } from 'react'
-import { Folder, FolderPlus, Plus, TerminalSquare, Trash2, X } from 'lucide-react'
+import { EyeOff, Folder, FolderPlus, Plus, TerminalSquare, Trash2, X } from 'lucide-react'
 import { IconAction } from '@/components/common/ListRow'
 import { Skeleton } from '@/components/common/Skeletons'
 import { ActivityStatus } from '@/components/layout/ActivityStatus'
@@ -43,6 +43,7 @@ export function ShelfNav({
   suggestions,
   onSuggestion,
   onHideSuggestion,
+  onHideSuggested,
   onEmptyTrash
 }: {
   active: ShelfId
@@ -71,6 +72,7 @@ export function ShelfNav({
   suggestions: SuggestedFolder[]
   onSuggestion: (folder: SuggestedFolder) => void
   onHideSuggestion: (filePath: string) => void
+  onHideSuggested: () => void
   onEmptyTrash: () => void
 }) {
   const shelfShowing = !tools && !activePlace
@@ -133,8 +135,13 @@ export function ShelfNav({
             </ul>
           )}
           {suggestions.length > 0 && (
-            <div className="mt-2">
-              <h3 className="text-mist/80 px-2.5 text-[11px] font-medium">Suggested</h3>
+            <div className="group/suggested mt-2">
+              <div className="flex items-center justify-between pr-0.5 pl-2.5">
+                <h3 className="text-mist/80 text-[11px] font-medium">Suggested</h3>
+                <span className="opacity-0 transition-opacity group-hover/suggested:opacity-100 focus-within:opacity-100">
+                  <IconAction label="Hide suggested folders" icon={EyeOff} onClick={onHideSuggested} />
+                </span>
+              </div>
               <ul className="mt-1 flex flex-col gap-1">
                 {suggestions.slice(0, SIDEBAR_SUGGESTIONS).map((folder) => (
                   <li key={folder.path} className="group/suggestion relative">

@@ -73,7 +73,7 @@ src-tauri/     Rust: scanning, trashing, persistence, and Tauri commands.
 | `components/browse` | `ShelfView` (a shelf with its filter), `ItemList`, `FolderBrowser`, `SelectionBar` |
 | `components/tools` | `DevToolsView` (the developer tools list) and `DevToolDetails` (its details pane, with Clean up) |
 | `components/inspector` | `Inspector` (the details pane), `Metadata` |
-| `components/settings` | `SettingsDialog`: theme, row density and automatic scans, opened from the header gear or Settings… (⌘,) in the app menu |
+| `components/settings` | `SettingsDialog`: theme, row density, sidebar suggestions and automatic scans, opened from the header gear or Settings… (⌘,) in the app menu |
 | `components/dialogs` | Move to Bin, Empty Bin, Go to folder, Clean up a developer tool, Ask AI, Update |
 | `components/common` | Shared pieces: `ListRow` and `IconAction`, `Skeleton`s, `FileIcon`, `ActionTile` |
 | `components/ui` | Unstyled-to-themed primitives in the shadcn/ui style. Keep these generic. |

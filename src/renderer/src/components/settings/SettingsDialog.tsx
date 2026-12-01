@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { Monitor, Moon, Rows3, Rows4, Sun, X } from 'lucide-react'
+import { Eye, EyeOff, Monitor, Moon, Rows3, Rows4, Sun, X } from 'lucide-react'
 import type { AutoScan } from '@shared/autoscan'
 import type { ThemeChoice } from '@shared/types'
 import { buttonVariants } from '@/components/ui/button'
@@ -28,7 +28,9 @@ export function SettingsDialog({
   compact,
   onCompact,
   autoScan,
-  onAutoScan
+  onAutoScan,
+  suggestionsOff,
+  onSuggestionsOff
 }: {
   open: boolean
   onClose: () => void
@@ -38,6 +40,8 @@ export function SettingsDialog({
   onCompact: (compact: boolean) => void
   autoScan: AutoScan
   onAutoScan: (choice: AutoScan) => void
+  suggestionsOff: boolean
+  onSuggestionsOff: (off: boolean) => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
 
@@ -93,6 +97,27 @@ export function SettingsDialog({
                 options={[
                   { value: 'roomy', label: 'Roomy', icon: <Rows3 aria-hidden /> },
                   { value: 'compact', label: 'Compact', icon: <Rows4 aria-hidden /> }
+                ]}
+              />
+            </Setting>
+          </Section>
+
+          <Section title="Sidebar">
+            <Setting
+              label="Suggested folders"
+              hint={
+                suggestionsOff
+                  ? 'Common folders such as Downloads are not suggested in the sidebar. Go to folder still lists them.'
+                  : 'Common folders on this Mac, such as Downloads, are suggested under Folders.'
+              }
+            >
+              <Choices
+                name="suggestions"
+                value={suggestionsOff ? 'hide' : 'show'}
+                onChange={(value) => onSuggestionsOff(value === 'hide')}
+                options={[
+                  { value: 'show', label: 'Show', icon: <Eye aria-hidden /> },
+                  { value: 'hide', label: 'Hide', icon: <EyeOff aria-hidden /> }
                 ]}
               />
             </Setting>

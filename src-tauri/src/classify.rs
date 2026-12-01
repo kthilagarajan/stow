@@ -256,7 +256,7 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
             chosen: true,
             verdict: Verdict::Keep,
             trashable: true,
-            summary: "In a folder you opened. Stow does not know what this is, so look before you move it.",
+            summary: "Stow does not recognise this, so check what it is before you move it.",
         };
     }
     EntryClass { generic: true, chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Stow will not move this. Reveal it in Finder if you want to decide there." }

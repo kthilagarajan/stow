@@ -25,7 +25,7 @@ import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useShortcut } from '@/hooks/useShortcut'
-import { useCompact } from '@/hooks/useStoredFlag'
+import { useCompact, useSuggestionsOff } from '@/hooks/useStoredFlag'
 import { useStow } from '@/hooks/useStow'
 import { useTheme } from '@/hooks/useTheme'
 import { useUpdate } from '@/hooks/useUpdate'
@@ -48,6 +48,7 @@ export function App() {
   const [toolId, setToolId] = useState<DevToolId | null>(null)
   const [confirmTool, setConfirmTool] = useState<DevToolId | null>(null)
   const [compact, setCompact] = useCompact()
+  const [suggestionsOff, setSuggestionsOff] = useSuggestionsOff()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { theme, choose: chooseTheme } = useTheme()
   const [autoScan, setAutoScan] = useAutoScan({ loaded: state.loaded, scanning: state.scanning, scannedAt: state.scannedAt, scan: rescan })
@@ -177,9 +178,10 @@ export function App() {
             onPlace={(place) => void goTo(place.path)}
             onAddPlace={() => void addFolder()}
             onRemovePlace={removePlace}
-            suggestions={suggestions}
+            suggestions={suggestionsOff ? [] : suggestions}
             onSuggestion={(folder) => void goTo(folder.path)}
             onHideSuggestion={hideSuggestion}
+            onHideSuggested={() => setSuggestionsOff(true)}
             onEmptyTrash={() => setConfirmEmpty(true)}
           />
           <main className="bg-sheet flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
@@ -261,6 +263,8 @@ export function App() {
         onCompact={setCompact}
         autoScan={autoScan}
         onAutoScan={setAutoScan}
+        suggestionsOff={suggestionsOff}
+        onSuggestionsOff={setSuggestionsOff}
       />
       <GoToDialog open={goingTo} onClose={() => setGoingTo(false)} onGo={goTo} suggestions={suggestions} />
       <CleanToolDialog

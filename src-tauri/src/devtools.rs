@@ -327,7 +327,7 @@ fn nvm_bins(home: &str) -> Vec<String> {
     versions.into_iter().map(|version| paths::join(&[&root, &version, "bin"])).collect()
 }
 
-fn locate(program: &str) -> Option<String> {
+pub(crate) fn locate(program: &str) -> Option<String> {
     use std::os::unix::fs::PermissionsExt;
     let found = search_path().split(':').map(|dir| paths::join(&[dir, program])).find(|candidate| {
         std::fs::metadata(candidate).is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)

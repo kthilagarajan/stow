@@ -200,6 +200,8 @@ export type ActivityKind =
   | 'download'
   | 'tools'
   | 'tool-clean'
+  | 'worktrees'
+  | 'worktree-remove'
 
 // Work running in the background. The window words it from `kind`; `target` is a name as it is on disk.
 export interface ActivityTask {
@@ -246,6 +248,51 @@ export interface SuggestedFolder {
   summary: string
 }
 
+// linked: a checkout git lists. missing: git lists it, the folder is gone. orphan: a checkout whose repository no longer knows it.
+export type WorktreeState = 'linked' | 'missing' | 'orphan'
+
+// A git worktree: a second checkout of a repository, often made by a coding agent.
+export interface Worktree {
+  path: string
+  // The folder's name exactly as it is on disk.
+  name: string
+  // The repository's main folder, or null when it is gone.
+  repo: string | null
+  state: WorktreeState
+  branch: string | null
+  head: string | null
+  bytes: number
+  // Files changed or added and not committed.
+  changes: number
+  // Commits the branch has that its upstream does not; null without an upstream.
+  unpushed: number | null
+  mergedInto: string | null
+  // Detached commits no branch, tag or remote holds.
+  onlyHere: boolean
+  locked: string | null
+  // The coding agent whose folder it sits in, such as Claude Code or Cursor.
+  madeBy: string | null
+  committed: number | null
+  verdict: Verdict
+  summary: string
+  // Rust decided Stow may remove it. Checked again when it is asked to.
+  removable: boolean
+}
+
+export interface WorktreeReport {
+  // Git is installed. Without it only leftovers whose repository is gone are found.
+  git: boolean
+  worktrees: Worktree[]
+}
+
+export interface WorktreeResult {
+  ok: boolean
+  error?: string
+  // Rows that no longer exist: the one removed, and any missing ones git forgot at the same time.
+  gone: string[]
+  bytes: number
+}
+
 export interface StowApi {
   meta: () => Promise<AppMeta>
   getVolume: () => Promise<VolumeInfo>
@@ -280,4 +327,8 @@ export interface StowApi {
   onActivity: (listener: (tasks: ActivityTask[]) => void) => () => void
   devTools: () => Promise<DevTool[]>
   cleanDevTool: (id: DevToolId) => Promise<DevCleanResult>
+  worktrees: () => Promise<WorktreeReport>
+  // Moves a clean worktree's folder to the Bin and runs git worktree prune; for a missing one, only the prune.
+  removeWorktree: (path: string) => Promise<WorktreeResult>
+  revealWorktree: (path: string) => Promise<void>
 }

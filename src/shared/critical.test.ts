@@ -20,6 +20,8 @@ assert.equal(title('/Users/alex/Library/Developer/Xcode/Archives/2026-01-01'), '
 assert.equal(title('/System/Library/Kernels/kernel'), 'Part of macOS')
 assert.equal(title('/Users/alex/Projects/app/data.sqlite'), 'A database')
 
+assert.equal(title('/Users/alex/Projects/app/.claude/worktrees/fix-login'), 'A git worktree')
+assert.equal(title('/Users/alex/.cursor/worktrees/app/b7Qe/node_modules'), 'A git worktree')
 assert.equal(level('/Users/alex/.android/avd/Pixel_8.avd/userdata-qemu.img'), 'caution')
 assert.equal(level('/Users/alex/.ollama/models/blobs/sha256-abc'), 'caution')
 assert.equal(level('/Users/alex/Library/Application Support/Slack'), 'caution')

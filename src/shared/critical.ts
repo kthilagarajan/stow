@@ -105,6 +105,13 @@ const RULES: Rule[] = [
   },
   {
     level: 'caution',
+    title: 'A git worktree',
+    message:
+      'A coding agent or git worktree made this checkout of a branch. Work not yet committed exists only here. Git worktrees, in the sidebar, checks it and removes it the way git expects.',
+    match: ['/.claude/worktrees/', '/.claude-worktrees/', '/.cursor/worktrees/', '/.codex/worktrees/', '/conductor/workspaces/']
+  },
+  {
+    level: 'caution',
     title: 'An Android emulator',
     message: 'This is an emulator’s disk. Apps, data and settings inside it go with it. Android Studio can make a fresh one.',
     match: ['/.android/avd/']

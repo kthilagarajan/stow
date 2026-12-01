@@ -31,6 +31,10 @@ function describe(task: ActivityTask): { title: string; detail?: string } {
       return { title: 'Checking developer tools' }
     case 'tool-clean':
       return { title: `Cleaning up ${task.target ?? 'a developer tool'}` }
+    case 'worktrees':
+      return { title: 'Looking for git worktrees' }
+    case 'worktree-remove':
+      return { title: `Removing the worktree ${task.target ?? ''}`.trim() }
   }
 }
 

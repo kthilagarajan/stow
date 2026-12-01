@@ -2,7 +2,7 @@ import type { SegmentTotals } from '@shared/segments'
 import type { Place } from '@shared/places'
 import type { ActivityTask, StorageItem, SuggestedFolder } from '@shared/types'
 import type { ReactNode } from 'react'
-import { EyeOff, Folder, FolderPlus, Plus, TerminalSquare, Trash2, X } from 'lucide-react'
+import { EyeOff, Folder, FolderPlus, GitBranch, Plus, TerminalSquare, Trash2, X } from 'lucide-react'
 import { IconAction } from '@/components/common/ListRow'
 import { Skeleton } from '@/components/common/Skeletons'
 import { ActivityStatus } from '@/components/layout/ActivityStatus'
@@ -35,6 +35,9 @@ export function ShelfNav({
   activity,
   tools,
   onTools,
+  worktrees,
+  onWorktrees,
+  worktreeBytes,
   places,
   activePlace,
   onPlace,
@@ -62,6 +65,11 @@ export function ShelfNav({
   // The developer tools view is showing instead of a shelf.
   tools: boolean
   onTools: () => void
+  // The git worktrees view is showing.
+  worktrees: boolean
+  onWorktrees: () => void
+  // What every worktree found holds, once Stow has looked.
+  worktreeBytes: number | null
   places: Place[]
   // The sidebar folder open in the middle pane, if any.
   activePlace: string | null
@@ -75,7 +83,7 @@ export function ShelfNav({
   onHideSuggested: () => void
   onEmptyTrash: () => void
 }) {
-  const shelfShowing = !tools && !activePlace
+  const shelfShowing = !tools && !worktrees && !activePlace
   return (
     <nav aria-label="What to show" className="flex h-full min-h-0 flex-col rounded-2xl px-2 pb-3 compact:px-1 compact:pb-1 compact:[&_ul]:gap-0.5">
       <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
@@ -107,6 +115,15 @@ export function ShelfNav({
             </span>
             <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">Developer tools</span>
           </NavButton>
+          <div className="mt-1 compact:mt-0.5">
+            <NavButton selected={worktrees} onClick={onWorktrees}>
+              <span className="bg-harbor/10 text-harbor grid size-6 shrink-0 place-items-center rounded-md" aria-hidden>
+                <GitBranch className="size-3.5" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">Git worktrees</span>
+              {worktreeBytes !== null && worktreeBytes > 0 && <span className="fade-in text-mist font-mono text-[11px]">{formatBytes(worktreeBytes)}</span>}
+            </NavButton>
+          </div>
         </div>
         <section aria-labelledby="places-title" className="border-line mt-2 border-t pt-2">
           <div className="flex items-center justify-between pr-0.5 pl-2.5">

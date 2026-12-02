@@ -11,6 +11,7 @@ import type {
   FolderResult,
   FolderUpdate,
   ItemInfo,
+  MenuBarPrefs,
   MovedItem,
   PutBackResult,
   SavedScan,
@@ -93,7 +94,10 @@ const api: StowApi = {
   moved: () => invoke<MovedItem[]>('moved'),
   putBack: (ids) => invoke<PutBackResult>('putBack', { ids }),
   leftAlone: () => invoke<string[]>('leftAlone'),
-  setLeftAlone: (filePath, alone) => invoke<string[]>('setLeftAlone', { path: filePath, alone })
+  setLeftAlone: (filePath, alone) => invoke<string[]>('setLeftAlone', { path: filePath, alone }),
+  menuBar: () => invoke<MenuBarPrefs>('menuBar'),
+  setMenuBar: (prefs) => invoke<MenuBarPrefs>('setMenuBar', { shown: prefs.shown, alertGb: prefs.alertGb }),
+  setReadyBytes: (bytes) => invoke<void>('setReadyBytes', { bytes })
 }
 
 window.stow = api

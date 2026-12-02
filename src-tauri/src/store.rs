@@ -101,6 +101,10 @@ impl Store {
             CREATE TABLE IF NOT EXISTS left_alone (
               path TEXT PRIMARY KEY
             );
+            CREATE TABLE IF NOT EXISTS setting (
+              key TEXT PRIMARY KEY,
+              value TEXT NOT NULL
+            );
             ",
         )
         .map_err(|error| error.to_string())?;
@@ -300,6 +304,14 @@ impl Store {
     // Emptying the Bin leaves nothing to put back.
     pub fn clear_moved(&mut self) {
         let _ = self.conn.execute("DELETE FROM moved", []);
+    }
+
+    pub fn read_setting(&self, key: &str) -> Option<String> {
+        self.conn.query_row("SELECT value FROM setting WHERE key = ?1", params![key], |row| row.get(0)).optional().ok().flatten()
+    }
+
+    pub fn write_setting(&mut self, key: &str, value: &str) {
+        let _ = self.conn.execute("INSERT OR REPLACE INTO setting (key, value) VALUES (?1, ?2)", params![key, value]);
     }
 
     pub fn read_left_alone(&self) -> Vec<String> {

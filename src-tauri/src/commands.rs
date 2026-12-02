@@ -391,3 +391,24 @@ pub async fn reveal_worktree(state: State<'_, AppState>, path: Option<serde_json
     let worktrees = state.worktrees.clone();
     off_main(move || worktrees.reveal(&path)).await
 }
+
+#[tauri::command(rename = "menuBar")]
+pub fn menu_bar(state: State<'_, AppState>) -> crate::menubar::MenuBarPrefs {
+    state.menubar.prefs()
+}
+
+#[tauri::command(rename = "setMenuBar")]
+pub async fn set_menu_bar(state: State<'_, AppState>, shown: Option<serde_json::Value>, alert_gb: Option<serde_json::Value>) -> Result<crate::menubar::MenuBarPrefs, String> {
+    let current = state.menubar.prefs();
+    let shown = shown.as_ref().and_then(|value| value.as_bool()).unwrap_or(current.shown);
+    let alert_gb = alert_gb.as_ref().and_then(|value| value.as_u64()).unwrap_or(current.alert_gb);
+    Ok(state.menubar.set_prefs(crate::menubar::MenuBarPrefs { shown, alert_gb }))
+}
+
+// What the window's last scan says is safe to delete, for the menu bar item and the low-space note.
+#[tauri::command(rename = "setReadyBytes")]
+pub async fn set_ready_bytes(state: State<'_, AppState>, bytes: Option<serde_json::Value>) -> Result<(), String> {
+    let bytes = bytes.as_ref().and_then(|value| value.as_u64()).unwrap_or(0);
+    let menubar = state.menubar.clone();
+    off_main(move || menubar.set_ready(bytes)).await
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, Check, CircleHelp, FolderPlus, GitBranch, LayoutPanelLeft, Lock, Monitor, Palette, RefreshCw, TerminalSquare, Undo2, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Check, CircleHelp, FolderPlus, GitBranch, LayoutPanelLeft, Lock, Monitor, PanelTop, Palette, RefreshCw, TerminalSquare, Undo2, X, type LucideIcon } from 'lucide-react'
 import type { AutoScan } from '@shared/autoscan'
 import type { ThemeChoice } from '@shared/types'
 import { Switch } from '@/components/ui/switch'
@@ -9,12 +9,13 @@ import { BIN } from '@/lib/bin'
 import { THEME_LABEL } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
-type Pane = 'appearance' | 'sidebar' | 'scanning' | 'moved' | 'alone' | 'machines'
+type Pane = 'appearance' | 'sidebar' | 'scanning' | 'menubar' | 'moved' | 'alone' | 'machines'
 
 const PANES: { id: Pane; label: string; icon: LucideIcon }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'sidebar', label: 'Sidebar', icon: LayoutPanelLeft },
   { id: 'scanning', label: 'Scanning', icon: RefreshCw },
+  { id: 'menubar', label: 'Menu bar', icon: PanelTop },
   { id: 'moved', label: 'Recently moved', icon: Undo2 },
   { id: 'alone', label: 'Left alone', icon: Lock }
 ]
@@ -47,7 +48,7 @@ export function SettingsDialog({
   sections,
   onSection,
   onHelp,
-  scanning,
+  menuBar,
   moved,
   leftAlone,
   machines
@@ -64,8 +65,8 @@ export function SettingsDialog({
   onSection: (section: SidebarSection, shown: boolean) => void
   // Opens the help page on Stow's website.
   onHelp: () => void
-  // Extra groups under Scanning, such as the menu bar and low-space note.
-  scanning?: ReactNode
+  // Settings › Menu bar: the menu bar item and the low-space note.
+  menuBar: ReactNode
   // Settings › Recently moved and Settings › Left alone.
   moved: ReactNode
   leftAlone: ReactNode
@@ -147,6 +148,7 @@ export function SettingsDialog({
                   {pane === 'appearance' && 'How Stow looks.'}
                   {pane === 'sidebar' && 'Choose what the sidebar shows. The shelves are always there.'}
                   {pane === 'scanning' && 'When Stow measures this Mac again.'}
+                  {pane === 'menubar' && 'Free space at a glance, and a note before the disk is full.'}
                   {pane === 'moved' && `What Stow moved to the ${BIN}. Put something back while it is still there.`}
                   {pane === 'alone' && `Folders Stow never offers for the ${BIN}, with everything inside them.`}
                   {pane === 'machines' && 'Pair other computers to scan and clean them from here.'}
@@ -226,7 +228,7 @@ export function SettingsDialog({
                 </Group>
               )}
 
-              {pane === 'scanning' && scanning}
+              {pane === 'menubar' && menuBar}
 
               {pane === 'moved' && moved}
 

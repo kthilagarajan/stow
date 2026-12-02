@@ -28,6 +28,7 @@ import { NO_FOCUS, type RemoteFocus, type RemoteTarget } from '@/components/remo
 import { PairDialog } from '@/components/remote/PairDialog'
 import { RemoteTrashDialog } from '@/components/remote/RemoteTrashDialog'
 import { LeftAloneSettings } from '@/components/settings/LeftAloneSettings'
+import { MenuBarSettings } from '@/components/settings/MenuBarSettings'
 import { SettingsDialog } from '@/components/settings/SettingsDialog'
 import { DevToolDetails } from '@/components/tools/DevToolDetails'
 import { DevToolsView } from '@/components/tools/DevToolsView'
@@ -40,6 +41,7 @@ import { useAutoScan } from '@/hooks/useAutoScan'
 import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
 import { useLeftAlone } from '@/hooks/useLeftAlone'
+import { useMenuBar } from '@/hooks/useMenuBar'
 import { useMoved } from '@/hooks/useMoved'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useRemote } from '@/hooks/useRemote'
@@ -64,6 +66,7 @@ export function App() {
   const [lastMove, setLastMove] = useState<LastMove | null>(null)
   const alone = useLeftAlone()
   const [reviewing, setReviewing] = useState(false)
+  const [menuBar, setMenuBar] = useMenuBar()
   const { places, suggestions, add: addPlace, remove: removePlace, hideSuggestion } = usePlaces()
   const [shelf, setShelf] = useState<ShelfId>('everything')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -131,6 +134,11 @@ export function App() {
     [state.items, state.volume]
   )
   const plan = useMemo(() => readyToFree(state.items, alone.paths), [state.items, alone.paths])
+  const readyBytes = state.done ? plan.safeBytes : 0
+  // The menu bar item and the low-space note quote what the last scan found.
+  useEffect(() => {
+    if (state.loaded && !state.scanning) void window.stow?.setReadyBytes(readyBytes).catch(() => {})
+  }, [readyBytes, state.loaded, state.scanning])
   const selected = state.items.find((item) => item.id === selectedId) ?? null
   const progress = state.total > 0 ? Math.min(100, (state.completed / state.total) * 100) : 0
   const trashItem = state.items.find((item) => item.id === 'trash')
@@ -423,6 +431,7 @@ export function App() {
         onHelp={() => void window.stow?.openHelp()}
         moved={<RecentlyMoved items={moved.items} putting={moved.putting} onRefresh={moved.refresh} onPutBack={moved.putBack} onScan={rescan} />}
         leftAlone={<LeftAloneSettings />}
+        menuBar={<MenuBarSettings prefs={menuBar} onChange={setMenuBar} />}
         machines={REMOTE_ENABLED ? <MachinesSettings remote={remote} onPair={openPairing} /> : undefined}
       />
       {REMOTE_ENABLED && (

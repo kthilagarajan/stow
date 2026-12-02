@@ -98,6 +98,13 @@ export interface MovedItem {
   movedAt: number
 }
 
+// The menu bar item and the low-space note. Rust reads free space itself, so both work with the window closed.
+export interface MenuBarPrefs {
+  shown: boolean
+  // Notify once when free space drops under this many GB. Zero is off.
+  alertGb: 0 | 10 | 20 | 50
+}
+
 export interface PutBackResult {
   // Paths that are back where they were.
   restored: string[]
@@ -360,4 +367,8 @@ export interface StowApi {
   // Folders Stow never offers for the Bin, with everything inside them.
   leftAlone: () => Promise<string[]>
   setLeftAlone: (path: string, alone: boolean) => Promise<string[]>
+  menuBar: () => Promise<MenuBarPrefs>
+  setMenuBar: (prefs: MenuBarPrefs) => Promise<MenuBarPrefs>
+  // What the last scan says is safe to delete, for the menu bar item and the low-space note.
+  setReadyBytes: (bytes: number) => Promise<void>
 }

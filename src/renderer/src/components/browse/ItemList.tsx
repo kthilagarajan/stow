@@ -104,7 +104,7 @@ export function ItemList({
   const shelfMeta = shelves.find((entry) => entry.id === shelf)
   const icons = useFileIcons(visible.map((item) => item.path))
   const alone = useLeftAlone()
-  const trashable = visible.filter((item) => item.trashable && item.path && !alone.has(item.path))
+  const trashable = visible.filter((item) => item.trashable && item.path && !alone.blocks(item.path))
   const selection = useSelection(trashable.map((item) => item.id))
   const picked = trashable.filter((item) => selection.has(item.id))
   let index = 0
@@ -128,7 +128,7 @@ export function ItemList({
   }
 
   function click(event: MouseEvent, item: StorageItem): void {
-    if (isMultiClick(event) && item.trashable && item.path && !alone.has(item.path)) {
+    if (isMultiClick(event) && item.trashable && item.path && !alone.blocks(item.path)) {
       selection.toggle(item.id, selectedId)
       onSelect(item.id)
       return

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { readyToFree } from '@shared/ready'
 import { segmentTotals } from '@shared/segments'
 import type { DevToolId, TrashTarget } from '@shared/types'
 import { MovedBanner, type LastMove } from '@/components/bin/MovedBanner'
@@ -14,6 +15,8 @@ import { TrashDialog } from '@/components/dialogs/TrashDialog'
 import { UpdateDialog } from '@/components/dialogs/UpdateDialog'
 import { Inspector } from '@/components/inspector/Inspector'
 import { AccessNote } from '@/components/layout/AccessNote'
+import { ReadyDialog } from '@/components/ready/ReadyDialog'
+import { ReadyNote } from '@/components/ready/ReadyNote'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ShelfNav } from '@/components/layout/ShelfNav'
 import { StorageWall } from '@/components/layout/StorageWall'
@@ -36,6 +39,7 @@ import { useActivity } from '@/hooks/useActivity'
 import { useAutoScan } from '@/hooks/useAutoScan'
 import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
+import { useLeftAlone } from '@/hooks/useLeftAlone'
 import { useMoved } from '@/hooks/useMoved'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useRemote } from '@/hooks/useRemote'
@@ -58,6 +62,8 @@ export function App() {
   const worktrees = useWorktrees()
   const moved = useMoved()
   const [lastMove, setLastMove] = useState<LastMove | null>(null)
+  const alone = useLeftAlone()
+  const [reviewing, setReviewing] = useState(false)
   const { places, suggestions, add: addPlace, remove: removePlace, hideSuggestion } = usePlaces()
   const [shelf, setShelf] = useState<ShelfId>('everything')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -124,6 +130,7 @@ export function App() {
     () => segmentTotals(state.items, state.volume?.usedBytes ?? 0, state.volume?.freeBytes ?? 0),
     [state.items, state.volume]
   )
+  const plan = useMemo(() => readyToFree(state.items, alone.paths), [state.items, alone.paths])
   const selected = state.items.find((item) => item.id === selectedId) ?? null
   const progress = state.total > 0 ? Math.min(100, (state.completed / state.total) * 100) : 0
   const trashItem = state.items.find((item) => item.id === 'trash')
@@ -133,6 +140,15 @@ export function App() {
   const activePlace = !panel && places.some((place) => place.path === browse.stack[0]?.path) ? (browse.stack[0]?.path ?? null) : null
 
   const dismissMove = useCallback(() => setLastMove(null), [])
+
+  function moveToBin(targets: TrashTarget[]): void {
+    if (targets.length === 0) return
+    void trashMany(targets).then((result) => {
+      if (result.trashed.length === 0) return
+      browse.forget(result.trashed)
+      setLastMove({ ids: result.moved, count: result.trashed.length, bytes: result.bytes, at: Date.now() })
+    })
+  }
 
   function selectShelf(id: ShelfId): void {
     setPanel(null)
@@ -245,6 +261,7 @@ export function App() {
             <>
               {state.volumeError && <p className="text-coral mb-2 text-sm">{state.volumeError}</p>}
               <StorageWall totals={totals} active={shelf} onSelect={selectShelf} ready={Boolean(state.volume)} compact={compact} />
+              {state.done && !state.scanning && <ReadyNote plan={plan} onReview={() => setReviewing(true)} />}
               {state.done && <AccessNote limited={state.limited} />}
             </>
           )}
@@ -469,18 +486,22 @@ export function App() {
           })
         }}
       />
+      <ReadyDialog
+        plan={plan}
+        open={reviewing}
+        onCancel={() => setReviewing(false)}
+        onConfirm={(targets) => {
+          setReviewing(false)
+          moveToBin(targets)
+        }}
+      />
       <TrashDialog
         targets={trashTargets}
         onCancel={() => setTrashTargets(null)}
         onConfirm={() => {
           const targets = trashTargets
           setTrashTargets(null)
-          if (!targets || targets.length === 0) return
-          void trashMany(targets).then((result) => {
-            if (result.trashed.length === 0) return
-            browse.forget(result.trashed)
-            setLastMove({ ids: result.moved, count: result.trashed.length, bytes: result.bytes, at: Date.now() })
-          })
+          if (targets) moveToBin(targets)
         }}
       />
     </TooltipProvider>

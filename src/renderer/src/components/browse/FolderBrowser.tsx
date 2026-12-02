@@ -55,7 +55,7 @@ export function FolderBrowser({
   }, [frame, q])
 
   const alone = useLeftAlone()
-  const trashable = entries.filter((entry) => entry.trashable && !alone.has(entry.path))
+  const trashable = entries.filter((entry) => entry.trashable && !alone.blocks(entry.path))
   const selection = useSelection(trashable.map((entry) => entry.path))
   const steady = useSteadyRows(entries, Boolean(frame?.measuring))
 
@@ -171,7 +171,7 @@ export function FolderBrowser({
                     deferred={index >= 8}
                   index={index}
                     onClick={(event) => {
-                      if (isMultiClick(event) && entry.trashable && !alone.has(entry.path)) {
+                      if (isMultiClick(event) && entry.trashable && !alone.blocks(entry.path)) {
                         selection.toggle(entry.path, pickedPath)
                         onPick(entry)
                         return

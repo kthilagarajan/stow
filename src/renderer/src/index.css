@@ -221,6 +221,10 @@ input[type='checkbox'] {
   width: min(680px, calc(100vw - 32px));
 }
 
+.ready-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+
 .trash-dialog::backdrop {
   background: rgb(21 32 51 / 0.42);
 }

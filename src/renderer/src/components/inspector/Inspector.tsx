@@ -141,7 +141,7 @@ export function Inspector({
                       <p className="text-mist min-w-0 flex-1 pt-1 text-xs leading-relaxed">{child.summary}</p>
                       <div className="-mr-1.5 -mb-1 flex shrink-0">
                         <IconAction label="Reveal in Finder" icon={FolderSearch} onClick={() => onReveal(child.path)} />
-                        {child.trashable && !alone.has(child.path) && (
+                        {child.trashable && !alone.blocks(child.path) && (
                           <IconAction
                             danger
                             label={busyPath === child.path ? 'Moving…' : `Move to ${BIN}`}
@@ -298,6 +298,7 @@ function Actions({
 }) {
   const alone = useLeftAlone()
   const leftAlone = Boolean(path) && alone.has(path)
+  const holds = Boolean(path) && !leftAlone && alone.blocks(path)
   return (
     <div className="flex flex-col gap-2 compact:gap-1.5">
       <div className="grid auto-cols-fr grid-flow-col gap-2 compact:gap-1.5">
@@ -305,12 +306,18 @@ function Actions({
         {canReveal && <ActionTile icon={FolderSearch} label="Reveal" hint="Reveal in Finder" onClick={onReveal} />}
         <AskButton subject={subject} />
       </div>
-      {trashable && !leftAlone && (
+      {trashable && !leftAlone && !holds && (
         <Button variant="destructive" className="h-10 w-full compact:h-8" disabled={busy} onClick={onTrash}>
           <Trash2 aria-hidden />
           {busy ? 'Moving…' : `Move to ${BIN}`}
           {!busy && subject.bytes > 0 && <span className="font-mono text-xs font-normal opacity-80">{formatBytes(subject.bytes)}</span>}
         </Button>
+      )}
+      {holds && trashable && (
+        <p className="text-mist bg-fog/80 flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs leading-relaxed">
+          <Lock className="size-4 shrink-0" aria-hidden />
+          Something inside is left alone, so Stow won’t move this whole folder. Look inside to move the rest.
+        </p>
       )}
       {leftAlone ? (
         <div className="bg-fog/80 flex items-center gap-2.5 rounded-xl py-1.5 pr-1.5 pl-3">

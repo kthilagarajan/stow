@@ -1,13 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { isLeftAlone } from '@shared/alone'
+import { blockedByLeftAlone, isLeftAlone } from '@shared/alone'
 
 interface LeftAlone {
   paths: string[]
+  // Is, or sits inside, a folder left alone.
   has: (filePath: string) => boolean
+  // Moving it would take something left alone with it.
+  blocks: (filePath: string) => boolean
   set: (filePath: string, alone: boolean) => void
 }
 
-const Context = createContext<LeftAlone>({ paths: [], has: () => false, set: () => {} })
+const Context = createContext<LeftAlone>({ paths: [], has: () => false, blocks: () => false, set: () => {} })
 
 // Folders Stow never offers for the Bin. Rust keeps the list and refuses moves inside it; the window hides the offer.
 export function LeftAloneProvider({ children }: { children: ReactNode }) {
@@ -30,8 +33,9 @@ export function LeftAloneProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const has = useCallback((filePath: string) => isLeftAlone(filePath, paths), [paths])
+  const blocks = useCallback((filePath: string) => blockedByLeftAlone(filePath, paths), [paths])
 
-  return <Context.Provider value={{ paths, has, set }}>{children}</Context.Provider>
+  return <Context.Provider value={{ paths, has, blocks, set }}>{children}</Context.Provider>
 }
 
 export function useLeftAlone(): LeftAlone {

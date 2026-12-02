@@ -68,12 +68,12 @@ async function pair(args: string[]): Promise<void> {
   if (!response.ok || !body.token || !body.machineId) fail(body.error ?? `The relay said no (${response.status}).`)
   await stop(true)
   await writeConfig({ relay: relayUrl.origin, machineId: body.machineId, token: body.token, name })
-  console.log(`Paired “${name}” with code ${formatPairingCode(code)}. It shows in Stow under Machines.`)
+  console.log(`Paired “${name}” with code ${formatPairingCode(code)}. Pick it from the machine switcher at the top right of Stow.`)
   await start(args.includes('--foreground'))
 }
 
 async function start(foreground: boolean): Promise<void> {
-  const config = (await readConfig()) ?? fail('This machine is not paired. In Stow, open Machines and pick Pair a machine.')
+  const config = (await readConfig()) ?? fail('This machine is not paired. In Stow, open the machine switcher at the top right and pick Pair a machine.')
   const os = currentOs(process.platform) ?? fail('Stow agent runs on macOS, Windows and Linux.')
   if (foreground) {
     await writeFile(paths.pid(), String(process.pid))

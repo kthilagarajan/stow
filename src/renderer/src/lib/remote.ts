@@ -2,8 +2,8 @@ import type { RemoteMachine, RemoteOs } from '@shared/remote/protocol'
 import { BIN } from '@/lib/bin'
 import { formatDate } from '@/lib/format'
 
-// Machines is behind a build flag. Without VITE_STOW_REMOTE=1 the sidebar entry and the screen never
-// render, and the app never opens a connection to a relay.
+// Machines is behind a build flag. Without VITE_STOW_REMOTE=1 the header keeps its plain disk pill, no
+// machine switcher or remote screen renders, and the app never opens a connection to a relay.
 export const REMOTE_ENABLED = import.meta.env.VITE_STOW_REMOTE === '1'
 export const RELAY_URL = (import.meta.env.VITE_STOW_RELAY_URL as string | undefined)?.replace(/\/+$/, '') ?? ''
 

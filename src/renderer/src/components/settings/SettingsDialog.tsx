@@ -30,7 +30,8 @@ export function SettingsDialog({
   autoScan,
   onAutoScan,
   suggestionsOff,
-  onSuggestionsOff
+  onSuggestionsOff,
+  machines
 }: {
   open: boolean
   onClose: () => void
@@ -42,6 +43,8 @@ export function SettingsDialog({
   onAutoScan: (choice: AutoScan) => void
   suggestionsOff: boolean
   onSuggestionsOff: (off: boolean) => void
+  // Settings › Machines, only in builds with Machines on.
+  machines?: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
 
@@ -133,6 +136,8 @@ export function SettingsDialog({
               />
             </Setting>
           </Section>
+
+          {machines && <Section title="Machines">{machines}</Section>}
 
           <div className="mt-6 flex justify-end">
             <button value="close" className={buttonVariants()}>

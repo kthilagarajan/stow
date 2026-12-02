@@ -2,7 +2,7 @@ import type { SegmentTotals } from '@shared/segments'
 import type { Place } from '@shared/places'
 import type { ActivityTask, StorageItem, SuggestedFolder } from '@shared/types'
 import type { ReactNode } from 'react'
-import { EyeOff, Folder, FolderPlus, MonitorSmartphone, Plus, TerminalSquare, Trash2, X } from 'lucide-react'
+import { EyeOff, Folder, FolderPlus, Plus, TerminalSquare, Trash2, X } from 'lucide-react'
 import { IconAction } from '@/components/common/ListRow'
 import { Skeleton } from '@/components/common/Skeletons'
 import { ActivityStatus } from '@/components/layout/ActivityStatus'
@@ -35,7 +35,6 @@ export function ShelfNav({
   activity,
   tools,
   onTools,
-  machines,
   places,
   activePlace,
   onPlace,
@@ -63,8 +62,6 @@ export function ShelfNav({
   // The developer tools view is showing instead of a shelf.
   tools: boolean
   onTools: () => void
-  // Machines, only in builds with the remote machines flag on.
-  machines?: { selected: boolean; online: number; total: number; onSelect: () => void }
   places: Place[]
   // The sidebar folder open in the middle pane, if any.
   activePlace: string | null
@@ -78,7 +75,7 @@ export function ShelfNav({
   onHideSuggested: () => void
   onEmptyTrash: () => void
 }) {
-  const shelfShowing = !tools && !machines?.selected && !activePlace
+  const shelfShowing = !tools && !activePlace
   return (
     <nav aria-label="What to show" className="flex h-full min-h-0 flex-col rounded-2xl px-2 pb-3 compact:px-1 compact:pb-1 compact:[&_ul]:gap-0.5">
       <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
@@ -110,22 +107,6 @@ export function ShelfNav({
             </span>
             <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">Developer tools</span>
           </NavButton>
-          {machines && (
-            <div className="mt-1">
-              <NavButton selected={machines.selected} onClick={machines.onSelect}>
-                <span className="bg-harbor/10 text-harbor grid size-6 shrink-0 place-items-center rounded-md" aria-hidden>
-                  <MonitorSmartphone className="size-3.5" />
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">Machines</span>
-                {machines.total > 0 && (
-                  <span className="text-mist flex items-center gap-1.5 font-mono text-[11px]" title={`${machines.online} of ${machines.total} online`}>
-                    <span className={cn('size-1.5 rounded-full', machines.online > 0 ? 'bg-kelp' : 'bg-mist/60')} aria-hidden />
-                    {machines.online}/{machines.total}
-                  </span>
-                )}
-              </NavButton>
-            </div>
-          )}
         </div>
         <section aria-labelledby="places-title" className="border-line mt-2 border-t pt-2">
           <div className="flex items-center justify-between pr-0.5 pl-2.5">

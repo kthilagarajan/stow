@@ -1,6 +1,7 @@
-import type { CSSProperties } from 'react'
-import { ChevronRight, Laptop, Monitor, MonitorSmartphone, Plus, RefreshCw, Server } from 'lucide-react'
-import type { RemoteMachine, RemoteOs } from '@shared/remote/protocol'
+import type { ReactNode } from 'react'
+import { ChevronRight, Folder, RefreshCw, Settings2 } from 'lucide-react'
+import type { RemoteMachine, RemotePlace, RemoteScan } from '@shared/remote/protocol'
+import type { SegmentTotals } from '@shared/segments'
 import { FileIcon } from '@/components/common/FileIcon'
 import { IconAction, ListRow } from '@/components/common/ListRow'
 import { RowSkeletons } from '@/components/common/Skeletons'
@@ -11,153 +12,11 @@ import { formatBytes, formatScannedAt } from '@/lib/format'
 import { OS_LABEL, statusLine } from '@/lib/remote'
 import { verdicts } from '@/lib/verdicts'
 import { cn } from '@/lib/utils'
-import { clearable, NO_FOCUS, type RemoteFocus } from './focus'
+import { clearable, type RemoteFocus } from './focus'
+import { LiveDot, OsIcon } from './icons'
 
-const OS_ICON: Record<RemoteOs, typeof Laptop> = { mac: Laptop, windows: Monitor, linux: Server }
-
-export function OsIcon({ os, className }: { os: RemoteOs; className?: string }) {
-  const Icon = OS_ICON[os] ?? MonitorSmartphone
-  return <Icon className={cn('text-harbor size-5 shrink-0', className)} aria-hidden />
-}
-
-// The middle pane for Machines: the paired machines, or one machine's places, or what is inside a place.
-export function MachinesView({
-  remote,
-  focus,
-  compact,
-  onFocus,
-  onPair
-}: {
-  remote: Remote
-  focus: RemoteFocus
-  compact: boolean
-  onFocus: (focus: RemoteFocus) => void
-  onPair: () => void
-}) {
-  const machine = remote.machines?.find((entry) => entry.id === focus.machineId) ?? null
-  if (machine) return <MachinePane remote={remote} machine={machine} focus={focus} compact={compact} onFocus={onFocus} />
-
-  const machines = remote.machines
-  return (
-    <>
-      <div className="px-4 pt-4 pb-3 compact:px-3 compact:pt-3 compact:pb-2">
-        <div className="flex items-end justify-between gap-3">
-          <h1 className="font-display text-[1.65rem] leading-none tracking-tight compact:text-xl">Machines</h1>
-          <button type="button" onClick={onPair} disabled={remote.link !== 'connected'} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-            <Plus aria-hidden />
-            Pair a machine
-          </button>
-        </div>
-        {!compact && (
-          <p className="text-mist mt-2 text-sm leading-relaxed">
-            Scan and clean your other computers from here. Each one runs a small agent. Nothing moves until you confirm it in Stow, and it goes to that
-            machine’s own Bin.
-          </p>
-        )}
-        <LinkNote remote={remote} />
-      </div>
-      <div className="min-h-0 flex-1 overflow-hidden">
-        <ScrollArea className="h-full">
-          <div className="px-3 pb-4 compact:px-2 compact:pb-2">
-            {!machines ? (
-              <RowSkeletons compact={compact} count={3} label="Loading your machines" />
-            ) : machines.length === 0 ? (
-              <p className="text-mist px-1 py-6 text-center text-sm leading-relaxed">No machines yet. Pair one to see it here.</p>
-            ) : (
-              <ul className="flex flex-col gap-1.5 compact:gap-0.5">
-                {machines.map((entry, index) => (
-                  <MachineRow
-                    key={entry.id}
-                    machine={entry}
-                    index={index}
-                    compact={compact}
-                    selected={focus.picked === entry.id}
-                    bytes={(() => {
-                      const scan = remote.views[entry.id]?.scan
-                      return scan ? clearable(scan.places) : null
-                    })()}
-                    onClick={() => onFocus({ ...NO_FOCUS, picked: focus.picked === entry.id ? null : entry.id })}
-                    onOpen={() => onFocus({ machineId: entry.id, placeId: null, picked: null })}
-                  />
-                ))}
-              </ul>
-            )}
-          </div>
-        </ScrollArea>
-      </div>
-    </>
-  )
-}
-
-function LinkNote({ remote }: { remote: Remote }) {
-  if (!remote.configured) return <p className="text-coral mt-2 text-sm">This build has no relay address. Set VITE_STOW_RELAY_URL.</p>
-  if (remote.link === 'unreachable') return <p className="text-coral mt-2 text-sm">Stow cannot reach the relay. It keeps trying.</p>
-  if (remote.notice) return <p className="text-coral mt-2 text-sm">{remote.notice}</p>
-  return null
-}
-
-function MachineRow({
-  machine,
-  index,
-  compact,
-  selected,
-  bytes,
-  onClick,
-  onOpen
-}: {
-  machine: RemoteMachine
-  index: number
-  compact: boolean
-  selected: boolean
-  bytes: number | null
-  onClick: () => void
-  onOpen: () => void
-}) {
-  return (
-    <li
-      className={cn(
-        'group rise flex items-center transition-[background-color,box-shadow] duration-200 has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-harbor/40',
-        compact ? 'rounded-lg' : 'rounded-xl',
-        selected ? 'bg-raised shadow-[0_4px_16px_rgba(21,32,51,0.10)] ring-1 ring-harbor/20' : 'bg-fog/35 hover:bg-fog/80'
-      )}
-      style={{ '--i': index } as CSSProperties}
-    >
-      <button
-        type="button"
-        aria-pressed={selected}
-        onClick={onClick}
-        onDoubleClick={onOpen}
-        className={cn('flex min-w-0 flex-1 items-center gap-3 pr-2 pl-3 text-left outline-none select-none', compact ? 'rounded-lg py-1.5' : 'rounded-xl py-2.5')}
-      >
-        <span className="relative">
-          <OsIcon os={machine.os} className={compact ? 'size-4' : undefined} />
-          <span
-            className={cn('ring-sheet absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2', machine.online ? 'bg-kelp' : 'bg-mist/60')}
-            aria-hidden
-          />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 items-baseline gap-2 leading-tight">
-            <span className={cn('truncate font-semibold tracking-tight', compact && 'text-sm', selected && 'text-harbor')}>{machine.name}</span>
-            {compact && <span className="text-mist shrink-0 text-xs">{machine.online ? 'Online' : 'Offline'}</span>}
-          </span>
-          {!compact && <span className="text-mist block truncate text-sm leading-snug">{statusLine(machine)}</span>}
-        </span>
-        {bytes !== null && (
-          <span className={cn('shrink-0 text-right font-mono', compact ? 'text-xs' : 'text-sm')}>
-            {formatBytes(bytes)}
-            {!compact && <span className="text-mist block font-sans text-[11px]">safe to delete</span>}
-          </span>
-        )}
-      </button>
-      <span className="flex shrink-0 items-center gap-0.5 pr-1.5">
-        <IconAction label={`Open ${machine.name}`} icon={ChevronRight} onClick={onOpen} />
-      </span>
-    </li>
-  )
-}
-
-function MachinePane({
+// The middle pane for a paired machine: its places, or what is inside one.
+export function MachinePane({
   remote,
   machine,
   focus,
@@ -173,29 +32,32 @@ function MachinePane({
   const view = remote.view(machine.id)
   const place = view.scan?.places.find((entry) => entry.id === focus.placeId) ?? null
   const title = place ? place.title : machine.name
-  const crumbs: { label: string; onClick: () => void }[] = [{ label: 'Machines', onClick: () => onFocus(NO_FOCUS) }]
-  if (place) crumbs.push({ label: machine.name, onClick: () => onFocus({ machineId: machine.id, placeId: null, picked: null }) })
+  const crumbs: { label: string; onClick: () => void }[] = place
+    ? [{ label: machine.name, onClick: () => onFocus({ machineId: machine.id, placeId: null, picked: null }) }]
+    : []
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="px-4 pt-4 pb-3 compact:px-3 compact:pt-3 compact:pb-2">
-        <nav aria-label="Machine" className="flex flex-wrap items-center gap-1">
-          {crumbs.map((crumb, index) => (
-            <span key={crumb.label} className="flex min-w-0 items-center gap-1">
-              {index > 0 && <ChevronRight className="text-mist size-3.5 shrink-0" aria-hidden />}
-              <button
-                type="button"
-                onClick={crumb.onClick}
-                className="text-mist hover:text-ink max-w-40 truncate rounded-md px-1.5 py-0.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor"
-              >
-                {crumb.label}
-              </button>
-            </span>
-          ))}
-          <ChevronRight className="text-mist size-3.5 shrink-0" aria-hidden />
-          <span className="truncate text-sm font-semibold">{title}</span>
-        </nav>
-        <div className="mt-3 flex items-end justify-between gap-3 compact:mt-2">
+        {place && (
+          <nav aria-label="Machine" className="mb-3 flex flex-wrap items-center gap-1 compact:mb-2">
+            {crumbs.map((crumb, index) => (
+              <span key={crumb.label} className="flex min-w-0 items-center gap-1">
+                {index > 0 && <ChevronRight className="text-mist size-3.5 shrink-0" aria-hidden />}
+                <button
+                  type="button"
+                  onClick={crumb.onClick}
+                  className="text-mist hover:text-ink max-w-40 truncate rounded-md px-1.5 py-0.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-harbor"
+                >
+                  {crumb.label}
+                </button>
+              </span>
+            ))}
+            {crumbs.length > 0 && <ChevronRight className="text-mist size-3.5 shrink-0" aria-hidden />}
+            <span className="truncate text-sm font-semibold">{title}</span>
+          </nav>
+        )}
+        <div className="flex items-end justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             {place ? <FileIcon kind="folder" className="size-10 compact:size-8" /> : <OsIcon os={machine.os} className="size-9 compact:size-7" />}
             <div className="min-w-0">
@@ -209,15 +71,15 @@ function MachinePane({
               </p>
             </div>
           </div>
-          {!place && (
+          {!place && !view.scan && (
             <button
               type="button"
               disabled={!machine.online || view.scanning}
               onClick={() => remote.scan(machine.id)}
-              className={buttonVariants({ variant: view.scan ? 'ghost' : 'default', size: 'sm' })}
+              className={buttonVariants({ size: 'sm' })}
             >
               <RefreshCw className={view.scanning ? 'animate-spin motion-reduce:animate-none' : undefined} aria-hidden />
-              {view.scanning ? 'Scanning…' : view.scan ? 'Scan again' : 'Scan'}
+              {view.scanning ? 'Scanning…' : `Scan ${machine.name}`}
             </button>
           )}
         </div>
@@ -232,6 +94,7 @@ function MachinePane({
                   : `${machine.name} is offline. Start the agent on it with npx stow-agent start.`}
           </p>
         )}
+        {remote.link === 'unreachable' && <p className="text-coral mt-2 text-sm">Stow cannot reach the relay. It keeps trying.</p>}
         {place?.partial && <p className="text-mist mt-2 text-xs leading-relaxed">Measuring stopped early here, so this size may be low.</p>}
         {view.error && (
           <p role="alert" className="text-coral mt-2 text-sm leading-relaxed">
@@ -283,7 +146,11 @@ function MachinePane({
                     onClick={() => onFocus({ ...focus, picked: focus.picked === entry.path ? null : entry.path })}
                     actions={
                       entry.children.length > 0 ? (
-                        <IconAction label="Look inside" icon={ChevronRight} onClick={() => onFocus({ machineId: machine.id, placeId: entry.id, picked: null })} />
+                        <IconAction
+                          label="Look inside"
+                          icon={ChevronRight}
+                          onClick={() => onFocus({ machineId: machine.id, placeId: entry.id, picked: null })}
+                        />
                       ) : (
                         <span className="size-8" aria-hidden />
                       )
@@ -293,11 +160,136 @@ function MachinePane({
               </ul>
             )}
             {view.scan && !place && (
-              <p className="text-mist px-1 pt-3 text-xs leading-relaxed">Scanned as {OS_LABEL[view.scan.os]} at {view.scan.home}.</p>
+              <p className="text-mist px-1 pt-3 text-xs leading-relaxed">
+                Scanned as {OS_LABEL[view.scan.os]} at {view.scan.home}.
+              </p>
             )}
           </div>
         </ScrollArea>
       </div>
     </div>
   )
+}
+
+// The sidebar while a paired machine shows: the machine, live or not, and its places.
+export function RemoteNav({
+  remote,
+  machine,
+  focus,
+  onFocus,
+  onManage
+}: {
+  remote: Remote
+  machine: RemoteMachine
+  focus: RemoteFocus
+  onFocus: (focus: RemoteFocus) => void
+  onManage: () => void
+}) {
+  const view = remote.view(machine.id)
+  return (
+    <nav aria-label={machine.name} className="flex h-full min-h-0 flex-col rounded-2xl px-2 pb-3 compact:px-1 compact:pb-1">
+      <div className="bg-sheet/70 mb-2 flex items-center gap-3 rounded-xl px-3 py-2.5 compact:py-2">
+        <OsIcon os={machine.os} className="size-6" />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2">
+            <span className="truncate text-sm font-semibold tracking-tight">{machine.name}</span>
+            <LiveDot live={machine.online} />
+          </p>
+          <p className="text-mist truncate text-xs">{machine.online ? `Live · ${OS_LABEL[machine.os]}` : statusLine(machine)}</p>
+        </div>
+      </div>
+      <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
+        <ul className="flex flex-col gap-1 compact:gap-0.5">
+          <li>
+            <PlaceButton
+              selected={!focus.placeId}
+              onClick={() => onFocus({ machineId: machine.id, placeId: null, picked: null })}
+              color="var(--harbor)"
+              label="Everything"
+            >
+              {view.scan ? formatBytes(view.scan.places.reduce((sum, place) => sum + place.bytes, 0)) : null}
+            </PlaceButton>
+          </li>
+          {view.scanning && !view.scan && (
+            <li className="px-2.5 py-2">
+              <RowSkeletons compact count={4} label={`Scanning ${machine.name}`} />
+            </li>
+          )}
+          {view.scan?.places.map((place) => (
+            <li key={place.id}>
+              <PlaceButton
+                selected={focus.placeId === place.id}
+                onClick={() => onFocus({ machineId: machine.id, placeId: place.id, picked: null })}
+                color={verdicts[place.verdict].bin}
+                label={place.title}
+              >
+                {formatBytes(place.bytes)}
+              </PlaceButton>
+            </li>
+          ))}
+        </ul>
+        {!view.scan && !view.scanning && (
+          <p className="text-mist px-2.5 pt-2 text-xs leading-relaxed">Scan {machine.name} to list its caches, downloads and build leftovers here.</p>
+        )}
+      </div>
+      <div className="mt-auto pt-4 compact:pt-2">
+        <button
+          type="button"
+          onClick={onManage}
+          className="text-mist hover:text-ink hover:bg-raised/60 focus-visible:outline-harbor flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <Settings2 className="size-4" aria-hidden />
+          Manage machines
+        </button>
+        <p className="text-mist/70 px-2.5 pt-2 text-[11px]">Agent {machine.agentVersion}</p>
+      </div>
+    </nav>
+  )
+}
+
+function PlaceButton({
+  selected,
+  onClick,
+  color,
+  label,
+  children
+}: {
+  selected: boolean
+  onClick: () => void
+  color: string
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={cn(
+        'flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-[background-color,transform] duration-200 active:scale-[0.98] compact:gap-2 compact:rounded-lg compact:py-1',
+        'focus-visible:outline-harbor focus-visible:outline-2 focus-visible:outline-offset-2',
+        selected ? 'bg-raised' : 'hover:bg-raised/60'
+      )}
+    >
+      <span
+        className="grid size-6 shrink-0 place-items-center rounded-md"
+        style={{ background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
+        aria-hidden
+      >
+        <Folder className="size-3.5" />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">{label}</span>
+      {children && <span className="text-mist font-mono text-[11px]">{children}</span>}
+    </button>
+  )
+}
+
+// The storage bar for a paired machine, from its last scan.
+export function remoteTotals(scan: RemoteScan): SegmentTotals {
+  const sum = (verdict: RemotePlace['verdict']) => scan.places.filter((place) => place.verdict === verdict).reduce((total, place) => total + place.bytes, 0)
+  const clear = sum('clear')
+  const optional = sum('optional')
+  const keep = sum('keep')
+  const used = scan.totalBytes != null && scan.freeBytes != null ? scan.totalBytes - scan.freeBytes : clear + optional + keep
+  return { mandatory: 0, keep, optional, clear, other: Math.max(0, used - clear - optional - keep), free: scan.freeBytes ?? 0 }
 }

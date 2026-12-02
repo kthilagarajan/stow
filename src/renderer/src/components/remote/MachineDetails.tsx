@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { ChevronRight, Trash2, Unlink } from 'lucide-react'
+import { Settings2, Trash2 } from 'lucide-react'
 import type { RemoteMachine } from '@shared/remote/protocol'
 import { remoteCriticalNote } from '@shared/remote/critical'
 import { CriticalWarning } from '@/components/inspector/CriticalWarning'
@@ -11,23 +10,22 @@ import type { Remote } from '@/hooks/useRemote'
 import { formatBytes, formatDate } from '@/lib/format'
 import { binFor, OS_LABEL, statusLine } from '@/lib/remote'
 import { verdicts } from '@/lib/verdicts'
-import { entryTarget, placeTarget, type RemoteFocus, type RemoteTarget } from './focus'
+import { clearable, entryTarget, placeTarget, type RemoteFocus, type RemoteTarget } from './focus'
 
-// The details pane for Machines: how pairing works, one machine, or one row on a machine.
+// The details pane while a paired machine shows: the machine itself, or the row picked on it.
 export function MachineDetails({
   remote,
   focus,
-  onOpen,
+  onManage,
   onTrash
 }: {
   remote: Remote
   focus: RemoteFocus
-  onOpen: (machineId: string) => void
+  onManage: () => void
   onTrash: (target: RemoteTarget) => void
 }) {
-  const machineId = focus.machineId ?? focus.picked
-  const machine = remote.machines?.find((entry) => entry.id === machineId) ?? null
-  if (!machine) return <HowItWorks />
+  const machine = remote.machines?.find((entry) => entry.id === focus.machineId) ?? null
+  if (!machine) return null
 
   const view = remote.view(machine.id)
   const place = view.scan?.places.find((entry) => entry.id === focus.placeId) ?? null
@@ -42,34 +40,10 @@ export function MachineDetails({
     }
   }
   if (target) return <TargetDetails target={target} moving={view.moving.includes(target.path)} onTrash={() => target && onTrash(target)} />
-  return <MachineCard machine={machine} remote={remote} opened={Boolean(focus.machineId)} onOpen={() => onOpen(machine.id)} />
+  return <MachineCard machine={machine} remote={remote} onManage={onManage} />
 }
 
-function HowItWorks() {
-  return (
-    <Card className="h-full">
-      <CardHeader>
-        <h2 className="font-display text-lg tracking-tight">Pairing a machine</h2>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-sm leading-relaxed">
-        <p>Works with Windows, Linux and other Macs. The machine needs Node.js 22 or later.</p>
-        <ol className="text-mist flex list-decimal flex-col gap-2 pl-4">
-          <li>Pick Pair a machine. Stow shows a code that works once, for ten minutes.</li>
-          <li>On the other machine, run the command Stow shows. The agent pairs and keeps running in the background.</li>
-          <li>The machine shows here, with whether it is online. Open it and scan.</li>
-        </ol>
-        <p className="text-mist">
-          The agent only scans its catalog of caches and downloads, and only moves what you confirm here, to that machine’s own Bin. It refuses keys,
-          system folders and anything its last scan did not offer.
-        </p>
-      </CardContent>
-    </Card>
-  )
-}
-
-function MachineCard({ machine, remote, opened, onOpen }: { machine: RemoteMachine; remote: Remote; opened: boolean; onOpen: () => void }) {
-  const [confirming, setConfirming] = useState(false)
-  useEffect(() => setConfirming(false), [machine.id])
+function MachineCard({ machine, remote, onManage }: { machine: RemoteMachine; remote: Remote; onManage: () => void }) {
   const scan = remote.view(machine.id).scan
   return (
     <Card className="h-full">
@@ -85,6 +59,12 @@ function MachineCard({ machine, remote, opened, onOpen }: { machine: RemoteMachi
           <dd>{formatDate(machine.pairedAt)}</dd>
           <dt className="text-mist">Agent</dt>
           <dd className="font-mono text-xs leading-5">{machine.agentVersion}</dd>
+          {scan && (
+            <>
+              <dt className="text-mist">Safe to delete</dt>
+              <dd className="font-mono text-xs leading-5">{formatBytes(clearable(scan.places))}</dd>
+            </>
+          )}
           {scan?.freeBytes != null && (
             <>
               <dt className="text-mist">Free space</dt>
@@ -95,33 +75,18 @@ function MachineCard({ machine, remote, opened, onOpen }: { machine: RemoteMachi
             </>
           )}
         </dl>
-        {!opened && (
-          <Button variant="outline" onClick={onOpen}>
-            Open {machine.name}
-            <ChevronRight aria-hidden />
-          </Button>
-        )}
+        <p className="text-mist text-sm leading-relaxed">
+          {scan
+            ? 'Select a row to see what it is and move it to this machine’s Bin.'
+            : machine.online
+              ? 'Scan to see what this machine is holding.'
+              : 'Start the agent on this machine with npx stow-agent start.'}
+        </p>
         <Separator />
-        {confirming ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm leading-relaxed">
-              Forget {machine.name}? Its agent stops and removes the pairing. To add it again, pair it with a new code.
-            </p>
-            <div className="flex gap-2">
-              <Button variant="outline" className="flex-1" onClick={() => setConfirming(false)}>
-                Cancel
-              </Button>
-              <Button variant="destructive" className="flex-1" onClick={() => remote.forget(machine.id)}>
-                Forget
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <Button variant="ghost" className="text-coral hover:text-coral" onClick={() => setConfirming(true)}>
-            <Unlink aria-hidden />
-            Forget this machine
-          </Button>
-        )}
+        <Button variant="ghost" onClick={onManage}>
+          <Settings2 aria-hidden />
+          Manage machines
+        </Button>
       </CardContent>
     </Card>
   )

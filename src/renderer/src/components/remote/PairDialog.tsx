@@ -77,7 +77,8 @@ export function PairDialog({
           </h2>
           {joined ? (
             <p className="text-mist mt-3 text-sm leading-relaxed">
-              It shows under Machines{joined.online ? ' and is online' : ''}. Open it to scan. The agent keeps running in the background on that machine.
+              Pick it from the switcher at the top right{joined.online ? ', where it shows as live,' : ''} to scan and clean it. The agent keeps running in the
+              background on that machine.
             </p>
           ) : (
             <>

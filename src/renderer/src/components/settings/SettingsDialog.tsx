@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Check, FolderPlus, GitBranch, LayoutPanelLeft, Palette, RefreshCw, TerminalSquare, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Check, CircleHelp, FolderPlus, GitBranch, LayoutPanelLeft, Palette, RefreshCw, TerminalSquare, X, type LucideIcon } from 'lucide-react'
 import type { AutoScan } from '@shared/autoscan'
 import type { ThemeChoice } from '@shared/types'
 import { Switch } from '@/components/ui/switch'
@@ -39,7 +39,8 @@ export function SettingsDialog({
   autoScan,
   onAutoScan,
   sections,
-  onSection
+  onSection,
+  onHelp
 }: {
   open: boolean
   onClose: () => void
@@ -51,6 +52,8 @@ export function SettingsDialog({
   onAutoScan: (choice: AutoScan) => void
   sections: Record<SidebarSection, boolean>
   onSection: (section: SidebarSection, shown: boolean) => void
+  // Opens the help page on Stow's website.
+  onHelp: () => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [pane, setPane] = useState<Pane>('appearance')
@@ -101,7 +104,21 @@ export function SettingsDialog({
                 </button>
               ))}
             </div>
-            <p className="text-mist mt-auto px-2.5 pt-6 text-[11px] leading-relaxed">Changes apply right away.</p>
+            <div className="mt-auto flex flex-col gap-2 pt-6">
+              <button
+                type="button"
+                onClick={onHelp}
+                title="Opens Stow’s help page in your browser (⇧⌘/)"
+                className="text-mist hover:bg-raised/60 hover:text-ink focus-visible:outline-harbor flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-semibold tracking-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                <span className="grid size-6 place-items-center rounded-md" aria-hidden>
+                  <CircleHelp className="size-3.5" />
+                </span>
+                <span className="flex-1">Help</span>
+                <ArrowUpRight className="size-3.5 opacity-70" aria-hidden />
+              </button>
+              <p className="text-mist px-2.5 text-[11px] leading-relaxed">Changes apply right away.</p>
+            </div>
           </nav>
 
           <div className="flex min-h-[500px] min-w-0 flex-col p-6 pt-5">

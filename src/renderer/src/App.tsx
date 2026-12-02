@@ -208,7 +208,6 @@ export function App() {
             onHideSuggested={() => sidebar.show('suggested', false)}
             onEmptyTrash={() => setConfirmEmpty(true)}
             onSettings={() => setSettingsOpen(true)}
-            onHelp={() => void window.stow?.openHelp()}
           />
           <main className="bg-sheet flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
             {showTools ? (
@@ -311,6 +310,7 @@ export function App() {
         onAutoScan={setAutoScan}
         sections={sidebar.shown}
         onSection={sidebar.show}
+        onHelp={() => void window.stow?.openHelp()}
       />
       <GoToDialog open={goingTo} onClose={() => setGoingTo(false)} onGo={goTo} suggestions={suggestions} />
       <CleanToolDialog

@@ -47,7 +47,7 @@ src-tauri/     Rust: scanning, trashing, persistence, and Tauri commands.
 | --- | --- |
 | `lib.rs` | App lifecycle: single-instance lock, startup, quit. Kept short. |
 | `window.rs` | Window icon and the background colour for each theme. |
-| `menu.rs` | The application menu, including Check for Updates, Settings… (⌘,) and Help → Stow Help (⇧⌘/), which opens the website's help page (`HELP_URL`). The sidebar's help button calls the same `open_help`. |
+| `menu.rs` | The application menu, including Check for Updates, Settings… (⌘,) and Help → Stow Help (⇧⌘/), which opens the website's help page (`HELP_URL`). Help at the foot of the Settings dialog calls the same `open_help`. |
 | `commands.rs` | Every Tauri command, with argument checks. |
 | `catalog.rs` | The places Stow knows about (`RootSpec`): path, verdict, group and wording. |
 | `scanner.rs` | Streams `ScanEvent`s to the window, opens folders, moves things to the Bin, and keeps the registry of measured paths. All of its state sits behind one lock (`Inner`), including folders being measured, so there is no lock order to get wrong. |

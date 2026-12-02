@@ -315,6 +315,8 @@ export interface StowApi {
   downloadUpdate: () => Promise<UpdateResult>
   installUpdate: () => Promise<UpdateResult>
   openReleasePage: () => Promise<void>
+  // Opens the help page on Stow's website in the default browser.
+  openHelp: () => Promise<void>
   onUpdateProgress: (listener: (progress: UpdateProgress) => void) => () => void
   // The app menu's Check for Updates… item.
   onUpdateRequested: (listener: () => void) => () => void

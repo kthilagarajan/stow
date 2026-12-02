@@ -57,10 +57,13 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
             &PredefinedMenuItem::close_window(app, None)?,
         ],
     )?;
-    let menu = Menu::with_items(app, &[&app_menu, &edit, &window])?;
+    let help_item = MenuItem::with_id(app, "help", "Stow Help", true, Some("CmdOrCtrl+Shift+/"))?;
+    let help = Submenu::with_items(app, "Help", true, &[&help_item])?;
+    let menu = Menu::with_items(app, &[&app_menu, &edit, &window, &help])?;
     app.set_menu(menu)?;
     app.on_menu_event(|app, event| {
         let name = match event.id().as_ref() {
+            "help" => return open_help(),
             "check-updates" => "update:requested",
             "settings" => "settings:requested",
             _ => return,
@@ -70,4 +73,11 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
         }
     });
     Ok(())
+}
+
+/// The help page on Stow's website. Fixed here, so the window can only ask for this one page.
+const HELP_URL: &str = "https://kthilagarajan.github.io/stow/help/";
+
+pub fn open_help() {
+    let _ = std::process::Command::new("open").arg(HELP_URL).spawn();
 }

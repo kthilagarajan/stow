@@ -310,6 +310,7 @@ export function App() {
         onAutoScan={setAutoScan}
         sections={sidebar.shown}
         onSection={sidebar.show}
+        onHelp={() => void window.stow?.openHelp()}
       />
       <GoToDialog open={goingTo} onClose={() => setGoingTo(false)} onGo={goTo} suggestions={suggestions} />
       <CleanToolDialog

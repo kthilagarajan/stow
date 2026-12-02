@@ -20,7 +20,7 @@ function piecesFrom(totals: SegmentTotals): Piece[] {
     { id: 'optional', label: verdicts.optional.label, bytes: totals.optional, color: verdicts.optional.bin, ink: verdicts.optional.ink, shelf: 'optional' },
     { id: 'keep', label: verdicts.keep.label, bytes: totals.keep, color: verdicts.keep.bin, ink: verdicts.keep.ink, shelf: 'keep' },
     { id: 'mandatory', label: verdicts.mandatory.label, bytes: totals.mandatory, color: verdicts.mandatory.bin, ink: verdicts.mandatory.ink, shelf: 'mandatory' },
-    { id: 'other', label: 'Not sorted', bytes: totals.other, color: '#8EA0B5', ink: '#152033', shelf: null },
+    { id: 'other', label: 'Not sorted', bytes: totals.other, color: '#8EA0B5', ink: '#152033', shelf: 'other' },
     { id: 'free', label: 'Free', bytes: totals.free, color: 'transparent', ink: 'var(--ink)', shelf: null, striped: true }
   ]
 }

@@ -1,7 +1,8 @@
 import type { Verdict } from '@shared/types'
 import { Eraser, FileBox, FolderHeart, Layers, Scale, ShieldCheck, type LucideIcon } from 'lucide-react'
 
-export type ShelfId = 'everything' | 'large' | Verdict
+// 'other' is Not sorted on the storage bar, which opens System Data rather than a shelf.
+export type ShelfId = 'everything' | 'large' | 'other' | Verdict
 
 export interface VerdictStyle {
   label: string

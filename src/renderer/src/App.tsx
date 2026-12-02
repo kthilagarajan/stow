@@ -30,6 +30,8 @@ import { RemoteTrashDialog } from '@/components/remote/RemoteTrashDialog'
 import { LeftAloneSettings } from '@/components/settings/LeftAloneSettings'
 import { MenuBarSettings } from '@/components/settings/MenuBarSettings'
 import { SettingsDialog } from '@/components/settings/SettingsDialog'
+import { SystemDataView } from '@/components/system/SystemDataView'
+import { SystemPartDetails } from '@/components/system/SystemPartDetails'
 import { DevToolDetails } from '@/components/tools/DevToolDetails'
 import { DevToolsView } from '@/components/tools/DevToolsView'
 import { WorktreeDetails } from '@/components/worktrees/WorktreeDetails'
@@ -48,6 +50,7 @@ import { useRemote } from '@/hooks/useRemote'
 import { useShortcut } from '@/hooks/useShortcut'
 import { useCompact, useSidebarSections } from '@/hooks/useStoredFlag'
 import { useStow } from '@/hooks/useStow'
+import { useSystemData } from '@/hooks/useSystemData'
 import { useTheme } from '@/hooks/useTheme'
 import { useUpdate } from '@/hooks/useUpdate'
 import { useWorktrees } from '@/hooks/useWorktrees'
@@ -63,6 +66,8 @@ export function App() {
   const devTools = useDevTools()
   const worktrees = useWorktrees()
   const moved = useMoved()
+  const systemData = useSystemData()
+  const [systemPartId, setSystemPartId] = useState<string | null>(null)
   const [lastMove, setLastMove] = useState<LastMove | null>(null)
   const alone = useLeftAlone()
   const [reviewing, setReviewing] = useState(false)
@@ -94,6 +99,8 @@ export function App() {
   const { theme, choose: chooseTheme } = useTheme()
   const [autoScan, setAutoScan] = useAutoScan({ loaded: state.loaded, scanning: state.scanning, scannedAt: state.scannedAt, scan: rescan })
   const activeShelf = shelves.find((entry) => entry.id === shelf) ?? shelves[0]
+  // Not sorted on the storage bar opens System Data in place of a shelf.
+  const showSystem = !panel && shelf === 'other'
 
   // Compact tightens the whole window, not only the rows: components read it through the `compact:` variant.
   useEffect(() => {
@@ -166,6 +173,7 @@ export function App() {
       setSelectedId(null)
     }
     setShelf(id)
+    if (id === 'other' && !systemData.parts) void systemData.check()
   }
 
   function openTools(): void {
@@ -332,6 +340,16 @@ export function App() {
                 onSelect={setWorktreePath}
                 onCheck={() => void worktrees.check()}
               />
+            ) : showSystem && !browse.current ? (
+              <SystemDataView
+                parts={systemData.parts}
+                unsorted={totals.other}
+                checking={systemData.checking}
+                selectedId={systemPartId}
+                compact={compact}
+                onSelect={setSystemPartId}
+                onCheck={() => void systemData.check()}
+              />
             ) : browse.opening && !browse.current ? (
               <FolderSkeleton compact={compact} />
             ) : browse.current ? (
@@ -398,6 +416,10 @@ export function App() {
                     onRemove={() => setConfirmWorktree(worktree?.path ?? null)}
                     onReveal={() => worktree && void window.stow?.revealWorktree(worktree.path)}
                   />
+                </div>
+              ) : showSystem && !browse.current ? (
+                <div key={systemPartId ?? 'none'} className="fade-in h-full">
+                  <SystemPartDetails part={systemData.parts?.find((part) => part.id === systemPartId) ?? null} />
                 </div>
               ) : (
                 <div key={browse.focus?.path ?? selected?.id ?? 'none'} className="fade-in h-full">

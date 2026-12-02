@@ -18,6 +18,7 @@ import type {
   ScanEvent,
   StowApi,
   SuggestedFolder,
+  SystemPart,
   ThemeChoice,
   TrashBatchResult,
   TrashResult,
@@ -97,7 +98,8 @@ const api: StowApi = {
   setLeftAlone: (filePath, alone) => invoke<string[]>('setLeftAlone', { path: filePath, alone }),
   menuBar: () => invoke<MenuBarPrefs>('menuBar'),
   setMenuBar: (prefs) => invoke<MenuBarPrefs>('setMenuBar', { shown: prefs.shown, alertGb: prefs.alertGb }),
-  setReadyBytes: (bytes) => invoke<void>('setReadyBytes', { bytes })
+  setReadyBytes: (bytes) => invoke<void>('setReadyBytes', { bytes }),
+  systemData: () => invoke<SystemPart[]>('systemData')
 }
 
 window.stow = api

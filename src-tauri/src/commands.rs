@@ -412,3 +412,12 @@ pub async fn set_ready_bytes(state: State<'_, AppState>, bytes: Option<serde_jso
     let menubar = state.menubar.clone();
     off_main(move || menubar.set_ready(bytes)).await
 }
+
+#[tauri::command(rename = "systemData")]
+pub async fn system_data(state: State<'_, AppState>) -> Result<Vec<crate::systemdata::SystemPart>, String> {
+    if is_demo() {
+        return Ok(crate::systemdata::demo_parts());
+    }
+    let _busy = state.activity.begin("system-data", None);
+    off_main(crate::systemdata::report).await
+}

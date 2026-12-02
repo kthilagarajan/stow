@@ -10,6 +10,7 @@ export function ListRow({
   tag,
   locked = false,
   bytes,
+  sizeText,
   pending = false,
   summary,
   color,
@@ -27,6 +28,8 @@ export function ListRow({
   // The person asked Stow to leave this alone.
   locked?: boolean
   bytes: number
+  // Shown instead of the size, for rows macOS gives no size for.
+  sizeText?: string
   // The size is still being measured, so the number is a placeholder.
   pending?: boolean
   summary: string
@@ -78,7 +81,7 @@ export function ListRow({
           {!compact && <span className="text-mist block truncate text-sm leading-snug">{summary}</span>}
         </span>
         <span className={cn('shrink-0 font-mono', compact ? 'text-xs' : 'text-sm')}>
-          {pending ? <Skeleton className={cn('h-3.5 w-12', compact && 'h-3')} /> : formatBytes(bytes)}
+          {pending ? <Skeleton className={cn('h-3.5 w-12', compact && 'h-3')} /> : (sizeText ?? formatBytes(bytes))}
         </span>
       </button>
       {actions && <span className="flex shrink-0 items-center gap-0.5 pr-1.5">{actions}</span>}

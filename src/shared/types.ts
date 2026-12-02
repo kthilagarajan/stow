@@ -98,6 +98,17 @@ export interface MovedItem {
   movedAt: number
 }
 
+// One part of what macOS calls System Data. Stow explains these and moves none of them.
+export interface SystemPart {
+  id: string
+  title: string
+  // Null when macOS does not say.
+  bytes: number | null
+  summary: string
+  detail: string
+  path: string | null
+}
+
 // The menu bar item and the low-space note. Rust reads free space itself, so both work with the window closed.
 export interface MenuBarPrefs {
   shown: boolean
@@ -230,6 +241,7 @@ export type ActivityKind =
   | 'worktrees'
   | 'worktree-remove'
   | 'put-back'
+  | 'system-data'
 
 // Work running in the background. The window words it from `kind`; `target` is a name as it is on disk.
 export interface ActivityTask {
@@ -371,4 +383,5 @@ export interface StowApi {
   setMenuBar: (prefs: MenuBarPrefs) => Promise<MenuBarPrefs>
   // What the last scan says is safe to delete, for the menu bar item and the low-space note.
   setReadyBytes: (bytes: number) => Promise<void>
+  systemData: () => Promise<SystemPart[]>
 }

@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react'
-import { ArrowDownToLine, FolderInput, HardDrive, RefreshCw, Settings } from 'lucide-react'
+import { ArrowDownToLine, HardDrive, RefreshCw } from 'lucide-react'
 import type { VolumeInfo } from '@shared/types'
 import mark from '@/assets/icon.png'
 import { Skeleton } from '@/components/common/Skeletons'
@@ -13,8 +12,6 @@ export function AppHeader({
   scanning,
   scanned,
   progress,
-  onGoTo,
-  onSettings,
   onScan,
   note,
   update
@@ -24,8 +21,6 @@ export function AppHeader({
   scanned: boolean
   // 0 to 100 while a scan runs.
   progress: number
-  onGoTo: () => void
-  onSettings: () => void
   onScan: () => void
   // When the disk was last scanned, or what the scan is doing now.
   note: string
@@ -73,15 +68,9 @@ export function AppHeader({
             <Skeleton className="h-3 w-32" />
           )}
         </div>
-        <IconButton label="Go to a folder" hint="Go to a folder (⇧⌘G)" onClick={onGoTo}>
-          <FolderInput aria-hidden />
-        </IconButton>
         <p role="status" className="text-mist max-w-56 truncate pl-2 text-xs" title={note}>
           {note}
         </p>
-        <IconButton label="Settings" hint="Settings (⌘,)" onClick={onSettings}>
-          <Settings aria-hidden />
-        </IconButton>
         <Button className="ml-1 h-8 compact:h-7" onClick={onScan} disabled={scanning} aria-label={scanLabel}>
           <RefreshCw className={scanning ? 'motion-safe:animate-spin' : undefined} aria-hidden />
           {scanLabel}
@@ -92,25 +81,3 @@ export function AppHeader({
   )
 }
 
-function IconButton({
-  label,
-  hint,
-  onClick,
-  children
-}: {
-  label: string
-  hint: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className="text-mist hover:text-ink size-8 compact:size-7" aria-label={label} onClick={onClick}>
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{hint}</TooltipContent>
-    </Tooltip>
-  )
-}

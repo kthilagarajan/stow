@@ -157,8 +157,6 @@ export function App() {
           scanning={state.scanning}
           scanned={state.done}
           progress={progress}
-          onGoTo={() => setGoingTo(true)}
-          onSettings={() => setSettingsOpen(true)}
           onScan={rescan}
           note={state.scanning || !state.scannedAt ? state.status : formatScannedAt(state.scannedAt)}
           update={
@@ -209,6 +207,7 @@ export function App() {
             onHideSuggestion={hideSuggestion}
             onHideSuggested={() => sidebar.show('suggested', false)}
             onEmptyTrash={() => setConfirmEmpty(true)}
+            onSettings={() => setSettingsOpen(true)}
           />
           <main className="bg-sheet flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
             {showTools ? (

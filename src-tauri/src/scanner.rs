@@ -17,6 +17,7 @@ use crate::disk::{self, browse_pool, scan_pool, Profile, Walk};
 use crate::exec::{self, Tracked};
 use crate::guard::{self, TrashRecord};
 use crate::items::apply_trash;
+use crate::leftovers;
 use crate::model::{
     now_ms, EntryDetail, EntryKind, FolderEntry, FolderListing, FolderResult, FolderUpdate, SavedFolder, SavedFolderEntry, SavedScan, ScanEvent, SizeUpdate,
     LargestPart, StorageChild, StorageItem, TrashBatchResult, TrashResult, Verdict,
@@ -277,7 +278,7 @@ impl Scanner {
             return false;
         }
         let (light, heavy): (Vec<_>, Vec<_>) = specs.into_iter().partition(|spec| !is_heavy(spec));
-        let total = (light.len() + heavy.len() + 2) as u32;
+        let total = (light.len() + heavy.len() + 3) as u32;
         let completed = Arc::new(AtomicU64::new(0));
         let limited = Arc::new(AtomicU64::new(0));
         busy.progress(None, 0, total);
@@ -335,6 +336,16 @@ impl Scanner {
         emit(&self.shared, generation, status("Looking for project dependencies".to_string(), done, total));
         if let Some(dependencies) = find_dependencies(self.shared.clone(), generation).await {
             publish_item(&self.shared, generation, dependencies);
+        }
+        completed.fetch_add(1, Ordering::SeqCst);
+        if !current() {
+            return false;
+        }
+        let done = completed.load(Ordering::SeqCst) as u32;
+        busy.progress(Some("Leftovers from removed apps".to_string()), done, total);
+        emit(&self.shared, generation, status("Looking for leftovers from removed apps".to_string(), done, total));
+        if let Some(leftovers) = find_leftovers(self.shared.clone(), generation).await {
+            publish_item(&self.shared, generation, leftovers);
         }
         completed.fetch_add(1, Ordering::SeqCst);
         if !current() {
@@ -1579,6 +1590,70 @@ async fn find_dependencies(shared: Arc<Shared>, generation: u64) -> Option<Stora
         lift_from_parent: true,
         shadow: false,
         complete: !found.timed_out,
+        limited: false,
+    })
+}
+
+async fn find_leftovers(shared: Arc<Shared>, generation: u64) -> Option<StorageItem> {
+    let home = lock(&shared.inner).home.clone();
+    let found = tokio::task::spawn_blocking(move || {
+        let installed = leftovers::installed_ids(&home);
+        leftovers::find(&home, &installed)
+    })
+    .await
+    .ok()?;
+    if found.is_empty() || generation != shared.generation.load(Ordering::SeqCst) {
+        return None;
+    }
+    let children = Arc::new(Mutex::new(Vec::new()));
+    pool(found.into_iter().take(120).collect(), 3, {
+        let shared = shared.clone();
+        let children = children.clone();
+        move |leftover: leftovers::Leftover| {
+            let shared = shared.clone();
+            let children = children.clone();
+            async move {
+                if generation != shared.generation.load(Ordering::SeqCst) {
+                    return;
+                }
+                let bytes = directory_bytes(shared.clone(), &leftover.path, generation).await;
+                if bytes < 1_000_000 {
+                    return;
+                }
+                lock(&children).push(StorageChild {
+                    name: leftover.name,
+                    path: leftover.path,
+                    bytes,
+                    kind: Some(EntryKind::Folder),
+                    verdict: Verdict::Optional,
+                    summary: format!("{} for {}. No app on this Mac goes by that name.", leftover.place, leftover.id),
+                    trashable: true,
+                });
+            }
+        }
+    })
+    .await;
+    let mut children = lock(&children).clone();
+    if children.is_empty() {
+        return None;
+    }
+    children.sort_by(|a, b| b.bytes.cmp(&a.bytes));
+    children.truncate(60);
+    let bytes = children.iter().map(|child| child.bytes).sum();
+    Some(StorageItem {
+        id: "app-leftovers".to_string(),
+        title: "Leftovers from removed apps".to_string(),
+        path: String::new(),
+        bytes,
+        verdict: Verdict::Optional,
+        group: "Apps".to_string(),
+        summary: "Library folders named after apps that are no longer on this Mac.".to_string(),
+        detail: "Apps leave data, caches and saved windows behind when you drag them to the Bin. Stow found no installed app, and no other app from the same maker, that uses these names. If you still use the app from somewhere Spotlight cannot see, keep its folder. Everything goes to the Bin, so you can put it back.".to_string(),
+        children,
+        trashable: false,
+        lift_from_parent: true,
+        shadow: false,
+        complete: true,
         limited: false,
     })
 }

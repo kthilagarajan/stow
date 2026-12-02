@@ -80,8 +80,10 @@ export function Inspector({
   }
 
   const style = verdicts[item.verdict]
-  const pathLabel = item.id === 'node-modules' ? 'Inside your project folders' : item.path
-  const canReveal = Boolean(item.path) && item.id !== 'node-modules'
+  // Rows with no path of their own gather folders from several places.
+  const gathered = item.id === 'node-modules' ? 'Inside your project folders' : 'In several Library folders'
+  const pathLabel = item.path || gathered
+  const canReveal = Boolean(item.path)
   const spread = item.children.length === 0 && item.bytes > 5_000_000 && item.complete
 
   return (
@@ -173,7 +175,7 @@ export function Inspector({
         <Actions
           subject={{
             title: diskName(item.path, item.title),
-            path: item.id === 'node-modules' ? 'Inside your project folders' : item.path,
+            path: pathLabel,
             bytes: item.bytes,
             verdict: item.verdict,
             summary: item.summary,
@@ -185,8 +187,8 @@ export function Inspector({
               summary: child.summary
             }))
           }}
-          path={item.id === 'node-modules' ? '' : item.path}
-          note={item.id === 'node-modules' ? null : criticalNote(item.path)}
+          path={item.path}
+          note={item.path ? criticalNote(item.path) : null}
           canOpen={canLookInside(item.path)}
           canReveal={canReveal}
           trashable={item.trashable}

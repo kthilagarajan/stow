@@ -49,7 +49,8 @@ pub fn apply_trash(items: Vec<StorageItem>, target: &str, known_bytes: u64) -> V
             if item.children.iter().any(|entry| entry.path == target) {
                 let child_bytes = item.children.iter().find(|entry| entry.path == target).map(|entry| entry.bytes).unwrap_or(0);
                 item.children.retain(|entry| entry.path != target);
-                if item.id == "node-modules" && item.children.is_empty() {
+                // Rows that only gather others, like Project dependencies, go when their last one does.
+                if item.path.is_empty() && item.children.is_empty() {
                     return None;
                 }
                 item.bytes = item.bytes.saturating_sub(child_bytes);

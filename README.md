@@ -35,7 +35,9 @@ The storage bar across the top splits the disk into five groups. Click a group t
 | **Mandatory** | What the account needs: keychains, preferences, mail. | No |
 | **Not sorted** | Mostly macOS itself, plus folders the scan does not open. | No |
 
-**Large files** lists anything over 500 MB, wherever it sits.
+**Large files** lists anything over 500 MB, wherever it sits. **Leftovers from removed apps**, on the Optional shelf, lists Library folders named after apps that are no longer installed.
+
+Click **Not sorted** on the storage bar to see the parts of System Data macOS lets Stow name: Time Machine snapshots, swap, the sleep image, and temporary files and caches. Stow explains them and moves none of them.
 
 ## Using it
 
@@ -45,9 +47,13 @@ The storage bar across the top splits the disk into five groups. Click a group t
 - **⌘-click** to select several rows, then move them to the Bin together. **⌘A** selects every row that can go and **Esc** clears the selection.
 - **⇧⌘G** goes to any folder by path, like Finder's Go to Folder. Outside the usual places, only caches, installers and dependencies can be moved.
 - **Ask AI** builds a prompt about the selected folder and opens it in ChatGPT, Claude, Cursor or Codex, or copies it. Stow never sends it anywhere itself.
+- **Ready to free**, under the storage bar after a scan, says how much is safe to delete. **Review** lists it all at once: Safe rows ticked, Optional rows for you to decide.
+- **Leave alone** in the details pane (or Settings › Left alone) keeps a folder, and everything inside it, out of every Move to Bin.
 - **Settings** (the gear in the header, or ⌘,) switches between **light, dark, and matching macOS**, between a roomy and a **compact** layout, and can **scan automatically** when Stow opens, daily, or weekly. Compact tightens the whole window: the storage bar, sidebar, lists and details pane.
 
-Moving to the Bin is always the way out: you can put things back from Finder. **Empty Bin** is the only permanent step, and Stow asks first.
+- **Menu bar** in Settings shows free space in the menu bar, and Stow sends one notification when free space drops under 10 GB (or 20 or 50, or never).
+
+Moving to the Bin is always the way out. After a move, **Put back** returns it from Stow; Settings › Recently moved lists the last 30 days. Finder's Put Back works too. **Empty Bin** is the only permanent step, and Stow asks first.
 
 The word follows macOS: in British, Indian and other Commonwealth English it is the **Bin**, and in US English the **Trash**.
 

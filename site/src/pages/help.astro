@@ -3,15 +3,19 @@ import Base from '../layouts/Base.astro'
 
 const repo = 'https://github.com/kthilagarajan/stow'
 const description =
-  'How to use Stow: scanning, what each shelf means, looking inside folders, warnings, git worktrees, Settings, the Bin, and keyboard shortcuts.'
+  'How to use Stow: scanning, what each shelf means, Ready to free, looking inside folders, warnings, the Bin and Put back, Leave alone, System Data, the menu bar, git worktrees, Settings, and keyboard shortcuts.'
 
 const topics = [
   ['start', 'Getting started'],
   ['scanning', 'Scanning'],
   ['shelves', 'What the shelves mean'],
+  ['ready', 'Ready to free'],
   ['folders', 'Looking inside folders'],
   ['warnings', 'Warnings on important files'],
-  ['bin', 'The Bin and the Trash'],
+  ['bin', 'The Bin and Put back'],
+  ['alone', 'Leave alone'],
+  ['system', 'Not sorted and System Data'],
+  ['menubar', 'Menu bar and low space'],
   ['tools', 'Developer tools'],
   ['worktrees', 'Git worktrees'],
   ['settings', 'Settings'],
@@ -139,6 +143,22 @@ const questions = [
           shows files over 500 MB wherever they are. They already sit inside the folders above, so that shelf does not add
           to the storage bar.
         </p>
+        <p>
+          <strong>Leftovers from removed apps</strong>, on the Optional shelf, lists Library folders named after apps that
+          are no longer on your Mac, such as an old app's data, caches and saved windows. Stow checks every app it can find,
+          and keeps anything from the same maker as an app you still have. If you run an app from somewhere Spotlight
+          cannot see, keep its folder.
+        </p>
+      </section>
+
+      <section id="ready" aria-labelledby="ready-title">
+        <h2 id="ready-title">Ready to free</h2>
+        <p>
+          After a scan, a line under the storage bar says how much is safe to delete, and how much more is optional.
+          <strong>Review</strong> opens one list of all of it. Safe rows start ticked, because apps rebuild them. Optional
+          rows are listed but never ticked for you. Things that need care, and anything you asked Stow to leave alone, are
+          left out. Everything you tick goes to the Bin.
+        </p>
       </section>
 
       <section id="folders" aria-labelledby="folders-title">
@@ -196,8 +216,46 @@ const questions = [
           can go, then use the bar at the bottom. Only the details pane and that bar offer Move to Bin.
         </p>
         <p>
+          After a move, a note at the bottom of the window offers <strong>Put back</strong>. Settings → Recently moved
+          lists what Stow moved in the last 30 days, each with its own Put back. Stow puts things back with Finder, under
+          their old name, as long as they are still in the Bin and nothing new has taken their place. Finder's own Put
+          Back keeps working too.
+        </p>
+        <p>
           <strong>Empty Bin</strong>, at the foot of the sidebar, is the only permanent step. Stow asks before it does it
-          and tells you there is no way back.
+          and tells you there is no way back. After that, Recently moved starts empty.
+        </p>
+      </section>
+
+      <section id="alone" aria-labelledby="alone-title">
+        <h2 id="alone-title">Leave alone</h2>
+        <p>
+          Select a folder and press <strong>Leave alone</strong> in the details pane, or add folders in Settings → Left
+          alone. Stow still measures them, so the storage bar stays true, but it never offers them, anything inside them,
+          or a folder that holds them for the Bin. A small lock marks them in lists. Press Stop to undo it.
+        </p>
+      </section>
+
+      <section id="system" aria-labelledby="system-title">
+        <h2 id="system-title">Not sorted and System Data</h2>
+        <p>
+          Click <strong>Not sorted</strong> on the storage bar to see what macOS lets Stow name inside it: Time Machine
+          snapshots, swap, the sleep image, and the temporary files and system caches macOS keeps for your account. Each
+          one says what it is and what clears it. macOS looks after these itself, so Stow explains them and moves none of
+          them. The rest of Not sorted is macOS, the apps it ships with, and space macOS marks as purgeable.
+        </p>
+      </section>
+
+      <section id="menubar" aria-labelledby="menubar-title">
+        <h2 id="menubar-title">Menu bar and low space</h2>
+        <p>
+          Turn on <strong>Show free space in the menu bar</strong> in Settings → Menu bar to see free space at a glance.
+          Its menu also shows what the last scan found safe to delete, and has Open Stow, Scan Again and Quit. With it on,
+          closing the window keeps Stow in the menu bar.
+        </p>
+        <p>
+          Stow also sends one notification when free space drops under 10 GB. You can pick 20 or 50 GB, or turn it off.
+          It comes again only after space recovers. The check runs on your Mac; nothing is sent anywhere.
         </p>
       </section>
 
@@ -235,6 +293,9 @@ const questions = [
           <li><strong>Appearance</strong>: Light, Dark or match the system, and roomy or compact rows. Roomy rows show more about each folder; compact fits more on screen.</li>
           <li><strong>Sidebar</strong>: show or hide Developer tools, Git worktrees and Suggested folders.</li>
           <li><strong>Scanning</strong>: scan automatically at launch, once a day or once a week, or leave every scan to you. Automatic scans only measure; nothing moves to the Bin.</li>
+          <li><strong>Menu bar</strong>: free space in the menu bar, and when to tell you space is running low.</li>
+          <li><strong>Recently moved</strong>: what Stow moved to the Bin, with Put back.</li>
+          <li><strong>Left alone</strong>: folders Stow never offers for the Bin.</li>
         </ul>
       </section>
 

@@ -3,7 +3,7 @@
 Lets [Stow](https://kthilagarajan.github.io/stow/) on your Mac scan and clean this machine. Works on Windows, Linux and macOS, with Node.js 22.4 or later.
 
 ```bash
-npx stow-agent pair 7KQ-M4X --relay https://your-relay.example   # the command Stow shows under Machines → Pair a machine
+npx stow-agent pair 7KQ-M4X --relay https://your-relay.example   # the command Stow shows: machine switcher (top right) → Pair a machine
 npx stow-agent status
 npx stow-agent stop
 npx stow-agent start              # back in the background; add --foreground to watch it

@@ -1,0 +1,19 @@
+{
+  "name": "stow-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Routes messages between the Stow app and the agents on paired machines. Cloudflare Workers + Durable Objects.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node test/e2e.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "typescript": "*",
+    "wrangler": "^4.170.0"
+  },
+  "license": "MIT"
+}

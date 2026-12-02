@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, Check, CircleHelp, FolderPlus, GitBranch, LayoutPanelLeft, Palette, RefreshCw, TerminalSquare, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Check, CircleHelp, FolderPlus, GitBranch, LayoutPanelLeft, Monitor, Palette, RefreshCw, TerminalSquare, X, type LucideIcon } from 'lucide-react'
 import type { AutoScan } from '@shared/autoscan'
 import type { ThemeChoice } from '@shared/types'
 import { Switch } from '@/components/ui/switch'
@@ -8,13 +8,16 @@ import type { SidebarSection } from '@/hooks/useStoredFlag'
 import { THEME_LABEL } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
-type Pane = 'appearance' | 'sidebar' | 'scanning'
+type Pane = 'appearance' | 'sidebar' | 'scanning' | 'machines'
 
 const PANES: { id: Pane; label: string; icon: LucideIcon }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'sidebar', label: 'Sidebar', icon: LayoutPanelLeft },
   { id: 'scanning', label: 'Scanning', icon: RefreshCw }
 ]
+
+// Only in builds with Machines on (VITE_STOW_REMOTE=1).
+const MACHINES_PANE: { id: Pane; label: string; icon: LucideIcon } = { id: 'machines', label: 'Machines', icon: Monitor }
 
 const AUTO_SCAN: { value: AutoScan; label: string; hint: string }[] = [
   { value: 'off', label: 'Off', hint: 'Stow scans only when you press Scan again.' },
@@ -40,7 +43,8 @@ export function SettingsDialog({
   onAutoScan,
   sections,
   onSection,
-  onHelp
+  onHelp,
+  machines
 }: {
   open: boolean
   onClose: () => void
@@ -54,9 +58,12 @@ export function SettingsDialog({
   onSection: (section: SidebarSection, shown: boolean) => void
   // Opens the help page on Stow's website.
   onHelp: () => void
+  // Settings › Machines, only in builds with Machines on.
+  machines?: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [pane, setPane] = useState<Pane>('appearance')
+  const panes = machines ? [...PANES, MACHINES_PANE] : PANES
 
   useEffect(() => {
     const dialog = ref.current
@@ -83,7 +90,7 @@ export function SettingsDialog({
               Settings
             </h2>
             <div role="tablist" aria-orientation="vertical" className="flex flex-col gap-1">
-              {PANES.map((entry) => (
+              {panes.map((entry) => (
                 <button
                   key={entry.id}
                   type="button"
@@ -124,11 +131,12 @@ export function SettingsDialog({
           <div className="flex min-h-[500px] min-w-0 flex-col p-6 pt-5">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <h3 className="font-display text-lg leading-tight tracking-tight">{PANES.find((entry) => entry.id === pane)?.label}</h3>
+                <h3 className="font-display text-lg leading-tight tracking-tight">{panes.find((entry) => entry.id === pane)?.label}</h3>
                 <p className="text-mist mt-0.5 text-sm">
                   {pane === 'appearance' && 'How Stow looks.'}
                   {pane === 'sidebar' && 'Choose what the sidebar shows. The shelves are always there.'}
                   {pane === 'scanning' && 'When Stow measures this Mac again.'}
+                  {pane === 'machines' && 'Pair other computers to scan and clean them from here.'}
                 </p>
               </div>
               <button value="close" aria-label="Close settings" className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'text-mist hover:text-ink -mt-1 -mr-2')}>
@@ -204,6 +212,8 @@ export function SettingsDialog({
                   </Card>
                 </Group>
               )}
+
+              {pane === 'machines' && machines}
             </div>
 
             <div className="mt-6 flex justify-end">

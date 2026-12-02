@@ -1,0 +1,451 @@
+// The Stow relay: a meeting point for the Stow app and the agents on paired machines.
+// It routes messages and keeps the list of machines with their online status. It never
+// decides what is deleted; each agent checks every request against its own last scan.
+
+import { DurableObject } from 'cloudflare:workers'
+import {
+  AUTH_PREFIX,
+  MAX_MESSAGE_BYTES,
+  MAX_TRASH_PATHS,
+  PAIRING_ALPHABET,
+  PAIRING_TTL_MS,
+  PROTOCOL,
+  normalizePairingCode,
+  type AgentMessage,
+  type AppMessage,
+  type RelayToAgent,
+  type RelayToApp,
+  type RemoteMachine,
+  type RemoteOp,
+  type RemoteOs
+} from '../../src/shared/remote/protocol'
+
+interface Env {
+  ACCOUNTS: DurableObjectNamespace<Account>
+  CODES: DurableObjectNamespace<PairingCode>
+  CLAIMS?: RateLimit
+}
+
+interface MachineRecord {
+  id: string
+  name: string
+  os: RemoteOs
+  agentVersion: string
+  pairedAt: number
+  lastSeen: number
+  secretHash: string
+}
+
+type Attachment = { role: 'app' } | { role: 'agent'; machineId: string }
+
+// 32 random bytes in base64url: the app's key and each machine's secret.
+const SECRET = /^[A-Za-z0-9_-]{43}$/
+const MACHINE_ID = /^[A-Za-z0-9_-]{16}$/
+const ACCOUNT = /^[0-9a-f]{64}$/
+const OS_VALUES: RemoteOs[] = ['mac', 'windows', 'linux']
+const MAX_MACHINES = 25
+// An agent pings every 30 seconds; the relay answers without waking. Silence this long means it is gone.
+const STALE_MS = 100_000
+const SWEEP_MS = 60_000
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url)
+    try {
+      if (url.pathname === '/') return new Response('Stow relay\n', { headers: { 'content-type': 'text/plain' } })
+      if (url.pathname === '/v1/app') return await appSocket(request, env)
+      if (url.pathname === '/v1/agent' && request.method === 'DELETE') return await leave(request, env)
+      if (url.pathname === '/v1/agent') return await agentSocket(request, env)
+      if (url.pathname === '/v1/claim' && request.method === 'POST') return await claim(request, env)
+      return json({ error: 'Not found.' }, 404)
+    } catch (error) {
+      console.error(error)
+      return json({ error: 'The relay could not do that.' }, 500)
+    }
+  }
+}
+
+async function appSocket(request: Request, env: Env): Promise<Response> {
+  if (request.headers.get('upgrade') !== 'websocket') return json({ error: 'Expected a WebSocket.' }, 426)
+  const key = socketCredential(request)
+  if (!key || !SECRET.test(key)) return json({ error: 'Missing or malformed key.' }, 401)
+  const account = await sha256(`account:${key}`)
+  return env.ACCOUNTS.get(env.ACCOUNTS.idFromName(account)).fetch(forward(request, { role: 'app', account }))
+}
+
+async function agentSocket(request: Request, env: Env): Promise<Response> {
+  if (request.headers.get('upgrade') !== 'websocket') return json({ error: 'Expected a WebSocket.' }, 426)
+  const token = parseToken(socketCredential(request))
+  if (!token) return json({ error: 'Missing or malformed token.' }, 401)
+  const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(token.account))
+  return stub.fetch(forward(request, { role: 'agent', account: token.account, machine: token.machineId, secret: await sha256(token.secret) }))
+}
+
+async function claim(request: Request, env: Env): Promise<Response> {
+  if (env.CLAIMS) {
+    const { success } = await env.CLAIMS.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })
+    if (!success) return json({ error: 'Too many tries. Wait a minute and try again.' }, 429)
+  }
+  const body = await readJson(request, 4096)
+  const code = typeof body?.code === 'string' ? normalizePairingCode(body.code) : null
+  const os = OS_VALUES.find((value) => value === body?.os)
+  if (!code || !os) return json({ error: 'Send a pairing code and the machine’s system.' }, 400)
+  const account = await env.CODES.get(env.CODES.idFromName(`code:${code}`)).take()
+  if (!account) return json({ error: 'That code is not valid or has expired. Make a new one in Stow.' }, 404)
+  const name = cleanName(body?.name) ?? 'Unnamed machine'
+  const agentVersion = cleanVersion(body?.agentVersion)
+  const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(account))
+  const claimed = await stub.claim({ name, os, agentVersion })
+  if ('error' in claimed) return json({ error: claimed.error }, 409)
+  return json({ machineId: claimed.machineId, token: `${account}.${claimed.machineId}.${claimed.secret}` })
+}
+
+async function leave(request: Request, env: Env): Promise<Response> {
+  const header = request.headers.get('authorization') ?? ''
+  const token = parseToken(header.startsWith('Bearer ') ? header.slice(7) : null)
+  if (!token) return json({ error: 'Missing or malformed token.' }, 401)
+  const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(token.account))
+  const ok = await stub.leave(token.machineId, await sha256(token.secret))
+  return ok ? json({ ok: true }) : json({ error: 'Unknown machine.' }, 401)
+}
+
+// The Account object behind one Stow app: its paired machines, the app windows and agents connected now.
+export class Account extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env)
+    this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const protocols = (request.headers.get('sec-websocket-protocol') ?? '').split(',').map((value) => value.trim())
+    if (!protocols.includes(PROTOCOL)) return json({ error: `Expected the ${PROTOCOL} protocol.` }, 400)
+    const role = request.headers.get('x-stow-role')
+    const account = request.headers.get('x-stow-account') ?? ''
+    const pair = new WebSocketPair()
+    const [client, server] = [pair[0], pair[1]]
+
+    if (role === 'app') {
+      await this.ctx.storage.put('account', account)
+      this.ctx.acceptWebSocket(server, ['app'])
+      server.serializeAttachment({ role: 'app' } satisfies Attachment)
+      send(server, { type: 'machines', machines: await this.machines() })
+    } else if (role === 'agent') {
+      const machineId = request.headers.get('x-stow-machine') ?? ''
+      const record = await this.record(machineId)
+      if (!record || !sameHash(record.secretHash, request.headers.get('x-stow-secret') ?? '')) {
+        return json({ error: 'This machine is not paired. Pair it again from Stow.' }, 401)
+      }
+      // A second connection from the same machine replaces the first, such as after the network changed.
+      for (const old of this.ctx.getWebSockets(`agent:${machineId}`)) safeClose(old, 4000, 'Replaced by a newer connection.')
+      this.ctx.acceptWebSocket(server, [`agent:${machineId}`])
+      server.serializeAttachment({ role: 'agent', machineId } satisfies Attachment)
+      await this.touch(machineId)
+      await this.sweepSoon()
+    } else {
+      return json({ error: 'Unknown role.' }, 400)
+    }
+    return new Response(null, { status: 101, webSocket: client, headers: { 'sec-websocket-protocol': PROTOCOL } })
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (typeof message !== 'string' || message.length > MAX_MESSAGE_BYTES) return
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(message)
+    } catch {
+      return
+    }
+    const attachment = ws.deserializeAttachment() as Attachment | null
+    if (attachment?.role === 'app') await this.fromApp(ws, parsed as AppMessage)
+    else if (attachment?.role === 'agent') await this.fromAgent(attachment.machineId, parsed as AgentMessage)
+  }
+
+  async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+    safeClose(ws, code === 1005 || code === 1006 ? 1000 : code, 'Closed.')
+    await this.gone(ws)
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    await this.gone(ws)
+  }
+
+  // Closes agents that stopped answering pings, so the app does not show them online.
+  async alarm(): Promise<void> {
+    let changed = false
+    const now = Date.now()
+    for (const ws of this.ctx.getWebSockets()) {
+      const attachment = ws.deserializeAttachment() as Attachment | null
+      if (attachment?.role !== 'agent') continue
+      const last = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0
+      const record = await this.record(attachment.machineId)
+      if (Math.max(last, record?.lastSeen ?? 0) < now - STALE_MS) {
+        safeClose(ws, 4408, 'No ping for too long.')
+        changed = true
+      } else if (last > 0 && record) {
+        await this.ctx.storage.put(`machine:${record.id}`, { ...record, lastSeen: last })
+      }
+    }
+    if (changed) await this.broadcastMachines()
+    if (this.agentSockets().length > 0) await this.ctx.storage.setAlarm(Date.now() + SWEEP_MS)
+  }
+
+  async claim(input: { name: string; os: RemoteOs; agentVersion: string }): Promise<{ machineId: string; secret: string } | { error: string }> {
+    const existing = await this.ctx.storage.list({ prefix: 'machine:' })
+    if (existing.size >= MAX_MACHINES) return { error: `Stow can pair up to ${MAX_MACHINES} machines. Forget one first.` }
+    const machineId = randomToken(12)
+    const secret = randomToken(32)
+    const record: MachineRecord = { id: machineId, ...input, pairedAt: Date.now(), lastSeen: 0, secretHash: await sha256(secret) }
+    await this.ctx.storage.put(`machine:${machineId}`, record)
+    await this.broadcastMachines()
+    return { machineId, secret }
+  }
+
+  async leave(machineId: string, secretHash: string): Promise<boolean> {
+    const record = await this.record(machineId)
+    if (!record || !sameHash(record.secretHash, secretHash)) return false
+    await this.forget(machineId)
+    return true
+  }
+
+  private async fromApp(ws: WebSocket, message: AppMessage): Promise<void> {
+    switch (message?.type) {
+      case 'hello':
+        send(ws, { type: 'machines', machines: await this.machines() })
+        return
+      case 'pair': {
+        const pairing = await this.newCode()
+        send(ws, pairing ?? { type: 'error', error: 'Stow could not make a pairing code. Try again.' })
+        return
+      }
+      case 'forget':
+        if (MACHINE_ID.test(message.machineId)) await this.forget(message.machineId)
+        return
+      case 'rename': {
+        const record = await this.record(message.machineId)
+        const name = cleanName(message.name)
+        if (!record || !name) return
+        await this.ctx.storage.put(`machine:${record.id}`, { ...record, name })
+        await this.broadcastMachines()
+        return
+      }
+      case 'request': {
+        if (typeof message.id !== 'string' || message.id.length > 64 || !MACHINE_ID.test(message.machineId)) return
+        const request = validOp(message.request)
+        const agent = this.ctx.getWebSockets(`agent:${message.machineId}`)[0]
+        if (!request) {
+          send(ws, { type: 'response', id: message.id, machineId: message.machineId, ok: false, error: 'Stow sent a request the relay does not know.' })
+        } else if (!agent) {
+          send(ws, { type: 'response', id: message.id, machineId: message.machineId, ok: false, error: 'This machine is offline.' })
+        } else {
+          send(agent, { type: 'request', id: message.id, request } satisfies RelayToAgent)
+        }
+        return
+      }
+    }
+  }
+
+  private async fromAgent(machineId: string, message: AgentMessage): Promise<void> {
+    if (message?.type === 'hello') {
+      const record = await this.record(machineId)
+      const os = OS_VALUES.find((value) => value === message.os)
+      if (!record || !os) return
+      await this.ctx.storage.put(`machine:${machineId}`, { ...record, os, agentVersion: cleanVersion(message.agentVersion), lastSeen: Date.now() })
+      await this.broadcastMachines()
+    } else if (message?.type === 'response' && typeof message.id === 'string') {
+      const out: RelayToApp = message.ok
+        ? { type: 'response', id: message.id, machineId, ok: true, result: message.result }
+        : { type: 'response', id: message.id, machineId, ok: false, error: String(message.error).slice(0, 500) }
+      for (const app of this.ctx.getWebSockets('app')) send(app, out)
+    }
+  }
+
+  private async forget(machineId: string): Promise<void> {
+    await this.ctx.storage.delete(`machine:${machineId}`)
+    for (const ws of this.ctx.getWebSockets(`agent:${machineId}`)) {
+      send(ws, { type: 'forgotten' } satisfies RelayToAgent)
+      safeClose(ws, 4401, 'Forgotten in Stow.')
+    }
+    await this.broadcastMachines()
+  }
+
+  private async newCode(): Promise<RelayToApp | null> {
+    const account = await this.ctx.storage.get<string>('account')
+    if (!account) return null
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const code = randomCode()
+      const expiresAt = Date.now() + PAIRING_TTL_MS
+      if (await this.env.CODES.get(this.env.CODES.idFromName(`code:${code}`)).put(account, expiresAt)) {
+        return { type: 'pairing', code, expiresAt }
+      }
+    }
+    return null
+  }
+
+  private async gone(ws: WebSocket): Promise<void> {
+    const attachment = ws.deserializeAttachment() as Attachment | null
+    if (attachment?.role !== 'agent') return
+    await this.touch(attachment.machineId)
+  }
+
+  private async touch(machineId: string): Promise<void> {
+    const record = await this.record(machineId)
+    if (record) await this.ctx.storage.put(`machine:${machineId}`, { ...record, lastSeen: Date.now() })
+    await this.broadcastMachines()
+  }
+
+  private async sweepSoon(): Promise<void> {
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + SWEEP_MS)
+  }
+
+  private agentSockets(): WebSocket[] {
+    return this.ctx.getWebSockets().filter((ws) => (ws.deserializeAttachment() as Attachment | null)?.role === 'agent')
+  }
+
+  private async record(machineId: string): Promise<MachineRecord | undefined> {
+    if (!MACHINE_ID.test(machineId)) return undefined
+    return this.ctx.storage.get<MachineRecord>(`machine:${machineId}`)
+  }
+
+  private async machines(): Promise<RemoteMachine[]> {
+    const records = await this.ctx.storage.list<MachineRecord>({ prefix: 'machine:' })
+    return [...records.values()]
+      .map(({ secretHash: _secret, ...record }) => {
+        const online = this.ctx.getWebSockets(`agent:${record.id}`).some((ws) => ws.readyState === WebSocket.OPEN)
+        return { ...record, online, lastSeen: online ? Date.now() : record.lastSeen }
+      })
+      .sort((a, b) => a.pairedAt - b.pairedAt)
+  }
+
+  private async broadcastMachines(): Promise<void> {
+    const apps = this.ctx.getWebSockets('app')
+    if (apps.length === 0) return
+    const message: RelayToApp = { type: 'machines', machines: await this.machines() }
+    for (const app of apps) send(app, message)
+  }
+}
+
+// One pairing code: which account it belongs to, until it is used or ten minutes pass.
+export class PairingCode extends DurableObject<Env> {
+  async put(account: string, expiresAt: number): Promise<boolean> {
+    const current = await this.ctx.storage.get<{ account: string; expiresAt: number }>('code')
+    if (current && current.expiresAt > Date.now()) return false
+    await this.ctx.storage.put('code', { account, expiresAt })
+    await this.ctx.storage.setAlarm(expiresAt)
+    return true
+  }
+
+  // A code works once: taking it deletes it.
+  async take(): Promise<string | null> {
+    const current = await this.ctx.storage.get<{ account: string; expiresAt: number }>('code')
+    await this.ctx.storage.deleteAll()
+    if (!current || current.expiresAt <= Date.now()) return null
+    return current.account
+  }
+
+  async alarm(): Promise<void> {
+    await this.ctx.storage.deleteAll()
+  }
+}
+
+function validOp(op: unknown): RemoteOp | null {
+  if (!op || typeof op !== 'object') return null
+  const value = op as Record<string, unknown>
+  if (value.op === 'scan') return { op: 'scan' }
+  if (value.op === 'trash' && Array.isArray(value.paths) && value.paths.length > 0 && value.paths.length <= MAX_TRASH_PATHS) {
+    if (!value.paths.every((path) => typeof path === 'string' && path.length > 0 && path.length <= 4096)) return null
+    return { op: 'trash', paths: value.paths as string[], confirmCritical: value.confirmCritical === true }
+  }
+  return null
+}
+
+function socketCredential(request: Request): string | null {
+  const protocols = (request.headers.get('sec-websocket-protocol') ?? '').split(',').map((value) => value.trim())
+  const auth = protocols.find((value) => value.startsWith(AUTH_PREFIX))
+  return auth ? auth.slice(AUTH_PREFIX.length) : null
+}
+
+function parseToken(token: string | null): { account: string; machineId: string; secret: string } | null {
+  const [account, machineId, secret, ...rest] = (token ?? '').split('.')
+  if (rest.length > 0 || !ACCOUNT.test(account ?? '') || !MACHINE_ID.test(machineId ?? '') || !SECRET.test(secret ?? '')) return null
+  return { account, machineId, secret }
+}
+
+// Rebuilds the request so only the relay sets the x-stow headers the Account object trusts.
+function forward(request: Request, fields: Record<string, string>): Request {
+  const headers = new Headers()
+  for (const name of ['upgrade', 'connection', 'sec-websocket-key', 'sec-websocket-version', 'sec-websocket-extensions']) {
+    const value = request.headers.get(name)
+    if (value) headers.set(name, value)
+  }
+  headers.set('sec-websocket-protocol', PROTOCOL)
+  for (const [name, value] of Object.entries(fields)) headers.set(`x-stow-${name}`, value)
+  return new Request(request.url, { method: 'GET', headers })
+}
+
+function cleanName(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const name = value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 64)
+  return name || null
+}
+
+function cleanVersion(value: unknown): string {
+  return typeof value === 'string' && /^[0-9A-Za-z.+-]{1,32}$/.test(value) ? value : 'unknown'
+}
+
+async function readJson(request: Request, limit: number): Promise<Record<string, unknown> | null> {
+  const text = await request.text()
+  if (text.length > limit) return null
+  try {
+    const value = JSON.parse(text)
+    return value && typeof value === 'object' ? value : null
+  } catch {
+    return null
+  }
+}
+
+function send(ws: WebSocket, message: RelayToApp | RelayToAgent): void {
+  try {
+    ws.send(JSON.stringify(message))
+  } catch {
+    // The socket closed in the meantime; webSocketClose tidies up.
+  }
+}
+
+function safeClose(ws: WebSocket, code: number, reason: string): void {
+  try {
+    ws.close(code, reason)
+  } catch {
+    // Already closed.
+  }
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+}
+
+async function sha256(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+function sameHash(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
+
+function randomToken(bytes: number): string {
+  const data = crypto.getRandomValues(new Uint8Array(bytes))
+  return btoa(String.fromCharCode(...data)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+function randomCode(): string {
+  let code = ''
+  while (code.length < 6) {
+    const [byte] = crypto.getRandomValues(new Uint8Array(1))
+    // Drop the top of the byte range so every letter is equally likely.
+    if (byte < 248) code += PAIRING_ALPHABET[byte % PAIRING_ALPHABET.length]
+  }
+  return code
+}

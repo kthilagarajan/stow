@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ArrowDownToLine, HardDrive, RefreshCw } from 'lucide-react'
 import type { VolumeInfo } from '@shared/types'
 import mark from '@/assets/icon.png'
@@ -14,7 +15,8 @@ export function AppHeader({
   progress,
   onScan,
   note,
-  update
+  update,
+  switcher
 }: {
   volume: VolumeInfo | null
   scanning: boolean
@@ -26,6 +28,8 @@ export function AppHeader({
   note: string
   // Shown only when a newer release is out.
   update: { version: string; downloading: boolean; ready: boolean; onOpen: () => void } | null
+  // With Machines on, a machine switcher takes the disk pill's place.
+  switcher?: ReactNode
 }) {
   const scanLabel = scanning ? 'Scanning' : scanned ? 'Scan again' : 'Scan'
 
@@ -57,17 +61,19 @@ export function AppHeader({
             <TooltipContent>Stow {update.version} is available</TooltipContent>
           </Tooltip>
         )}
-        <div className="border-line/70 bg-sheet/70 flex h-8 items-center gap-2 rounded-lg border px-3 compact:h-7 compact:px-2.5">
-          <HardDrive className="text-harbor size-4" aria-hidden />
-          <span className="text-sm font-semibold tracking-tight">{volume?.name ?? 'Macintosh HD'}</span>
-          {volume ? (
-            <span className="fade-in text-mist font-mono text-[11px]">
-              {`${formatBytes(volume.freeBytes)} free of ${formatBytes(volume.totalBytes)}`}
-            </span>
-          ) : (
-            <Skeleton className="h-3 w-32" />
-          )}
-        </div>
+        {switcher ?? (
+          <div className="border-line/70 bg-sheet/70 flex h-8 items-center gap-2 rounded-lg border px-3 compact:h-7 compact:px-2.5">
+            <HardDrive className="text-harbor size-4" aria-hidden />
+            <span className="text-sm font-semibold tracking-tight">{volume?.name ?? 'Macintosh HD'}</span>
+            {volume ? (
+              <span className="fade-in text-mist font-mono text-[11px]">
+                {`${formatBytes(volume.freeBytes)} free of ${formatBytes(volume.totalBytes)}`}
+              </span>
+            ) : (
+              <Skeleton className="h-3 w-32" />
+            )}
+          </div>
+        )}
         <p role="status" className="text-mist max-w-56 truncate pl-2 text-xs" title={note}>
           {note}
         </p>

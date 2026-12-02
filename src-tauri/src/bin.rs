@@ -87,11 +87,11 @@ pub fn move_with_finder(reals: &[String]) -> Result<Vec<Option<String>>, ()> {
 
 /// Finder's answer, one place per line. A count that does not match means a name held a line break, so no place can be trusted.
 pub fn landed(stdout: &str, count: usize) -> Vec<Option<String>> {
-    let lines: Vec<String> = stdout.trim_end_matches('\n').split('\n').map(paths::trim_trailing_slash).collect();
-    if lines.len() != count || lines.iter().any(|line| line.is_empty()) {
+    let lines: Vec<&str> = stdout.trim_end_matches('\n').split('\n').collect();
+    if lines.len() != count || lines.iter().any(|line| !line.starts_with('/')) {
         return vec![None; count];
     }
-    lines.into_iter().map(Some).collect()
+    lines.into_iter().map(|line| Some(paths::trim_trailing_slash(line))).collect()
 }
 
 /// Whether a moved item may go back: it came from inside the home folder, sits in this account's Bin,

@@ -316,10 +316,11 @@ impl Store {
 
     pub fn read_left_alone(&self) -> Vec<String> {
         let Ok(mut statement) = self.conn.prepare("SELECT path FROM left_alone ORDER BY path") else { return Vec::new() };
-        match statement.query_map([], |row| row.get::<_, String>(0)) {
+        let paths = match statement.query_map([], |row| row.get::<_, String>(0)) {
             Ok(rows) => rows.filter_map(Result::ok).collect(),
             Err(_) => Vec::new(),
-        }
+        };
+        paths
     }
 
     pub fn set_left_alone(&mut self, path: &str, alone: bool) {

@@ -56,6 +56,13 @@
   --raised: #ffffff;
   /* Dark floating UI that stays dark in both themes: tooltips, the selection bar. */
   --chrome: #152033;
+  /* The theme previews in Settings show both looks whatever the window uses. */
+  --swatch-light: #f8fbfe;
+  --swatch-light-panel: #e4edf6;
+  --swatch-light-ink: #c3d1e1;
+  --swatch-dark: #151f2d;
+  --swatch-dark-panel: #0e1520;
+  --swatch-dark-ink: #33445c;
   --ink: #152033;
   --harbor: #24497a;
   --kelp: #0e6b58;
@@ -211,7 +218,7 @@ input[type='checkbox'] {
 }
 
 .settings-dialog {
-  width: min(480px, calc(100vw - 32px));
+  width: min(680px, calc(100vw - 32px));
 }
 
 .trash-dialog::backdrop {

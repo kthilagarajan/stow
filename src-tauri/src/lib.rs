@@ -25,6 +25,7 @@ mod updates;
 mod version;
 mod volume;
 mod window;
+mod worktrees;
 
 use std::sync::{Arc, Mutex};
 
@@ -37,6 +38,7 @@ use crate::icons::Icons;
 use crate::scanner::Scanner;
 use crate::store::{Db, Store};
 use crate::updates::Updates;
+use crate::worktrees::Worktrees;
 use crate::window::{apply_theme, background, data_dir, install_icon, system_dark};
 
 pub struct AppState {
@@ -45,6 +47,7 @@ pub struct AppState {
     pub updates: Arc<Mutex<Updates>>,
     pub activity: Arc<Activity>,
     pub devtools: Arc<DevTools>,
+    pub worktrees: Arc<Worktrees>,
     db: Db,
 }
 
@@ -83,7 +86,7 @@ pub fn run() {
             let icons = Arc::new(Icons::new());
             let warming = icons.clone();
             std::thread::spawn(move || warming.warm());
-            app.manage(AppState { scanner, icons, updates: Arc::new(Mutex::new(Updates::new())), activity, devtools: Arc::new(DevTools::new()), db });
+            app.manage(AppState { scanner, icons, updates: Arc::new(Mutex::new(Updates::new())), activity, devtools: Arc::new(DevTools::new()), worktrees: Arc::new(Worktrees::new()), db });
             menu::install_menu(app.handle())?;
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_background_color(Some(background(system_dark())));
@@ -116,6 +119,9 @@ pub fn run() {
             commands::activity,
             commands::dev_tools,
             commands::clean_dev_tool,
+            commands::worktrees,
+            commands::remove_worktree,
+            commands::reveal_worktree,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Stow")
@@ -125,6 +131,7 @@ pub fn run() {
                     state.scanner.stop();
                     state.icons.stop();
                     state.devtools.stop();
+                    state.worktrees.stop();
                 }
             }
         });

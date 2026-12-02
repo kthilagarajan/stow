@@ -115,6 +115,15 @@ pub fn can_choose(real_path: &str, home: &str) -> bool {
     }
 }
 
+/// Whether a folder may leave for the Bin on its own facts, without a scan record: inside the home folder, not the home folder, not protected.
+pub fn may_move(real_path: &str, home: &str) -> Result<(), String> {
+    match relative_to_home(real_path, home) {
+        None => Err("That folder is outside your home folder.".to_string()),
+        Some(relative) if relative.is_empty() => Err("That is your home folder.".to_string()),
+        Some(relative) => protected(&relative),
+    }
+}
+
 fn protected(relative: &str) -> Result<(), String> {
     if NEVER_EXACT.contains(&relative)
         || NEVER_PREFIX.iter().any(|fragment| relative == *fragment || relative.starts_with(&format!("{fragment}/")))
@@ -137,6 +146,14 @@ pub fn valid_path(file_path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn may_move_only_inside_home() {
+        assert!(may_move("/Users/alex/Projects/atlas-fix", "/Users/alex").is_ok());
+        assert!(may_move("/Users/alex", "/Users/alex").is_err());
+        assert!(may_move("/Users/sam/atlas-fix", "/Users/alex").is_err());
+        assert!(may_move("/Users/alex/Library/CloudStorage/x", "/Users/alex").is_err());
+    }
 
     const HOME: &str = "/Users/alex";
 

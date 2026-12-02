@@ -2,7 +2,7 @@ import type { SegmentTotals } from '@shared/segments'
 import type { Place } from '@shared/places'
 import type { ActivityTask, StorageItem, SuggestedFolder } from '@shared/types'
 import type { ReactNode } from 'react'
-import { EyeOff, Folder, FolderPlus, Plus, TerminalSquare, Trash2, X } from 'lucide-react'
+import { EyeOff, Folder, FolderPlus, GitBranch, Plus, Settings, TerminalSquare, Trash2, X } from 'lucide-react'
 import { IconAction } from '@/components/common/ListRow'
 import { Skeleton } from '@/components/common/Skeletons'
 import { ActivityStatus } from '@/components/layout/ActivityStatus'
@@ -35,6 +35,9 @@ export function ShelfNav({
   activity,
   tools,
   onTools,
+  worktrees,
+  onWorktrees,
+  worktreeBytes,
   places,
   activePlace,
   onPlace,
@@ -44,7 +47,8 @@ export function ShelfNav({
   onSuggestion,
   onHideSuggestion,
   onHideSuggested,
-  onEmptyTrash
+  onEmptyTrash,
+  onSettings
 }: {
   active: ShelfId
   onSelect: (shelf: ShelfId) => void
@@ -61,7 +65,13 @@ export function ShelfNav({
   activity: ActivityTask[]
   // The developer tools view is showing instead of a shelf.
   tools: boolean
-  onTools: () => void
+  // Null when the section is hidden in Settings.
+  onTools: (() => void) | null
+  // The git worktrees view is showing.
+  worktrees: boolean
+  onWorktrees: (() => void) | null
+  // What every worktree found holds, once Stow has looked.
+  worktreeBytes: number | null
   places: Place[]
   // The sidebar folder open in the middle pane, if any.
   activePlace: string | null
@@ -74,8 +84,9 @@ export function ShelfNav({
   onHideSuggestion: (filePath: string) => void
   onHideSuggested: () => void
   onEmptyTrash: () => void
+  onSettings: () => void
 }) {
-  const shelfShowing = !tools && !activePlace
+  const shelfShowing = !tools && !worktrees && !activePlace
   return (
     <nav aria-label="What to show" className="flex h-full min-h-0 flex-col rounded-2xl px-2 pb-3 compact:px-1 compact:pb-1 compact:[&_ul]:gap-0.5">
       <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
@@ -100,14 +111,27 @@ export function ShelfNav({
             </li>
           ))}
         </ul>
-        <div className="border-line mt-2 border-t pt-2">
-          <NavButton selected={tools} onClick={onTools}>
-            <span className="bg-harbor/10 text-harbor grid size-6 shrink-0 place-items-center rounded-md" aria-hidden>
-              <TerminalSquare className="size-3.5" />
-            </span>
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">Developer tools</span>
-          </NavButton>
-        </div>
+        {(onTools || onWorktrees) && (
+          <div className="border-line mt-2 flex flex-col gap-1 border-t pt-2 compact:gap-0.5">
+            {onTools && (
+              <NavButton selected={tools} onClick={onTools}>
+                <span className="bg-harbor/10 text-harbor grid size-6 shrink-0 place-items-center rounded-md" aria-hidden>
+                  <TerminalSquare className="size-3.5" />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">Developer tools</span>
+              </NavButton>
+            )}
+            {onWorktrees && (
+              <NavButton selected={worktrees} onClick={onWorktrees}>
+                <span className="bg-harbor/10 text-harbor grid size-6 shrink-0 place-items-center rounded-md" aria-hidden>
+                  <GitBranch className="size-3.5" />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">Git worktrees</span>
+                {worktreeBytes !== null && worktreeBytes > 0 && <span className="fade-in text-mist font-mono text-[11px]">{formatBytes(worktreeBytes)}</span>}
+              </NavButton>
+            )}
+          </div>
+        )}
         <section aria-labelledby="places-title" className="border-line mt-2 border-t pt-2">
           <div className="flex items-center justify-between pr-0.5 pl-2.5">
             <h2 id="places-title" className="text-mist text-[11px] font-semibold tracking-wide uppercase">
@@ -184,7 +208,18 @@ export function ShelfNav({
             {trashBytes > 0 && <span className="font-mono text-[11px]">{formatBytes(trashBytes)}</span>}
           </span>
         </button>
-        {version && <p className="text-mist/70 px-2.5 pt-3 text-[11px] compact:pt-1.5">Version {version}</p>}
+        <div className="flex items-center justify-between gap-2 pt-2 compact:pt-1">
+          <button
+            type="button"
+            onClick={onSettings}
+            title="Settings (⌘,)"
+            className="text-mist hover:text-ink hover:bg-raised/60 focus-visible:outline-harbor flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-semibold tracking-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 compact:py-1"
+          >
+            <Settings className="size-4" aria-hidden />
+            Settings
+          </button>
+          {version && <p className="text-mist/70 pr-2.5 text-[11px]">Version {version}</p>}
+        </div>
       </div>
     </nav>
   )

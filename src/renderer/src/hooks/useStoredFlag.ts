@@ -28,3 +28,17 @@ export function useCompact(): [boolean, (value: boolean) => void] {
 export function useSuggestionsOff(): [boolean, (value: boolean) => void] {
   return useStoredFlag('stow.suggestions.off')
 }
+
+export type SidebarSection = 'suggested' | 'tools' | 'worktrees'
+
+// Sidebar sections someone can switch off in Settings. Stored as "off" flags so every section shows by default.
+export function useSidebarSections(): { shown: Record<SidebarSection, boolean>; show: (section: SidebarSection, shown: boolean) => void } {
+  const [suggestionsOff, setSuggestionsOff] = useSuggestionsOff()
+  const [toolsOff, setToolsOff] = useStoredFlag('stow.tools.off')
+  const [worktreesOff, setWorktreesOff] = useStoredFlag('stow.worktrees.off')
+  const setters: Record<SidebarSection, (value: boolean) => void> = { suggested: setSuggestionsOff, tools: setToolsOff, worktrees: setWorktreesOff }
+  return {
+    shown: { suggested: !suggestionsOff, tools: !toolsOff, worktrees: !worktreesOff },
+    show: (section, shown) => setters[section](!shown)
+  }
+}

@@ -7,6 +7,7 @@ import { IconAction, ListRow } from '@/components/common/ListRow'
 import { MultiHint, SelectionBar } from '@/components/browse/SelectionBar'
 import { RowSkeletons, Skeleton } from '@/components/common/Skeletons'
 import { useFileIcons } from '@/hooks/useFileIcons'
+import { useLeftAlone } from '@/hooks/useLeftAlone'
 import { isMultiClick, useSelection } from '@/hooks/useSelection'
 import { useSteadyRows } from '@/hooks/useSteadyRows'
 import { formatBytes } from '@/lib/format'
@@ -53,7 +54,8 @@ export function FolderBrowser({
     return frame.entries.filter((entry) => `${entry.name} ${entry.path} ${entry.summary} ${entry.detail?.kind ?? ''}`.toLowerCase().includes(q))
   }, [frame, q])
 
-  const trashable = entries.filter((entry) => entry.trashable)
+  const alone = useLeftAlone()
+  const trashable = entries.filter((entry) => entry.trashable && !alone.has(entry.path))
   const selection = useSelection(trashable.map((entry) => entry.path))
   const steady = useSteadyRows(entries, Boolean(frame?.measuring))
 
@@ -158,6 +160,7 @@ export function FolderBrowser({
                   <ListRow
                     key={entry.path}
                     title={entry.name}
+                    locked={alone.has(entry.path)}
                     bytes={entry.bytes}
                     pending={!entry.measured}
                     summary={(!compact && describeDetail(entry.detail, entry.bytes, formatBytes)) || entry.summary}
@@ -168,7 +171,7 @@ export function FolderBrowser({
                     deferred={index >= 8}
                   index={index}
                     onClick={(event) => {
-                      if (isMultiClick(event) && entry.trashable) {
+                      if (isMultiClick(event) && entry.trashable && !alone.has(entry.path)) {
                         selection.toggle(entry.path, pickedPath)
                         onPick(entry)
                         return

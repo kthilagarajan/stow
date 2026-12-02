@@ -35,6 +35,8 @@ function describe(task: ActivityTask): { title: string; detail?: string } {
       return { title: 'Looking for git worktrees' }
     case 'worktree-remove':
       return { title: `Removing the worktree ${task.target ?? ''}`.trim() }
+    case 'put-back':
+      return { title: `Putting back from the ${BIN}` }
   }
 }
 

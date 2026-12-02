@@ -67,6 +67,8 @@ export interface TrashResult {
   error?: string
   // Size Stow had measured for what moved, when it knew one.
   bytes?: number
+  // Ids in Stow's list of what it moved, for Put back.
+  moved?: number[]
 }
 
 export interface TrashTarget {
@@ -82,6 +84,24 @@ export interface TrashBatchResult {
   error?: string
   // Measured sizes of the paths that actually moved. Paths inside one of them are left out.
   sizes?: Record<string, number>
+  // Ids in Stow's list of what it moved, for Put back. Things Finder gave no place for are left out.
+  moved?: number[]
+}
+
+// Something Stow moved to the Bin, listed until the Bin is emptied or 30 days pass.
+export interface MovedItem {
+  id: number
+  // Where it was, as it is on disk.
+  path: string
+  name: string
+  bytes: number
+  movedAt: number
+}
+
+export interface PutBackResult {
+  // Paths that are back where they were.
+  restored: string[]
+  error?: string
 }
 
 export interface SavedScan {
@@ -202,6 +222,7 @@ export type ActivityKind =
   | 'tool-clean'
   | 'worktrees'
   | 'worktree-remove'
+  | 'put-back'
 
 // Work running in the background. The window words it from `kind`; `target` is a name as it is on disk.
 export interface ActivityTask {
@@ -333,4 +354,10 @@ export interface StowApi {
   // Moves a clean worktree's folder to the Bin and runs git worktree prune; for a missing one, only the prune.
   removeWorktree: (path: string) => Promise<WorktreeResult>
   revealWorktree: (path: string) => Promise<void>
+  // What Stow moved to the Bin and can still put back, newest first.
+  moved: () => Promise<MovedItem[]>
+  putBack: (ids: number[]) => Promise<PutBackResult>
+  // Folders Stow never offers for the Bin, with everything inside them.
+  leftAlone: () => Promise<string[]>
+  setLeftAlone: (path: string, alone: boolean) => Promise<string[]>
 }

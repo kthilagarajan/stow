@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { LeftAloneProvider } from './hooks/useLeftAlone'
 import { applyTheme, storedTheme } from './lib/theme'
 import './lib/bridge'
 import './index.css'
@@ -8,4 +9,9 @@ import './index.css'
 applyTheme(storedTheme())
 
 const root = document.getElementById('root')
-if (root) createRoot(root).render(<App />)
+if (root)
+  createRoot(root).render(
+    <LeftAloneProvider>
+      <App />
+    </LeftAloneProvider>
+  )

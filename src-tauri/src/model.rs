@@ -141,15 +141,18 @@ pub struct TrashResult {
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bytes: Option<u64>,
+    // Ids in Stow's list of things it moved, for Put back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub moved: Option<Vec<i64>>,
 }
 
 impl TrashResult {
     pub fn ok(bytes: Option<u64>) -> Self {
-        Self { ok: true, error: None, bytes }
+        Self { ok: true, error: None, bytes, moved: None }
     }
 
     pub fn err(error: impl Into<String>) -> Self {
-        Self { ok: false, error: Some(error.into()), bytes: None }
+        Self { ok: false, error: Some(error.into()), bytes: None, moved: None }
     }
 }
 
@@ -161,6 +164,8 @@ pub struct TrashBatchResult {
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sizes: Option<std::collections::BTreeMap<String, u64>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub moved: Option<Vec<i64>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

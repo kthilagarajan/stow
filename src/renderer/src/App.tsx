@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { segmentTotals } from '@shared/segments'
 import type { DevToolId, TrashTarget } from '@shared/types'
+import { MovedBanner, type LastMove } from '@/components/bin/MovedBanner'
+import { RecentlyMoved } from '@/components/bin/RecentlyMoved'
 import { FolderBrowser } from '@/components/browse/FolderBrowser'
 import { ShelfView } from '@/components/browse/ShelfView'
 import { FolderSkeleton } from '@/components/common/Skeletons'
@@ -22,6 +24,7 @@ import { MachineSwitcher } from '@/components/remote/MachineSwitcher'
 import { NO_FOCUS, type RemoteFocus, type RemoteTarget } from '@/components/remote/focus'
 import { PairDialog } from '@/components/remote/PairDialog'
 import { RemoteTrashDialog } from '@/components/remote/RemoteTrashDialog'
+import { LeftAloneSettings } from '@/components/settings/LeftAloneSettings'
 import { SettingsDialog } from '@/components/settings/SettingsDialog'
 import { DevToolDetails } from '@/components/tools/DevToolDetails'
 import { DevToolsView } from '@/components/tools/DevToolsView'
@@ -33,6 +36,7 @@ import { useActivity } from '@/hooks/useActivity'
 import { useAutoScan } from '@/hooks/useAutoScan'
 import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
+import { useMoved } from '@/hooks/useMoved'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useRemote } from '@/hooks/useRemote'
 import { useShortcut } from '@/hooks/useShortcut'
@@ -52,6 +56,8 @@ export function App() {
   const activity = useActivity()
   const devTools = useDevTools()
   const worktrees = useWorktrees()
+  const moved = useMoved()
+  const [lastMove, setLastMove] = useState<LastMove | null>(null)
   const { places, suggestions, add: addPlace, remove: removePlace, hideSuggestion } = usePlaces()
   const [shelf, setShelf] = useState<ShelfId>('everything')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -125,6 +131,8 @@ export function App() {
   const tool = devTools.tools?.find((entry) => entry.id === toolId) ?? null
   const worktree = worktrees.report?.worktrees.find((entry) => entry.path === worktreePath) ?? null
   const activePlace = !panel && places.some((place) => place.path === browse.stack[0]?.path) ? (browse.stack[0]?.path ?? null) : null
+
+  const dismissMove = useCallback(() => setLastMove(null), [])
 
   function selectShelf(id: ShelfId): void {
     setPanel(null)
@@ -277,7 +285,7 @@ export function App() {
               onSettings={() => setSettingsOpen(true)}
             />
           )}
-          <main className="bg-sheet flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
+          <main className="bg-sheet relative flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
             {machine ? (
               <MachinePane remote={remote} machine={machine} focus={remoteFocus} compact={compact} onFocus={setRemoteFocus} />
             ) : showTools ? (
@@ -327,6 +335,17 @@ export function App() {
                 onSelect={setSelectedId}
                 onOpen={openPath}
                 onTrashMany={setTrashTargets}
+              />
+            )}
+            {!machine && (
+              <MovedBanner
+                move={lastMove}
+                onPutBack={moved.putBack}
+                onScan={() => {
+                  setLastMove(null)
+                  rescan()
+                }}
+                onDismiss={dismissMove}
               />
             )}
           </main>
@@ -385,6 +404,8 @@ export function App() {
         sections={sidebar.shown}
         onSection={sidebar.show}
         onHelp={() => void window.stow?.openHelp()}
+        moved={<RecentlyMoved items={moved.items} putting={moved.putting} onRefresh={moved.refresh} onPutBack={moved.putBack} onScan={rescan} />}
+        leftAlone={<LeftAloneSettings />}
         machines={REMOTE_ENABLED ? <MachinesSettings remote={remote} onPair={openPairing} /> : undefined}
       />
       {REMOTE_ENABLED && (
@@ -442,6 +463,7 @@ export function App() {
         onConfirm={() => {
           const trashPath = trashItem?.path
           setConfirmEmpty(false)
+          setLastMove(null)
           void emptyTrash().then((ok) => {
             if (ok && trashPath) browse.forget([trashPath])
           })
@@ -454,8 +476,10 @@ export function App() {
           const targets = trashTargets
           setTrashTargets(null)
           if (!targets || targets.length === 0) return
-          void trashMany(targets).then((trashed) => {
-            if (trashed.length > 0) browse.forget(trashed)
+          void trashMany(targets).then((result) => {
+            if (result.trashed.length === 0) return
+            browse.forget(result.trashed)
+            setLastMove({ ids: result.moved, count: result.trashed.length, bytes: result.bytes, at: Date.now() })
           })
         }}
       />

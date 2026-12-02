@@ -69,22 +69,25 @@ export function useStow() {
     }
   }
 
-  async function trashMany(targets: TrashTarget[]): Promise<string[]> {
+  // Resolves to what moved, and the ids Put back needs.
+  async function trashMany(targets: TrashTarget[]): Promise<{ trashed: string[]; moved: number[]; bytes: number }> {
     const api = window.stow
     const paths = targets.map((target) => target.path)
-    if (!api || paths.length === 0) return []
+    if (!api || paths.length === 0) return { trashed: [], moved: [], bytes: 0 }
     setBusyPath(paths[0] ?? null)
     dispatch({ type: 'action-error', message: null })
     try {
       const result = await api.trashMany(paths)
       const moved = new Set(result.trashed)
+      let total = 0
       for (const filePath of result.trashed) {
         const inside = [...moved].some((other) => filePath.startsWith(`${other}/`))
         const bytes = result.sizes?.[filePath] ?? targets.find((target) => target.path === filePath)?.bytes ?? 0
+        if (!inside) total += bytes
         dispatch({ type: 'trashed', path: filePath, bytes, inside })
       }
       if (result.error) dispatch({ type: 'action-error', message: result.error })
-      return result.trashed
+      return { trashed: result.trashed, moved: result.moved ?? [], bytes: total }
     } finally {
       setBusyPath(null)
     }

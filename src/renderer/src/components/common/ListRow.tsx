@@ -1,5 +1,5 @@
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
-import type { LucideIcon } from 'lucide-react'
+import { Lock, type LucideIcon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Skeleton } from '@/components/common/Skeletons'
 import { formatBytes } from '@/lib/format'
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 export function ListRow({
   title,
   tag,
+  locked = false,
   bytes,
   pending = false,
   summary,
@@ -23,6 +24,8 @@ export function ListRow({
   title: string
   // A friendlier label shown next to the on-disk name when they differ.
   tag?: string
+  // The person asked Stow to leave this alone.
+  locked?: boolean
   bytes: number
   // The size is still being measured, so the number is a placeholder.
   pending?: boolean
@@ -66,6 +69,11 @@ export function ListRow({
           <span className="flex min-w-0 items-baseline gap-2 leading-tight">
             <span className={cn('truncate font-semibold tracking-tight', compact && 'text-sm', selected && 'text-harbor')}>{title}</span>
             {tag && <span className="text-mist shrink-0 text-xs">{tag}</span>}
+            {locked && (
+              <span className="text-mist shrink-0 self-center" title="Left alone">
+                <Lock className="size-3" aria-label="Left alone" />
+              </span>
+            )}
           </span>
           {!compact && <span className="text-mist block truncate text-sm leading-snug">{summary}</span>}
         </span>

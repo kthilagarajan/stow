@@ -270,3 +270,28 @@ pub fn expand_demo_home(file_path: &str) -> String {
         file_path.to_string()
     }
 }
+
+// A few things Stow moved earlier, for Settings › Recently moved.
+pub fn demo_moved() -> Vec<crate::bin::MovedItem> {
+    let now = crate::model::now_ms();
+    let hour = 60 * 60 * 1000;
+    [
+        ("Library/Caches/com.spotify.client", 1_840_000_000_u64, hour),
+        ("Library/Developer/Xcode/DerivedData", 6_420_000_000, 3 * hour),
+        ("Downloads/Xcode_16.dmg", 3_100_000_000, 26 * hour),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(index, (relative, bytes, ago))| {
+        let path = format!("{HOME}/{relative}");
+        crate::bin::MovedItem {
+            id: index as i64 + 1,
+            name: crate::paths::basename(&path),
+            bin: format!("{HOME}/.Trash/{}", crate::paths::basename(&path)),
+            path,
+            bytes: *bytes,
+            moved_at: now - ago,
+        }
+    })
+    .collect()
+}

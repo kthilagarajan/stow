@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::items::{add_to_trash, apply_trash, clear_trash, freed_bytes};
-use crate::model::{EntryKind, SavedFolder, SavedFolderEntry, SavedScan, StorageChild, StorageItem, Verdict};
+use crate::bin::MovedItem;
+use crate::model::{now_ms, EntryKind, SavedFolder, SavedFolderEntry, SavedScan, StorageChild, StorageItem, Verdict};
 
 pub struct Store {
     conn: Connection,
@@ -89,6 +90,16 @@ impl Store {
               complete INTEGER NOT NULL,
               limited INTEGER NOT NULL,
               children TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS moved (
+              id INTEGER PRIMARY KEY,
+              path TEXT NOT NULL,
+              bin TEXT NOT NULL,
+              bytes INTEGER NOT NULL,
+              moved_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS left_alone (
+              path TEXT PRIMARY KEY
             );
             ",
         )
@@ -245,6 +256,66 @@ impl Store {
             items = add_to_trash(apply_trash(items, &entry.path, entry.bytes), bytes);
         }
         let _ = self.write_scan(&SavedScan { items, ..current });
+    }
+}
+
+// What Stow moved to the Bin stays listed for 30 days, or until the Bin is emptied.
+const MOVED_FOR_MS: i64 = 30 * 24 * 60 * 60 * 1000;
+const MOVED_KEPT: i64 = 200;
+
+impl Store {
+    pub fn add_moved(&mut self, items: &[MovedItem]) {
+        let Ok(tx) = self.conn.transaction() else { return };
+        for item in items {
+            let _ = tx.execute(
+                "INSERT OR REPLACE INTO moved (id, path, bin, bytes, moved_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![item.id, item.path, item.bin, item.bytes as i64, item.moved_at],
+            );
+        }
+        let _ = tx.execute("DELETE FROM moved WHERE moved_at < ?1", params![now_ms() - MOVED_FOR_MS]);
+        let _ = tx.execute("DELETE FROM moved WHERE id NOT IN (SELECT id FROM moved ORDER BY moved_at DESC LIMIT ?1)", params![MOVED_KEPT]);
+        let _ = tx.commit();
+    }
+
+    pub fn read_moved(&self) -> Vec<MovedItem> {
+        let Ok(mut statement) = self.conn.prepare("SELECT id, path, bin, bytes, moved_at FROM moved WHERE moved_at >= ?1 ORDER BY moved_at DESC, id DESC") else {
+            return Vec::new();
+        };
+        let rows = statement.query_map(params![now_ms() - MOVED_FOR_MS], |row| {
+            let path: String = row.get(1)?;
+            Ok(MovedItem { id: row.get(0)?, name: crate::paths::basename(&path), path, bin: row.get(2)?, bytes: row.get::<_, i64>(3)?.max(0) as u64, moved_at: row.get(4)? })
+        });
+        match rows {
+            Ok(rows) => rows.filter_map(Result::ok).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn forget_moved(&mut self, ids: &[i64]) {
+        for id in ids {
+            let _ = self.conn.execute("DELETE FROM moved WHERE id = ?1", params![id]);
+        }
+    }
+
+    // Emptying the Bin leaves nothing to put back.
+    pub fn clear_moved(&mut self) {
+        let _ = self.conn.execute("DELETE FROM moved", []);
+    }
+
+    pub fn read_left_alone(&self) -> Vec<String> {
+        let Ok(mut statement) = self.conn.prepare("SELECT path FROM left_alone ORDER BY path") else { return Vec::new() };
+        match statement.query_map([], |row| row.get::<_, String>(0)) {
+            Ok(rows) => rows.filter_map(Result::ok).collect(),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    pub fn set_left_alone(&mut self, path: &str, alone: bool) {
+        let _ = if alone {
+            self.conn.execute("INSERT OR IGNORE INTO left_alone (path) VALUES (?1)", params![path])
+        } else {
+            self.conn.execute("DELETE FROM left_alone WHERE path = ?1", params![path])
+        };
     }
 }
 

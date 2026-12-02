@@ -3,6 +3,7 @@ compile_error!("Stow runs on macOS.");
 
 mod activity;
 mod assistant;
+mod bin;
 mod catalog;
 mod classify;
 mod commands;
@@ -78,6 +79,8 @@ pub fn run() {
                 let db = db.clone();
                 // Folder requests wait for this, so it must say ready even if a saved row cannot be read.
                 std::thread::spawn(move || {
+                    let alone = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| db.read(|store| store.read_left_alone()))).unwrap_or_default();
+                    scanner.load_left_alone(alone);
                     let folders = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| db.read(|store| store.read_folders()))).unwrap_or_default();
                     scanner.hydrate_folders(folders);
                     scanner.ready();
@@ -123,6 +126,10 @@ pub fn run() {
             commands::worktrees,
             commands::remove_worktree,
             commands::reveal_worktree,
+            commands::moved,
+            commands::put_back,
+            commands::left_alone,
+            commands::set_left_alone,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Stow")

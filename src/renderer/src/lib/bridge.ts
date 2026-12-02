@@ -11,6 +11,8 @@ import type {
   FolderResult,
   FolderUpdate,
   ItemInfo,
+  MovedItem,
+  PutBackResult,
   SavedScan,
   ScanEvent,
   StowApi,
@@ -87,7 +89,11 @@ const api: StowApi = {
   cleanDevTool: (id) => invoke<DevCleanResult>('cleanDevTool', { id }),
   worktrees: () => invoke<WorktreeReport>('worktrees'),
   removeWorktree: (filePath) => invoke<WorktreeResult>('removeWorktree', { path: filePath }),
-  revealWorktree: (filePath) => invoke<void>('revealWorktree', { path: filePath })
+  revealWorktree: (filePath) => invoke<void>('revealWorktree', { path: filePath }),
+  moved: () => invoke<MovedItem[]>('moved'),
+  putBack: (ids) => invoke<PutBackResult>('putBack', { ids }),
+  leftAlone: () => invoke<string[]>('leftAlone'),
+  setLeftAlone: (filePath, alone) => invoke<string[]>('setLeftAlone', { path: filePath, alone })
 }
 
 window.stow = api

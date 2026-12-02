@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, Check, CircleHelp, FolderPlus, GitBranch, LayoutPanelLeft, Monitor, Palette, RefreshCw, TerminalSquare, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Check, CircleHelp, FolderPlus, GitBranch, LayoutPanelLeft, Lock, Monitor, Palette, RefreshCw, TerminalSquare, Undo2, X, type LucideIcon } from 'lucide-react'
 import type { AutoScan } from '@shared/autoscan'
 import type { ThemeChoice } from '@shared/types'
 import { Switch } from '@/components/ui/switch'
 import { buttonVariants } from '@/components/ui/button'
 import type { SidebarSection } from '@/hooks/useStoredFlag'
+import { BIN } from '@/lib/bin'
 import { THEME_LABEL } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
-type Pane = 'appearance' | 'sidebar' | 'scanning' | 'machines'
+type Pane = 'appearance' | 'sidebar' | 'scanning' | 'moved' | 'alone' | 'machines'
 
 const PANES: { id: Pane; label: string; icon: LucideIcon }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'sidebar', label: 'Sidebar', icon: LayoutPanelLeft },
-  { id: 'scanning', label: 'Scanning', icon: RefreshCw }
+  { id: 'scanning', label: 'Scanning', icon: RefreshCw },
+  { id: 'moved', label: 'Recently moved', icon: Undo2 },
+  { id: 'alone', label: 'Left alone', icon: Lock }
 ]
 
 // Only in builds with Machines on (VITE_STOW_REMOTE=1).
@@ -44,6 +47,9 @@ export function SettingsDialog({
   sections,
   onSection,
   onHelp,
+  scanning,
+  moved,
+  leftAlone,
   machines
 }: {
   open: boolean
@@ -58,6 +64,11 @@ export function SettingsDialog({
   onSection: (section: SidebarSection, shown: boolean) => void
   // Opens the help page on Stow's website.
   onHelp: () => void
+  // Extra groups under Scanning, such as the menu bar and low-space note.
+  scanning?: ReactNode
+  // Settings › Recently moved and Settings › Left alone.
+  moved: ReactNode
+  leftAlone: ReactNode
   // Settings › Machines, only in builds with Machines on.
   machines?: ReactNode
 }) {
@@ -136,6 +147,8 @@ export function SettingsDialog({
                   {pane === 'appearance' && 'How Stow looks.'}
                   {pane === 'sidebar' && 'Choose what the sidebar shows. The shelves are always there.'}
                   {pane === 'scanning' && 'When Stow measures this Mac again.'}
+                  {pane === 'moved' && `What Stow moved to the ${BIN}. Put something back while it is still there.`}
+                  {pane === 'alone' && `Folders Stow never offers for the ${BIN}, with everything inside them.`}
                   {pane === 'machines' && 'Pair other computers to scan and clean them from here.'}
                 </p>
               </div>
@@ -212,6 +225,12 @@ export function SettingsDialog({
                   </Card>
                 </Group>
               )}
+
+              {pane === 'scanning' && scanning}
+
+              {pane === 'moved' && moved}
+
+              {pane === 'alone' && leftAlone}
 
               {pane === 'machines' && machines}
             </div>

@@ -49,9 +49,58 @@ pub async fn empty_trash(state: State<'_, AppState>) -> Result<TrashResult, Stri
     }
     let result = state.scanner.empty_trash().await;
     if result.ok {
-        state.db.write(|store| store.clear_measured_trash());
+        state.db.write(|store| {
+            store.clear_measured_trash();
+            store.clear_moved();
+        });
     }
     Ok(result)
+}
+
+#[tauri::command(rename = "moved")]
+pub async fn moved(state: State<'_, AppState>) -> Result<Vec<crate::bin::MovedItem>, String> {
+    if is_demo() {
+        return Ok(demo::demo_moved());
+    }
+    let db = state.db.clone();
+    off_main(move || db.read(|store| store.read_moved())).await
+}
+
+// Only ids cross over. Each must be in Stow's own list of what it moved, and is checked again before Finder moves it.
+#[tauri::command(rename = "putBack")]
+pub async fn put_back(state: State<'_, AppState>, ids: Option<serde_json::Value>) -> Result<crate::bin::PutBackResult, String> {
+    let fail = |error: &str| crate::bin::PutBackResult { restored: Vec::new(), error: Some(error.to_string()) };
+    if is_demo() {
+        return Ok(fail("Demo mode does not move files."));
+    }
+    let Some(list) = ids.as_ref().and_then(|value| value.as_array()) else {
+        return Ok(fail("Nothing was picked."));
+    };
+    let ids: Vec<i64> = list.iter().filter_map(|value| value.as_i64()).take(200).collect();
+    if ids.is_empty() {
+        return Ok(fail("Nothing was picked."));
+    }
+    Ok(state.scanner.put_back(ids).await)
+}
+
+#[tauri::command(rename = "leftAlone")]
+pub async fn left_alone(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    Ok(state.scanner.left_alone())
+}
+
+// Leaving a folder alone only ever takes options away, so any absolute path is fine. Rust refuses to move anything inside one.
+#[tauri::command(rename = "setLeftAlone")]
+pub async fn set_left_alone(state: State<'_, AppState>, path: Option<serde_json::Value>, alone: Option<serde_json::Value>) -> Result<Vec<String>, String> {
+    let Some(path) = string_arg(path.as_ref()).filter(|path| crate::guard::valid_path(path) && crate::paths::is_absolute(path)) else {
+        return Ok(state.scanner.left_alone());
+    };
+    let alone = alone.as_ref().and_then(|value| value.as_bool()).unwrap_or(true);
+    let path = crate::paths::trim_trailing_slash(path);
+    let list = state.scanner.set_left_alone(&path, alone);
+    if !is_demo() {
+        state.db.write(move |store| store.set_left_alone(&path, alone));
+    }
+    Ok(list)
 }
 
 #[derive(Serialize)]
@@ -97,10 +146,10 @@ pub async fn trash(state: State<'_, AppState>, path: Option<serde_json::Value>) 
 #[tauri::command(rename = "trashMany")]
 pub async fn trash_many(state: State<'_, AppState>, paths: Option<serde_json::Value>) -> Result<TrashBatchResult, String> {
     if is_demo() {
-        return Ok(TrashBatchResult { trashed: Vec::new(), error: Some("Demo mode does not move files.".to_string()), sizes: Some(std::collections::BTreeMap::new()) });
+        return Ok(TrashBatchResult { trashed: Vec::new(), error: Some("Demo mode does not move files.".to_string()), sizes: Some(std::collections::BTreeMap::new()), moved: None });
     }
     let Some(paths) = paths.as_ref().and_then(|value| value.as_array()) else {
-        return Ok(TrashBatchResult { trashed: Vec::new(), error: Some("Nothing was selected.".to_string()), sizes: None });
+        return Ok(TrashBatchResult { trashed: Vec::new(), error: Some("Nothing was selected.".to_string()), sizes: None, moved: None });
     };
     let paths = paths.iter().filter_map(|entry| entry.as_str().map(str::to_string)).collect();
     Ok(state.scanner.trash_many(paths).await)

@@ -240,6 +240,12 @@ pub async fn open_release_page(state: State<'_, AppState>) -> Result<(), String>
     off_main(move || updates.lock().unwrap_or_else(|poison| poison.into_inner()).open_page()).await
 }
 
+#[tauri::command(rename = "openHelp")]
+pub async fn open_help() -> Result<(), String> {
+    crate::menu::open_help();
+    Ok(())
+}
+
 #[tauri::command(rename = "fileIcons")]
 pub async fn file_icons(state: State<'_, AppState>, paths: Option<serde_json::Value>) -> Result<std::collections::HashMap<String, crate::model::FileIconSet>, String> {
     let Some(list) = paths.as_ref().and_then(|value| value.as_array()) else {
@@ -296,4 +302,43 @@ pub async fn clean_dev_tool(state: State<'_, AppState>, id: Option<serde_json::V
     let _busy = state.activity.begin("tool-clean", crate::devtools::DevTools::name(&id).map(str::to_string));
     let tools = state.devtools.clone();
     off_main(move || tools.clean(&id)).await
+}
+
+#[tauri::command(rename = "worktrees")]
+pub async fn worktrees(state: State<'_, AppState>) -> Result<crate::worktrees::WorktreeReport, String> {
+    if is_demo() {
+        return Ok(crate::worktrees::demo_worktrees());
+    }
+    let _busy = state.activity.begin("worktrees", None);
+    let worktrees = state.worktrees.clone();
+    off_main(move || worktrees.report()).await
+}
+
+// Only a path crosses over, and it must be one the last report listed. worktrees.rs checks it again before anything moves.
+#[tauri::command(rename = "removeWorktree")]
+pub async fn remove_worktree(state: State<'_, AppState>, path: Option<serde_json::Value>) -> Result<crate::worktrees::WorktreeResult, String> {
+    let fail = |error: &str| crate::worktrees::WorktreeResult { ok: false, error: Some(error.to_string()), gone: Vec::new(), bytes: 0, moved: None };
+    let Some(path) = string_arg(path.as_ref()).filter(|path| crate::guard::valid_path(path)).map(str::to_string) else {
+        return Ok(fail("Stow did not find that worktree. Check again."));
+    };
+    if is_demo() {
+        return Ok(fail("Demo mode does not change anything."));
+    }
+    let _busy = state.activity.begin("worktree-remove", Some(crate::paths::basename(&path)));
+    let worktrees = state.worktrees.clone();
+    let result = off_main(move || worktrees.remove(&path)).await?;
+    if let Some(moved) = result.moved.as_deref() {
+        state.scanner.forget_moved(moved);
+    }
+    Ok(result)
+}
+
+#[tauri::command(rename = "revealWorktree")]
+pub async fn reveal_worktree(state: State<'_, AppState>, path: Option<serde_json::Value>) -> Result<(), String> {
+    let Some(path) = string_arg(path.as_ref()).filter(|path| crate::guard::valid_path(path)).map(str::to_string) else { return Ok(()) };
+    if is_demo() {
+        return Ok(());
+    }
+    let worktrees = state.worktrees.clone();
+    off_main(move || worktrees.reveal(&path)).await
 }

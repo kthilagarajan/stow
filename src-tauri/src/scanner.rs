@@ -386,6 +386,13 @@ impl Scanner {
         self.shared.db.write(move |store| store.persist_trash(&moved));
     }
 
+    /// Something else moved this folder to the Bin, such as a worktree removal, so its measured rows go too.
+    pub fn forget_moved(&self, real_path: &str) {
+        let mut inner = lock(&self.shared.inner);
+        forget(&mut inner, &self.shared.db, real_path);
+        inner.removed.insert(real_path.to_string());
+    }
+
     pub async fn trash(&self, file_path: &str) -> TrashResult {
         let _busy = self.shared.activity.begin("trash", Some(paths::basename(file_path)));
         let approved = match self.approve(file_path) {

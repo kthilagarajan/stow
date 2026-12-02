@@ -20,7 +20,7 @@ Run `npm run typecheck`, `npm test`, and `cargo test --manifest-path src-tauri/C
 Stow can move a user's files to the Bin. These rules are what make that safe. Do not weaken them.
 
 1. **Rust decides what can be trashed, never the window.** `src-tauri/src/guard.rs` (`trash_decision`) only allows paths that Stow measured, that are inside the home folder, and whose verdict is `clear` or `optional` (or `keep` when `chosen`, see rule 3). It always refuses the home folder itself, sensitive Library folders (keychains, mail, photos and others), apps and photo libraries. Every command in `src-tauri/src/commands.rs` validates its arguments, because the page is not trusted.
-2. **Move to the Bin, never delete.** Use the macOS trash (`trash` crate, NSWorkspace recycle). The only permanent steps are Empty Bin, which goes through Finder, and a developer tool's own cleanup command (`src-tauri/src/devtools.rs`). Both are confirmed in the UI first and say there is no way back. The window sends only a tool id; each tool's command is fixed in `TOOLS`, and Stow never runs a command the window supplies.
+2. **Move to the Bin, never delete.** Use the macOS trash (`trash` crate, NSWorkspace recycle). The only permanent steps are Empty Bin, which goes through Finder, and a developer tool's own cleanup command (`src-tauri/src/devtools.rs`). Both are confirmed in the UI first and say there is no way back. The window sends only a tool id; each tool's command is fixed in `TOOLS`, and Stow never runs a command the window supplies. Removing a git worktree (`src-tauri/src/worktrees.rs`) moves its folder to the Bin like anything else; the `git worktree prune` after it only drops git's note about the folder.
 3. **Unknown means keep.** A folder outside the catalog (for example one reached with Go to folder) starts as `keep` and not trashable. `classify_entry` in `src-tauri/src/classify.rs` only loosens that for things it recognises, such as caches, `node_modules` and installers. A path the scan already labelled keeps its label wherever it is reached from (`to_folder_entry` in `src-tauri/src/scanner.rs`). The one exception is a folder inside the home folder that the person opens with Go to folder and the scan never measured: what Stow does not recognise inside it stays `keep` but is marked `chosen` and may go to the Bin, with a stronger warning in the Move to Bin dialog. `guard::can_choose` and `trash_decision` still refuse the home folder itself, the protected Library folders, apps and photo libraries.
 4. **Nothing about the Mac leaves it.** The only network code is `src-tauri/src/updates.rs`: it reads public release information from this repository on GitHub, and downloads a release asset when the person asks. It sends no paths, sizes or identifiers. It only downloads from `https://github.com/<repo>/releases/download/`, into a temporary folder, and only installs an app whose bundle identifier and version match the release. Do not add other network calls. The one exception is Machines (rule 7). Ask AI only builds a prompt and hands it to a desktop app or the clipboard (`src-tauri/src/assistant.rs`).
 5. **Show names exactly as they are on disk**, including a leading dot and the original case. A friendlier catalog label may appear beside the name (`diskName` and `tagFor` in `src/renderer/src/lib/browse.ts`), never instead of it.
@@ -42,7 +42,7 @@ agent/         Machines: the npx agent that runs on a paired Windows, Linux or M
 
 - `types.ts` holds every type that crosses the command boundary, including `StowApi`, the shape of `window.stow`.
 - `ipc.ts` lists the event names the bridge listens for (`scan:event`, `folder:update`, `update:progress`, `update:requested`, `settings:requested`, `activity:update`).
-- `segments.ts` splits the disk into the storage bar's groups. `items.ts` does the Bin bookkeeping (`applyTrash`, `addToTrash`, `clearTrash`). `version.ts` compares release versions. `listing.ts` shapes a folder listing for the window. `places.ts` keeps the sidebar's Folders list and filters its suggestions. `detail.ts` words a folder row's own facts (what it is, what makes up its size, item count, last change) for roomy rows. `autoscan.ts` decides when an automatic scan is due. All are pure functions with tests beside them.
+- `segments.ts` splits the disk into the storage bar's groups. `items.ts` does the Bin bookkeeping (`applyTrash`, `addToTrash`, `clearTrash`). `version.ts` compares release versions. `listing.ts` shapes a folder listing for the window. `places.ts` keeps the sidebar's Folders list and filters its suggestions. `detail.ts` words a folder row's own facts (what it is, what makes up its size, item count, last change) for roomy rows. `autoscan.ts` decides when an automatic scan is due. `worktrees.ts` groups git worktrees by repository. All are pure functions with tests beside them.
 
 ### Rust (`src-tauri/src`)
 
@@ -50,7 +50,7 @@ agent/         Machines: the npx agent that runs on a paired Windows, Linux or M
 | --- | --- |
 | `lib.rs` | App lifecycle: single-instance lock, startup, quit. Kept short. |
 | `window.rs` | Window icon and the background colour for each theme. |
-| `menu.rs` | The application menu, including Check for Updates and Settings… (⌘,). |
+| `menu.rs` | The application menu, including Check for Updates, Settings… (⌘,) and Help → Stow Help (⇧⌘/), which opens the website's help page (`HELP_URL`). Help at the foot of the Settings dialog calls the same `open_help`. |
 | `commands.rs` | Every Tauri command, with argument checks. |
 | `catalog.rs` | The places Stow knows about (`RootSpec`): path, verdict, group and wording. |
 | `scanner.rs` | Streams `ScanEvent`s to the window, opens folders, moves things to the Bin, and keeps the registry of measured paths. All of its state sits behind one lock (`Inner`), including folders being measured, so there is no lock order to get wrong. |
@@ -62,6 +62,7 @@ agent/         Machines: the npx agent that runs on a paired Windows, Linux or M
 | `info.rs` | Per-item metadata for the details pane: dates (with last opened from Spotlight) and item count. |
 | `updates.rs` | Checks GitHub releases for a newer version, downloads the zipped app for this chip (checked against GitHub's SHA-256), unpacks it, and on Restart to update swaps it in for the running app with a small shell script and reopens it. The repository comes from `package.json` (`repository.url`); `STOW_UPDATE_REPO` overrides it for testing. |
 | `devtools.rs` | Developer tools (Docker, npm, pnpm, Yarn, Homebrew, pip, Go, unavailable simulators): finds each one on the login shell's PATH, measures what its cleanup frees, and runs its fixed cleanup command. |
+| `worktrees.rs` | Git worktrees: finds repositories and checkouts in the home folder (and where Claude Code, Cursor and Codex keep theirs), asks git about each one (`worktree list`, `status`, upstream, merged into the default branch), and judges it. Removal only takes a path the last report listed, checks again, moves the folder to the Bin (never a folder whose `.git` is a folder) and runs `git worktree prune`. Branches are never deleted. Dirty, locked or detached-with-lost-commits worktrees are never removed. |
 | `demo.rs` | Demo mode (`STOW_DEMO=1`): made-up scan data built from the real catalog, used by `npm run demo` and for screenshots. It keeps its own profile and never touches files. |
 | `suggest.rs` | The common folders offered under Folders (Downloads, Desktop, the screenshot folder and others) that exist on this Mac. |
 | `volume.rs`, `icons.rs`, `assistant.rs`, `exec.rs` | Disk totals, Finder icons, Ask AI hand-off, and child-process helpers. |
@@ -74,14 +75,15 @@ agent/         Machines: the npx agent that runs on a paired Windows, Linux or M
 | --- | --- |
 | `components/layout` | `AppHeader`, `ShelfNav`, `StorageWall` (the storage bar), `AccessNote`, `ActivityStatus` (background work, under the shelves) |
 | `components/browse` | `ShelfView` (a shelf with its filter), `ItemList`, `FolderBrowser`, `SelectionBar` |
+| `components/worktrees` | `WorktreesView` (worktrees grouped by repository) and `WorktreeDetails` (what git says, and Move to Bin) |
 | `components/tools` | `DevToolsView` (the developer tools list) and `DevToolDetails` (its details pane, with Clean up) |
 | `components/inspector` | `Inspector` (the details pane), `Metadata` |
 | `components/remote` | Machines (only with `VITE_STOW_REMOTE=1`): `MachineSwitcher` (the header pill), `MachinesView` (`RemoteNav` sidebar and `MachinePane`), `MachineDetails`, `MachinesSettings`, `PairDialog`, `RemoteTrashDialog`. State and the relay connection are in `hooks/useRemote.ts`; the messages are typed in `src/shared/remote/protocol.ts` |
-| `components/settings` | `SettingsDialog`: theme, row density, sidebar suggestions and automatic scans, opened from the header gear or Settings… (⌘,) in the app menu |
-| `components/dialogs` | Move to Bin, Empty Bin, Go to folder, Clean up a developer tool, Ask AI, Update |
+| `components/settings` | `SettingsDialog`: Appearance (theme, row density), Sidebar (show or hide Developer tools, Git worktrees and Suggested folders) Scanning (automatic scans) and, with `VITE_STOW_REMOTE=1`, Machines, opened from Settings at the foot of the sidebar or Settings… (⌘,) in the app menu |
+| `components/dialogs` | Move to Bin, Empty Bin, Go to folder, Clean up a developer tool, Remove a worktree, Ask AI, Update |
 | `components/common` | Shared pieces: `ListRow` and `IconAction`, `Skeleton`s, `FileIcon`, `ActionTile` |
 | `components/ui` | Unstyled-to-themed primitives in the shadcn/ui style. Keep these generic. |
-| `hooks` | `useStow` (scan state and actions), `useBrowse` (folder navigation), `useSelection` (⌘-click picking), `useSteadyRows` (rows that hold still under the pointer and slide into place), `useUpdate` (release checks and download), `useActivity` (background work), `useDevTools` (developer tool reports and cleanups), `usePlaces` (the sidebar's Folders), `useTheme`, `useAutoScan` (the automatic scan choice and its timer), `useShortcut`, `useStoredFlag`, `useFileIcons` |
+| `hooks` | `useStow` (scan state and actions), `useBrowse` (folder navigation), `useSelection` (⌘-click picking), `useSteadyRows` (rows that hold still under the pointer and slide into place), `useUpdate` (release checks and download), `useActivity` (background work), `useDevTools` (developer tool reports and cleanups), `useWorktrees` (git worktrees and their removal), `usePlaces` (the sidebar's Folders), `useTheme`, `useAutoScan` (the automatic scan choice and its timer), `useShortcut`, `useStoredFlag`, `useFileIcons` |
 | `lib` | Pure helpers: formatting, verdict styles and shelves, theme, the Bin/Trash word, browse helpers |
 | `state.ts` | The reducer for scan state. The window applies Bin moves optimistically through `@shared/items`. |
 
@@ -105,7 +107,7 @@ To refresh the screenshots, run `npm run demo` and capture the window. Screensho
 
 ## Website
 
-`site/` is an Astro + Tailwind page using the app's palette and Geist, published to GitHub Pages at https://kthilagarajan.github.io/stow/ by `.github/workflows/site.yml`. `site/scripts/sync.mjs` copies the icon and screenshots in at build time, so never edit copies under `site/public/`. Keep the site's wording in line with the README and the app.
+`site/` is an Astro + Tailwind page using the app's palette and Geist, with a help page at `site/src/pages/help.astro` (opened by the app's help button), published to GitHub Pages at https://kthilagarajan.github.io/stow/ by `.github/workflows/site.yml`. `site/scripts/sync.mjs` copies the icon and screenshots in at build time, so never edit copies under `site/public/`. Keep the site's wording, and the help page in particular, in line with the README and the app.
 
 ## UI conventions
 

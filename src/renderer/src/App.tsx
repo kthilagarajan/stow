@@ -7,6 +7,7 @@ import { FolderSkeleton } from '@/components/common/Skeletons'
 import { CleanToolDialog } from '@/components/dialogs/CleanToolDialog'
 import { EmptyTrashDialog } from '@/components/dialogs/EmptyTrashDialog'
 import { GoToDialog } from '@/components/dialogs/GoToDialog'
+import { RemoveWorktreeDialog } from '@/components/dialogs/RemoveWorktreeDialog'
 import { TrashDialog } from '@/components/dialogs/TrashDialog'
 import { UpdateDialog } from '@/components/dialogs/UpdateDialog'
 import { Inspector } from '@/components/inspector/Inspector'
@@ -24,6 +25,8 @@ import { RemoteTrashDialog } from '@/components/remote/RemoteTrashDialog'
 import { SettingsDialog } from '@/components/settings/SettingsDialog'
 import { DevToolDetails } from '@/components/tools/DevToolDetails'
 import { DevToolsView } from '@/components/tools/DevToolsView'
+import { WorktreeDetails } from '@/components/worktrees/WorktreeDetails'
+import { WorktreesView } from '@/components/worktrees/WorktreesView'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useActivity } from '@/hooks/useActivity'
@@ -33,10 +36,11 @@ import { useDevTools } from '@/hooks/useDevTools'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useRemote } from '@/hooks/useRemote'
 import { useShortcut } from '@/hooks/useShortcut'
-import { useCompact, useSuggestionsOff } from '@/hooks/useStoredFlag'
+import { useCompact, useSidebarSections } from '@/hooks/useStoredFlag'
 import { useStow } from '@/hooks/useStow'
 import { useTheme } from '@/hooks/useTheme'
 import { useUpdate } from '@/hooks/useUpdate'
+import { useWorktrees } from '@/hooks/useWorktrees'
 import { formatScannedAt } from '@/lib/format'
 import { REMOTE_ENABLED, statusLine } from '@/lib/remote'
 import { shelves, type ShelfId } from '@/lib/verdicts'
@@ -47,13 +51,17 @@ export function App() {
   const update = useUpdate()
   const activity = useActivity()
   const devTools = useDevTools()
+  const worktrees = useWorktrees()
   const { places, suggestions, add: addPlace, remove: removePlace, hideSuggestion } = usePlaces()
   const [shelf, setShelf] = useState<ShelfId>('everything')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [trashTargets, setTrashTargets] = useState<TrashTarget[] | null>(null)
   const [confirmEmpty, setConfirmEmpty] = useState(false)
   const [goingTo, setGoingTo] = useState(false)
-  const [showTools, setShowTools] = useState(false)
+  // Developer tools and Git worktrees replace the shelves in the middle and details panes.
+  const [panel, setPanel] = useState<'tools' | 'worktrees' | null>(null)
+  const showTools = panel === 'tools'
+  const showWorktrees = panel === 'worktrees'
   const [toolId, setToolId] = useState<DevToolId | null>(null)
   const [confirmTool, setConfirmTool] = useState<DevToolId | null>(null)
   // With Machines on, the header switcher picks the machine the window shows; no machine means this Mac.
@@ -63,8 +71,10 @@ export function App() {
   const remote = useRemote(REMOTE_ENABLED)
   const machine = (REMOTE_ENABLED && remote.machines?.find((entry) => entry.id === remoteFocus.machineId)) || null
   const machineView = remote.view(machine?.id ?? null)
+  const [worktreePath, setWorktreePath] = useState<string | null>(null)
+  const [confirmWorktree, setConfirmWorktree] = useState<string | null>(null)
   const [compact, setCompact] = useCompact()
-  const [suggestionsOff, setSuggestionsOff] = useSuggestionsOff()
+  const sidebar = useSidebarSections()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { theme, choose: chooseTheme } = useTheme()
   const [autoScan, setAutoScan] = useAutoScan({ loaded: state.loaded, scanning: state.scanning, scannedAt: state.scannedAt, scan: rescan })
@@ -76,6 +86,11 @@ export function App() {
   }, [compact])
 
   useShortcut('g', () => setGoingTo(true), { shift: true })
+
+  // Hiding a sidebar section in Settings while it is open goes back to the shelves.
+  useEffect(() => {
+    if ((panel === 'tools' && !sidebar.shown.tools) || (panel === 'worktrees' && !sidebar.shown.worktrees)) setPanel(null)
+  }, [panel, sidebar.shown.tools, sidebar.shown.worktrees])
 
   // The app menu's Settings… item, which also owns ⌘,.
   useEffect(() => window.stow?.onSettingsRequested(() => setSettingsOpen(true)), [])
@@ -108,10 +123,11 @@ export function App() {
   const trashItem = state.items.find((item) => item.id === 'trash')
   const openPath = (filePath: string, label?: string, summary?: string) => void browse.open(filePath, label, summary)
   const tool = devTools.tools?.find((entry) => entry.id === toolId) ?? null
-  const activePlace = !showTools && places.some((place) => place.path === browse.stack[0]?.path) ? (browse.stack[0]?.path ?? null) : null
+  const worktree = worktrees.report?.worktrees.find((entry) => entry.path === worktreePath) ?? null
+  const activePlace = !panel && places.some((place) => place.path === browse.stack[0]?.path) ? (browse.stack[0]?.path ?? null) : null
 
   function selectShelf(id: ShelfId): void {
-    setShowTools(false)
+    setPanel(null)
     // Picking the shelf already active still closes whatever folder is open.
     if (id === shelf) {
       browse.reset()
@@ -121,15 +137,22 @@ export function App() {
   }
 
   function openTools(): void {
-    setShowTools(true)
+    setPanel('tools')
     browse.reset()
     setSelectedId(null)
     if (!devTools.tools) void devTools.check()
   }
 
+  function openWorktrees(): void {
+    setPanel('worktrees')
+    browse.reset()
+    setSelectedId(null)
+    if (!worktrees.report) void worktrees.check()
+  }
+
   // Resolves to an error to show, or null once the folder is open; either way it lands in the sidebar.
   function goTo(filePath: string): Promise<string | null> {
-    setShowTools(false)
+    setPanel(null)
     setRemoteFocus(NO_FOCUS)
     setSelectedId(null)
     return browse.goTo(filePath, addPlace)
@@ -170,8 +193,6 @@ export function App() {
           scanning={machine ? machineView.scanning : state.scanning}
           scanned={machine ? Boolean(machineView.scan) : state.done}
           progress={machine ? 0 : progress}
-          onGoTo={() => setGoingTo(true)}
-          onSettings={() => setSettingsOpen(true)}
           onScan={machine ? () => remote.scan(machine.id) : rescan}
           note={
             machine
@@ -239,17 +260,21 @@ export function App() {
               onDismissEmptyError={dismissEmptyError}
               activity={activity}
               tools={showTools}
-              onTools={openTools}
+              onTools={sidebar.shown.tools ? openTools : null}
+              worktrees={showWorktrees}
+              onWorktrees={sidebar.shown.worktrees ? openWorktrees : null}
+              worktreeBytes={worktrees.report ? worktrees.report.worktrees.reduce((sum, entry) => sum + entry.bytes, 0) : null}
               places={places}
               activePlace={activePlace}
               onPlace={(place) => void goTo(place.path)}
               onAddPlace={() => void addFolder()}
               onRemovePlace={removePlace}
-              suggestions={suggestionsOff ? [] : suggestions}
+              suggestions={sidebar.shown.suggested ? suggestions : []}
               onSuggestion={(folder) => void goTo(folder.path)}
               onHideSuggestion={hideSuggestion}
-              onHideSuggested={() => setSuggestionsOff(true)}
+              onHideSuggested={() => sidebar.show('suggested', false)}
               onEmptyTrash={() => setConfirmEmpty(true)}
+              onSettings={() => setSettingsOpen(true)}
             />
           )}
           <main className="bg-sheet flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
@@ -263,6 +288,16 @@ export function App() {
                 compact={compact}
                 onSelect={setToolId}
                 onCheck={() => void devTools.check()}
+              />
+            ) : showWorktrees ? (
+              <WorktreesView
+                worktrees={worktrees.report?.worktrees ?? null}
+                git={worktrees.report?.git ?? true}
+                checking={worktrees.checking}
+                selectedPath={worktreePath}
+                compact={compact}
+                onSelect={setWorktreePath}
+                onCheck={() => void worktrees.check()}
               />
             ) : browse.opening && !browse.current ? (
               <FolderSkeleton compact={compact} />
@@ -310,6 +345,16 @@ export function App() {
                     onClean={() => setConfirmTool(tool?.id ?? null)}
                   />
                 </div>
+              ) : showWorktrees ? (
+                <div key={worktree?.path ?? 'none'} className="fade-in h-full">
+                  <WorktreeDetails
+                    worktree={worktree}
+                    removing={worktrees.removing === worktree?.path}
+                    result={worktree ? worktrees.results[worktree.path] : undefined}
+                    onRemove={() => setConfirmWorktree(worktree?.path ?? null)}
+                    onReveal={() => worktree && void window.stow?.revealWorktree(worktree.path)}
+                  />
+                </div>
               ) : (
                 <div key={browse.focus?.path ?? selected?.id ?? 'none'} className="fade-in h-full">
                   <Inspector
@@ -337,8 +382,9 @@ export function App() {
         onCompact={setCompact}
         autoScan={autoScan}
         onAutoScan={setAutoScan}
-        suggestionsOff={suggestionsOff}
-        onSuggestionsOff={setSuggestionsOff}
+        sections={sidebar.shown}
+        onSection={sidebar.show}
+        onHelp={() => void window.stow?.openHelp()}
         machines={REMOTE_ENABLED ? <MachinesSettings remote={remote} onPair={openPairing} /> : undefined}
       />
       {REMOTE_ENABLED && (
@@ -372,6 +418,21 @@ export function App() {
           const id = confirmTool
           setConfirmTool(null)
           if (id) void devTools.clean(id)
+        }}
+      />
+      <RemoveWorktreeDialog
+        worktree={worktrees.report?.worktrees.find((entry) => entry.path === confirmWorktree) ?? null}
+        onCancel={() => setConfirmWorktree(null)}
+        onConfirm={() => {
+          const target = confirmWorktree
+          setConfirmWorktree(null)
+          if (!target) return
+          void worktrees.remove(target).then((removed) => {
+            if (removed) {
+              setWorktreePath(null)
+              browse.forget([target])
+            }
+          })
         }}
       />
       <EmptyTrashDialog

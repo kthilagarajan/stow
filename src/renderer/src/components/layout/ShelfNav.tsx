@@ -64,10 +64,11 @@ export function ShelfNav({
   activity: ActivityTask[]
   // The developer tools view is showing instead of a shelf.
   tools: boolean
-  onTools: () => void
+  // Null when the section is hidden in Settings.
+  onTools: (() => void) | null
   // The git worktrees view is showing.
   worktrees: boolean
-  onWorktrees: () => void
+  onWorktrees: (() => void) | null
   // What every worktree found holds, once Stow has looked.
   worktreeBytes: number | null
   places: Place[]
@@ -108,23 +109,27 @@ export function ShelfNav({
             </li>
           ))}
         </ul>
-        <div className="border-line mt-2 border-t pt-2">
-          <NavButton selected={tools} onClick={onTools}>
-            <span className="bg-harbor/10 text-harbor grid size-6 shrink-0 place-items-center rounded-md" aria-hidden>
-              <TerminalSquare className="size-3.5" />
-            </span>
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">Developer tools</span>
-          </NavButton>
-          <div className="mt-1 compact:mt-0.5">
-            <NavButton selected={worktrees} onClick={onWorktrees}>
-              <span className="bg-harbor/10 text-harbor grid size-6 shrink-0 place-items-center rounded-md" aria-hidden>
-                <GitBranch className="size-3.5" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">Git worktrees</span>
-              {worktreeBytes !== null && worktreeBytes > 0 && <span className="fade-in text-mist font-mono text-[11px]">{formatBytes(worktreeBytes)}</span>}
-            </NavButton>
+        {(onTools || onWorktrees) && (
+          <div className="border-line mt-2 flex flex-col gap-1 border-t pt-2 compact:gap-0.5">
+            {onTools && (
+              <NavButton selected={tools} onClick={onTools}>
+                <span className="bg-harbor/10 text-harbor grid size-6 shrink-0 place-items-center rounded-md" aria-hidden>
+                  <TerminalSquare className="size-3.5" />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">Developer tools</span>
+              </NavButton>
+            )}
+            {onWorktrees && (
+              <NavButton selected={worktrees} onClick={onWorktrees}>
+                <span className="bg-harbor/10 text-harbor grid size-6 shrink-0 place-items-center rounded-md" aria-hidden>
+                  <GitBranch className="size-3.5" />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">Git worktrees</span>
+                {worktreeBytes !== null && worktreeBytes > 0 && <span className="fade-in text-mist font-mono text-[11px]">{formatBytes(worktreeBytes)}</span>}
+              </NavButton>
+            )}
           </div>
-        </div>
+        )}
         <section aria-labelledby="places-title" className="border-line mt-2 border-t pt-2">
           <div className="flex items-center justify-between pr-0.5 pl-2.5">
             <h2 id="places-title" className="text-mist text-[11px] font-semibold tracking-wide uppercase">

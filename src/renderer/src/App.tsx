@@ -28,7 +28,7 @@ import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useShortcut } from '@/hooks/useShortcut'
-import { useCompact, useSuggestionsOff } from '@/hooks/useStoredFlag'
+import { useCompact, useSidebarSections } from '@/hooks/useStoredFlag'
 import { useStow } from '@/hooks/useStow'
 import { useTheme } from '@/hooks/useTheme'
 import { useUpdate } from '@/hooks/useUpdate'
@@ -58,7 +58,7 @@ export function App() {
   const [worktreePath, setWorktreePath] = useState<string | null>(null)
   const [confirmWorktree, setConfirmWorktree] = useState<string | null>(null)
   const [compact, setCompact] = useCompact()
-  const [suggestionsOff, setSuggestionsOff] = useSuggestionsOff()
+  const sidebar = useSidebarSections()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const { theme, choose: chooseTheme } = useTheme()
   const [autoScan, setAutoScan] = useAutoScan({ loaded: state.loaded, scanning: state.scanning, scannedAt: state.scannedAt, scan: rescan })
@@ -70,6 +70,11 @@ export function App() {
   }, [compact])
 
   useShortcut('g', () => setGoingTo(true), { shift: true })
+
+  // Hiding a sidebar section in Settings while it is open goes back to the shelves.
+  useEffect(() => {
+    if ((panel === 'tools' && !sidebar.shown.tools) || (panel === 'worktrees' && !sidebar.shown.worktrees)) setPanel(null)
+  }, [panel, sidebar.shown.tools, sidebar.shown.worktrees])
 
   // The app menu's Settings… item, which also owns ⌘,.
   useEffect(() => window.stow?.onSettingsRequested(() => setSettingsOpen(true)), [])
@@ -190,19 +195,19 @@ export function App() {
             onDismissEmptyError={dismissEmptyError}
             activity={activity}
             tools={showTools}
-            onTools={openTools}
+            onTools={sidebar.shown.tools ? openTools : null}
             worktrees={showWorktrees}
-            onWorktrees={openWorktrees}
+            onWorktrees={sidebar.shown.worktrees ? openWorktrees : null}
             worktreeBytes={worktrees.report ? worktrees.report.worktrees.reduce((sum, entry) => sum + entry.bytes, 0) : null}
             places={places}
             activePlace={activePlace}
             onPlace={(place) => void goTo(place.path)}
             onAddPlace={() => void addFolder()}
             onRemovePlace={removePlace}
-            suggestions={suggestionsOff ? [] : suggestions}
+            suggestions={sidebar.shown.suggested ? suggestions : []}
             onSuggestion={(folder) => void goTo(folder.path)}
             onHideSuggestion={hideSuggestion}
-            onHideSuggested={() => setSuggestionsOff(true)}
+            onHideSuggested={() => sidebar.show('suggested', false)}
             onEmptyTrash={() => setConfirmEmpty(true)}
           />
           <main className="bg-sheet flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
@@ -304,8 +309,8 @@ export function App() {
         onCompact={setCompact}
         autoScan={autoScan}
         onAutoScan={setAutoScan}
-        suggestionsOff={suggestionsOff}
-        onSuggestionsOff={setSuggestionsOff}
+        sections={sidebar.shown}
+        onSection={sidebar.show}
       />
       <GoToDialog open={goingTo} onClose={() => setGoingTo(false)} onGo={goTo} suggestions={suggestions} />
       <CleanToolDialog

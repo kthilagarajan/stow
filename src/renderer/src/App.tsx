@@ -144,7 +144,8 @@ export function App() {
           }
         />
 
-        <section className="px-5 pt-4 pb-3 compact:px-3 compact:pt-2.5 compact:pb-2" aria-label="Disk">
+        {/* In compact the rows above the panels are short, so a hairline under the disk keeps them from running together. */}
+        <section className="px-5 pt-4 pb-3 compact:border-line/70 compact:mb-2.5 compact:border-b compact:px-4 compact:pt-3.5 compact:pb-3" aria-label="Disk">
           {state.volumeError && <p className="text-coral mb-2 text-sm">{state.volumeError}</p>}
           <StorageWall
             totals={totals}

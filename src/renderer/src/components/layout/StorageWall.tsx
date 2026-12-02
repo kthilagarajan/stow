@@ -117,7 +117,7 @@ function StorageLine({ pieces, active, onSelect }: { pieces: Piece[]; active: Sh
           />
         ))}
       </div>
-      <ul className="mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5" aria-label="Legend">
+      <ul className="mt-2.5 -ml-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5" aria-label="Legend">
         {pieces.map((piece) => {
           const content = (
             <>

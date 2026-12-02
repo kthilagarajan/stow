@@ -74,6 +74,7 @@ const api: StowApi = {
   downloadUpdate: () => invoke<UpdateResult>('downloadUpdate'),
   installUpdate: () => invoke<UpdateResult>('installUpdate'),
   openReleasePage: () => invoke<void>('openReleasePage'),
+  openHelp: () => invoke<void>('openHelp'),
   onUpdateProgress,
   onUpdateRequested: (listener) => onUpdateRequested(() => listener()),
   onSettingsRequested: (listener) => onSettingsRequested(() => listener()),

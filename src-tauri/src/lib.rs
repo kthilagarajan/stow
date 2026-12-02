@@ -114,6 +114,7 @@ pub fn run() {
             commands::download_update,
             commands::install_update,
             commands::open_release_page,
+            commands::open_help,
             commands::file_icons,
             commands::ask,
             commands::activity,

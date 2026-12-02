@@ -2,9 +2,10 @@ import type { SegmentTotals } from '@shared/segments'
 import type { Place } from '@shared/places'
 import type { ActivityTask, StorageItem, SuggestedFolder } from '@shared/types'
 import type { ReactNode } from 'react'
-import { EyeOff, Folder, FolderPlus, GitBranch, Plus, Settings, TerminalSquare, Trash2, X } from 'lucide-react'
+import { CircleHelp, EyeOff, Folder, FolderPlus, GitBranch, Plus, Settings, TerminalSquare, Trash2, X } from 'lucide-react'
 import { IconAction } from '@/components/common/ListRow'
 import { Skeleton } from '@/components/common/Skeletons'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ActivityStatus } from '@/components/layout/ActivityStatus'
 import { formatBytes } from '@/lib/format'
 import { shelves, type ShelfId } from '@/lib/verdicts'
@@ -48,7 +49,8 @@ export function ShelfNav({
   onHideSuggestion,
   onHideSuggested,
   onEmptyTrash,
-  onSettings
+  onSettings,
+  onHelp
 }: {
   active: ShelfId
   onSelect: (shelf: ShelfId) => void
@@ -85,6 +87,8 @@ export function ShelfNav({
   onHideSuggested: () => void
   onEmptyTrash: () => void
   onSettings: () => void
+  // Opens the help page on Stow's website.
+  onHelp: () => void
 }) {
   const shelfShowing = !tools && !worktrees && !activePlace
   return (
@@ -209,15 +213,30 @@ export function ShelfNav({
           </span>
         </button>
         <div className="flex items-center justify-between gap-2 pt-2 compact:pt-1">
-          <button
-            type="button"
-            onClick={onSettings}
-            title="Settings (⌘,)"
-            className="text-mist hover:text-ink hover:bg-raised/60 focus-visible:outline-harbor flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-semibold tracking-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 compact:py-1"
-          >
-            <Settings className="size-4" aria-hidden />
-            Settings
-          </button>
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={onSettings}
+              title="Settings (⌘,)"
+              className="text-mist hover:text-ink hover:bg-raised/60 focus-visible:outline-harbor flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-semibold tracking-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 compact:py-1"
+            >
+              <Settings className="size-4" aria-hidden />
+              Settings
+            </button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={onHelp}
+                  aria-label="Help"
+                  className="text-mist hover:text-ink hover:bg-raised/60 focus-visible:outline-harbor grid size-8 place-items-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 compact:size-7"
+                >
+                  <CircleHelp className="size-4" aria-hidden />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>Help (⇧⌘/)</TooltipContent>
+            </Tooltip>
+          </div>
           {version && <p className="text-mist/70 pr-2.5 text-[11px]">Version {version}</p>}
         </div>
       </div>

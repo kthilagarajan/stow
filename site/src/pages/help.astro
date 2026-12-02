@@ -1,0 +1,337 @@
+---
+import Base from '../layouts/Base.astro'
+
+const repo = 'https://github.com/kthilagarajan/stow'
+const description =
+  'How to use Stow: scanning, what each shelf means, looking inside folders, warnings, git worktrees, Settings, the Bin, and keyboard shortcuts.'
+
+const topics = [
+  ['start', 'Getting started'],
+  ['scanning', 'Scanning'],
+  ['shelves', 'What the shelves mean'],
+  ['folders', 'Looking inside folders'],
+  ['warnings', 'Warnings on important files'],
+  ['bin', 'The Bin and the Trash'],
+  ['tools', 'Developer tools'],
+  ['worktrees', 'Git worktrees'],
+  ['settings', 'Settings'],
+  ['shortcuts', 'Keyboard shortcuts'],
+  ['questions', 'Questions']
+]
+
+const shelves = [
+  { name: 'Safe to delete', color: 'bg-coral', body: 'Caches, logs and build leftovers. The apps that made them rebuild them, so Stow can move them to the Bin.' },
+  { name: 'Optional', color: 'bg-amber', body: 'Package stores, SDKs, simulators and installers. Useful and often replaceable. Open a row and read it before you clear it.' },
+  { name: 'Not mandatory', color: 'bg-kelp', body: 'Your files and your apps. The Mac runs without them, but they are yours, so Stow shows the size and leaves them alone.' },
+  { name: 'Mandatory', color: 'bg-navy', body: 'What your account needs: keychains, preferences, mail. Nothing on this shelf can be moved.' }
+]
+
+const shortcuts = [
+  ['⇧⌘G', 'Go to folder: open any path, like Finder’s Go to Folder'],
+  ['⌘,', 'Open Settings'],
+  ['⇧⌘/', 'Open this help page (also Help → Stow Help, or the ? beside Settings)'],
+  ['⌘-click', 'Add a row to the selection, or take it out'],
+  ['⌘A', 'Select every row on the shelf that can go to the Bin'],
+  ['Click', 'Select a row and show its details. Click it again to clear.'],
+  ['Arrow on a row', 'Open that folder and see what fills it']
+]
+
+const questions = [
+  {
+    q: 'Does Stow delete anything by itself?',
+    a: 'No. Nothing moves until you choose Move to Bin, and even then it goes to the Bin, where Finder can put it back. Automatic scans only measure.'
+  },
+  {
+    q: 'Why are some sizes lower than I expect?',
+    a: 'macOS hides some folders from apps without Full Disk Access, so Stow cannot measure them. A note under the storage bar says when this happened. Give Stow Full Disk Access in System Settings → Privacy & Security, then scan again.'
+  },
+  {
+    q: 'Why does the Bin show no size?',
+    a: 'Without Full Disk Access, macOS does not let apps see what is in the Bin, so Stow shows nothing rather than a wrong number. Empty Bin still works.'
+  },
+  {
+    q: 'Does Stow send anything about my Mac anywhere?',
+    a: 'No. There is no account, no analytics and no server. The only network request reads public release information from GitHub to tell you about new versions.'
+  },
+  {
+    q: 'Does it run on Intel Macs?',
+    a: 'No. Releases are built for Apple silicon (M1 and later) only.'
+  },
+  {
+    q: 'Is it safe to open?',
+    a: 'Yes. Every release is signed with a Developer ID and notarized by Apple, so it opens like any other app. Stow is also open source, so you can read exactly what it does.'
+  },
+  {
+    q: 'How do I update?',
+    a: 'Stow checks GitHub for new releases and shows an Update button in the header when one is out. You can also choose Check for Updates… in the Stow menu.'
+  }
+]
+---
+
+<Base title="Help" description={description}>
+  <main class="mx-auto grid max-w-6xl gap-12 px-5 pt-16 lg:grid-cols-[13rem_1fr]">
+    <aside class="lg:sticky lg:top-24 lg:self-start" aria-label="On this page">
+      <p class="text-xs font-semibold tracking-wide text-mist uppercase">On this page</p>
+      <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm lg:flex-col lg:gap-y-1.5">
+        {
+          topics.map(([id, label]) => (
+            <li>
+              <a class="text-mist hover:text-ink" href={`#${id}`}>
+                {label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </aside>
+
+    <article class="help max-w-3xl">
+      <h1 class="text-4xl font-semibold tracking-tight">Stow Help</h1>
+      <p class="mt-4 text-lg text-mist">
+        Stow measures what fills your Mac and sorts every folder by what you can safely do with it. This page covers
+        everything the app does. If something here does not answer your question, <a href={`${repo}/issues`}>open an issue on GitHub</a>.
+      </p>
+
+      <section id="start" aria-labelledby="start-title">
+        <h2 id="start-title">Getting started</h2>
+        <p>
+          Stow runs on Macs with <strong>Apple silicon</strong>. Download the <code>.dmg</code> from the <a href={`${repo}/releases/latest`}>latest release</a>,
+          open it, and drag Stow to Applications. Every release
+          is signed and notarized by Apple, so it opens without warnings.
+        </p>
+        <p>
+          Stow works straight away. For accurate sizes everywhere, give it <strong>Full Disk Access</strong> in System
+          Settings → Privacy &amp; Security → Full Disk Access, then scan again. Without it, macOS hides some folders, and
+          what is in the Bin, from every app.
+        </p>
+      </section>
+
+      <section id="scanning" aria-labelledby="scanning-title">
+        <h2 id="scanning-title">Scanning</h2>
+        <p>
+          Press <strong>Scan</strong> in the header. Stow measures the places that quietly fill a disk: caches, logs,
+          package stores, Xcode and simulator data, old installers, your own folders, and more. Results stream in as each
+          place is measured, and the storage bar at the top fills to show how the disk splits across the shelves.
+        </p>
+        <p>
+          Scanning only reads sizes. It never moves or changes anything, and the results stay on your Mac. Stow remembers
+          the last scan, so the next launch opens with it. To scan on its own, turn on automatic
+          scans in <a href="#settings">Settings</a>.
+        </p>
+      </section>
+
+      <section id="shelves" aria-labelledby="shelves-title">
+        <h2 id="shelves-title">What the shelves mean</h2>
+        <p>Every folder gets a verdict and sits on a shelf in the sidebar. The verdict says what you can safely do with it.</p>
+        <div class="not-prose mt-6 grid gap-3 sm:grid-cols-2">
+          {
+            shelves.map((shelf) => (
+              <div class="rounded-2xl border border-line bg-sheet p-5">
+                <span class:list={['block h-1.5 w-10 rounded-full', shelf.color]} />
+                <h3 class="mt-3 font-medium">{shelf.name}</h3>
+                <p class="mt-1.5 text-sm leading-6 text-mist">{shelf.body}</p>
+              </div>
+            ))
+          }
+        </div>
+        <p>
+          <strong>Everything</strong> lists all shelves together, largest first in each group. <strong>Large files</strong>
+          shows files over 500 MB wherever they are. They already sit inside the folders above, so that shelf does not add
+          to the storage bar.
+        </p>
+      </section>
+
+      <section id="folders" aria-labelledby="folders-title">
+        <h2 id="folders-title">Looking inside folders</h2>
+        <p>
+          Click a row to see its details on the right: what it is, its size, and when it was modified, created and last
+          opened. Click the arrow at the end of a row to open the folder and see what fills it, largest first. Each row
+          inside says whether it can go and why.
+        </p>
+        <p>
+          Folders outside the usual places start as <em>keep</em>. Stow only offers the Bin for things it recognises,
+          like caches, <code>node_modules</code> and installers. Names always appear exactly as they are on disk, hidden
+          dot-folders included.
+        </p>
+        <h3>The Folders list and suggested folders</h3>
+        <p>
+          Under <strong>Folders</strong> in the sidebar you can keep the folders you visit often. Press + to add one, or
+          hover a folder and press × to take it off the list (the folder itself is untouched). Below it, Stow suggests
+          common folders on your Mac, such as Downloads, Desktop and your screenshot folder. Click a suggestion to open it,
+          press × to stop suggesting it, or hide suggestions altogether from the eye icon or in Settings.
+        </p>
+        <h3>Go to folder</h3>
+        <p>
+          Press <kbd>⇧⌘G</kbd> to open any path, just like Finder. Inside a folder you open this way, Stow lets you move
+          things it does not recognise to the Bin, with a stronger warning first. It still refuses your home folder,
+          protected Library folders, apps and photo libraries.
+        </p>
+      </section>
+
+      <section id="warnings" aria-labelledby="warnings-title">
+        <h2 id="warnings-title">Warnings on important files</h2>
+        <p>
+          Some things are easy to measure but hurt to lose. When you select one, the details pane shows a red warning
+          under Move to Bin, and the Move to Bin dialog asks you to confirm a second time. Stow warns about:
+        </p>
+        <ul>
+          <li><strong>Keys and passwords</strong>: keychains, <code>.ssh</code>, <code>.gnupg</code>, certificates and password managers.</li>
+          <li><strong>Docker's virtual disk</strong>: every image, container and volume lives in one file. Use Developer tools or Docker's own clean up instead.</li>
+          <li><strong>Virtual machines</strong> from Parallels, VMware, UTM, VirtualBox and others.</li>
+          <li><strong>Backups</strong>, such as iPhone and iPad backups and Time Machine images.</li>
+          <li><strong>Media libraries</strong> from Photos, Music, iMovie, Final Cut, Logic and Lightroom.</li>
+        </ul>
+        <p>A yellow note marks things that are only worth a second look before they go.</p>
+      </section>
+
+      <section id="bin" aria-labelledby="bin-title">
+        <h2 id="bin-title">The Bin and the Trash</h2>
+        <p>
+          Stow never deletes. <strong>Move to Bin</strong> moves things to the macOS Bin (called the Trash outside the UK
+          and Commonwealth; Stow uses the same word Finder does). You can put anything back from Finder until the Bin is
+          emptied.
+        </p>
+        <p>
+          To clear several at once, <kbd>⌘</kbd>-click rows, or press <kbd>⌘A</kbd> to pick everything on the shelf that
+          can go, then use the bar at the bottom. Only the details pane and that bar offer Move to Bin.
+        </p>
+        <p>
+          <strong>Empty Bin</strong>, at the foot of the sidebar, is the only permanent step. Stow asks before it does it
+          and tells you there is no way back.
+        </p>
+      </section>
+
+      <section id="tools" aria-labelledby="tools-title">
+        <h2 id="tools-title">Developer tools</h2>
+        <p>
+          Docker, npm, pnpm, Yarn, Homebrew, pip, Go and unavailable simulators each have their own clean-up command. The
+          {" "}<strong>Developer tools</strong> view finds the ones installed on your Mac, shows how much each would free, and
+          runs that tool's own clean up when you press Clean up. Stow confirms first, because these commands do not go
+          through the Bin.
+        </p>
+      </section>
+
+      <section id="worktrees" aria-labelledby="worktrees-title">
+        <h2 id="worktrees-title">Git worktrees</h2>
+        <p>
+          Extra git checkouts pile up, especially ones made by coding assistants such as Claude Code, Cursor and Codex. The
+          {" "}<strong>Git worktrees</strong> view finds them in your home folder, groups them by repository, and asks git about
+          each one:
+        </p>
+        <ul>
+          <li><strong>Safe to delete</strong>: clean, and its branch is merged, or the folder is already gone.</li>
+          <li><strong>Optional</strong>: clean, but its branch is not merged or not pushed. The commits stay in the repository either way.</li>
+          <li><strong>Keep</strong>: it has uncommitted changes, is locked, or holds commits that are on no branch. Stow will not remove these.</li>
+        </ul>
+        <p>
+          Removing a worktree moves its folder to the Bin and tidies git's list of worktrees. Branches are never deleted.
+        </p>
+      </section>
+
+      <section id="settings" aria-labelledby="settings-title">
+        <h2 id="settings-title">Settings</h2>
+        <p>Open Settings from the button at the foot of the sidebar, or press <kbd>⌘,</kbd>.</p>
+        <ul>
+          <li><strong>Appearance</strong>: Light, Dark or match the system, and roomy or compact rows. Roomy rows show more about each folder; compact fits more on screen.</li>
+          <li><strong>Sidebar</strong>: show or hide Developer tools, Git worktrees and Suggested folders.</li>
+          <li><strong>Scanning</strong>: scan automatically at launch, once a day or once a week, or leave every scan to you. Automatic scans only measure; nothing moves to the Bin.</li>
+        </ul>
+      </section>
+
+      <section id="shortcuts" aria-labelledby="shortcuts-title">
+        <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+        <table class="not-prose mt-5 w-full text-sm">
+          <tbody>
+            {
+              shortcuts.map(([keys, what]) => (
+                <tr class="border-t border-line">
+                  <td class="py-2.5 pr-6 align-top whitespace-nowrap">
+                    <kbd>{keys}</kbd>
+                  </td>
+                  <td class="py-2.5 text-mist">{what}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </section>
+
+      <section id="questions" aria-labelledby="questions-title">
+        <h2 id="questions-title">Questions</h2>
+        {
+          questions.map(({ q, a }) => (
+            <>
+              <h3>{q}</h3>
+              <p>{a}</p>
+            </>
+          ))
+        }
+        <p>
+          Still stuck? <a href={`${repo}/issues`}>Report a problem on GitHub</a>.
+        </p>
+      </section>
+    </article>
+  </main>
+</Base>
+
+<style>
+  .help section {
+    scroll-margin-top: 5rem;
+    margin-top: 3.5rem;
+  }
+  .help h2 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .help h3 {
+    margin-top: 1.75rem;
+    font-weight: 500;
+  }
+  .help p,
+  .help ul {
+    margin-top: 0.9rem;
+    line-height: 1.75;
+    color: var(--mist);
+  }
+  .help .not-prose p {
+    margin-top: 0.375rem;
+    line-height: 1.5rem;
+  }
+  .help ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  .help li + li {
+    margin-top: 0.4rem;
+  }
+  .help strong {
+    color: var(--ink);
+    font-weight: 500;
+  }
+  .help a {
+    color: var(--harbor);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .help aside a,
+  aside a {
+    text-decoration: none;
+  }
+  .help code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    color: var(--ink);
+  }
+  .help kbd {
+    display: inline-block;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 0.375rem;
+    background: var(--sheet);
+    padding: 0 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+    color: var(--ink);
+  }
+</style>

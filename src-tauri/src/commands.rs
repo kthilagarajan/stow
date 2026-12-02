@@ -240,6 +240,12 @@ pub async fn open_release_page(state: State<'_, AppState>) -> Result<(), String>
     off_main(move || updates.lock().unwrap_or_else(|poison| poison.into_inner()).open_page()).await
 }
 
+#[tauri::command(rename = "openHelp")]
+pub async fn open_help() -> Result<(), String> {
+    crate::menu::open_help();
+    Ok(())
+}
+
 #[tauri::command(rename = "fileIcons")]
 pub async fn file_icons(state: State<'_, AppState>, paths: Option<serde_json::Value>) -> Result<std::collections::HashMap<String, crate::model::FileIconSet>, String> {
     let Some(list) = paths.as_ref().and_then(|value| value.as_array()) else {

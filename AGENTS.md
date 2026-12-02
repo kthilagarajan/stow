@@ -47,7 +47,7 @@ src-tauri/     Rust: scanning, trashing, persistence, and Tauri commands.
 | --- | --- |
 | `lib.rs` | App lifecycle: single-instance lock, startup, quit. Kept short. |
 | `window.rs` | Window icon and the background colour for each theme. |
-| `menu.rs` | The application menu, including Check for Updates and Settings… (⌘,). |
+| `menu.rs` | The application menu, including Check for Updates, Settings… (⌘,) and Help → Stow Help (⇧⌘/), which opens the website's help page (`HELP_URL`). The sidebar's help button calls the same `open_help`. |
 | `commands.rs` | Every Tauri command, with argument checks. |
 | `catalog.rs` | The places Stow knows about (`RootSpec`): path, verdict, group and wording. |
 | `scanner.rs` | Streams `ScanEvent`s to the window, opens folders, moves things to the Bin, and keeps the registry of measured paths. All of its state sits behind one lock (`Inner`), including folders being measured, so there is no lock order to get wrong. |
@@ -103,7 +103,7 @@ To refresh the screenshots, run `npm run demo` and capture the window. Screensho
 
 ## Website
 
-`site/` is an Astro + Tailwind page using the app's palette and Geist, published to GitHub Pages at https://kthilagarajan.github.io/stow/ by `.github/workflows/site.yml`. `site/scripts/sync.mjs` copies the icon and screenshots in at build time, so never edit copies under `site/public/`. Keep the site's wording in line with the README and the app.
+`site/` is an Astro + Tailwind page using the app's palette and Geist, with a help page at `site/src/pages/help.astro` (opened by the app's help button), published to GitHub Pages at https://kthilagarajan.github.io/stow/ by `.github/workflows/site.yml`. `site/scripts/sync.mjs` copies the icon and screenshots in at build time, so never edit copies under `site/public/`. Keep the site's wording, and the help page in particular, in line with the README and the app.
 
 ## UI conventions
 

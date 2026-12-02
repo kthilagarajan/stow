@@ -6,3 +6,5 @@ dist
 *.tsbuildinfo
 src-tauri/target
 src-tauri/gen
+.wrangler
+.dev.vars

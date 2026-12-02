@@ -1,0 +1,35 @@
+{
+  "name": "stow-agent",
+  "version": "0.1.0",
+  "description": "Lets Stow scan and clean this machine from another computer. Runs in the background and connects to your Stow relay.",
+  "type": "module",
+  "bin": {
+    "stow-agent": "dist/stow-agent.mjs"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.4"
+  },
+  "scripts": {
+    "build": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/stow-agent.mjs --banner:js=\"#!/usr/bin/env node\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsx --test src/*.test.ts",
+    "prepublishOnly": "npm run typecheck && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.0",
+    "tsx": "*",
+    "typescript": "*"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kthilagarajan/stow.git",
+    "directory": "agent"
+  },
+  "homepage": "https://kthilagarajan.github.io/stow/",
+  "license": "MIT"
+}

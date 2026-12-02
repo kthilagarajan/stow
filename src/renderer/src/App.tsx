@@ -14,6 +14,11 @@ import { AccessNote } from '@/components/layout/AccessNote'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ShelfNav } from '@/components/layout/ShelfNav'
 import { StorageWall } from '@/components/layout/StorageWall'
+import { MachineDetails } from '@/components/remote/MachineDetails'
+import { MachinesView } from '@/components/remote/MachinesView'
+import { NO_FOCUS, type RemoteFocus, type RemoteTarget } from '@/components/remote/focus'
+import { PairDialog } from '@/components/remote/PairDialog'
+import { RemoteTrashDialog } from '@/components/remote/RemoteTrashDialog'
 import { SettingsDialog } from '@/components/settings/SettingsDialog'
 import { DevToolDetails } from '@/components/tools/DevToolDetails'
 import { DevToolsView } from '@/components/tools/DevToolsView'
@@ -24,12 +29,14 @@ import { useAutoScan } from '@/hooks/useAutoScan'
 import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
 import { usePlaces } from '@/hooks/usePlaces'
+import { useRemote } from '@/hooks/useRemote'
 import { useShortcut } from '@/hooks/useShortcut'
 import { useCompact, useSuggestionsOff } from '@/hooks/useStoredFlag'
 import { useStow } from '@/hooks/useStow'
 import { useTheme } from '@/hooks/useTheme'
 import { useUpdate } from '@/hooks/useUpdate'
 import { formatScannedAt } from '@/lib/format'
+import { REMOTE_ENABLED } from '@/lib/remote'
 import { shelves, type ShelfId } from '@/lib/verdicts'
 
 export function App() {
@@ -47,6 +54,13 @@ export function App() {
   const [showTools, setShowTools] = useState(false)
   const [toolId, setToolId] = useState<DevToolId | null>(null)
   const [confirmTool, setConfirmTool] = useState<DevToolId | null>(null)
+  // Machines connects to the relay the first time it is opened, and stays connected after.
+  const [showMachines, setShowMachines] = useState(false)
+  const [machinesUsed, setMachinesUsed] = useState(false)
+  const [remoteFocus, setRemoteFocus] = useState<RemoteFocus>(NO_FOCUS)
+  const [pairOpen, setPairOpen] = useState(false)
+  const [remoteTrash, setRemoteTrash] = useState<RemoteTarget | null>(null)
+  const remote = useRemote(REMOTE_ENABLED && machinesUsed)
   const [compact, setCompact] = useCompact()
   const [suggestionsOff, setSuggestionsOff] = useSuggestionsOff()
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -87,10 +101,11 @@ export function App() {
   const trashItem = state.items.find((item) => item.id === 'trash')
   const openPath = (filePath: string, label?: string, summary?: string) => void browse.open(filePath, label, summary)
   const tool = devTools.tools?.find((entry) => entry.id === toolId) ?? null
-  const activePlace = !showTools && places.some((place) => place.path === browse.stack[0]?.path) ? (browse.stack[0]?.path ?? null) : null
+  const activePlace = !showTools && !showMachines && places.some((place) => place.path === browse.stack[0]?.path) ? (browse.stack[0]?.path ?? null) : null
 
   function selectShelf(id: ShelfId): void {
     setShowTools(false)
+    setShowMachines(false)
     // Picking the shelf already active still closes whatever folder is open.
     if (id === shelf) {
       browse.reset()
@@ -100,6 +115,7 @@ export function App() {
   }
 
   function openTools(): void {
+    setShowMachines(false)
     setShowTools(true)
     browse.reset()
     setSelectedId(null)
@@ -109,8 +125,19 @@ export function App() {
   // Resolves to an error to show, or null once the folder is open; either way it lands in the sidebar.
   function goTo(filePath: string): Promise<string | null> {
     setShowTools(false)
+    setShowMachines(false)
     setSelectedId(null)
     return browse.goTo(filePath, addPlace)
+  }
+
+  function openMachines(): void {
+    // Picking Machines again goes back to the list, like picking the shelf already active.
+    if (showMachines) setRemoteFocus(NO_FOCUS)
+    setShowTools(false)
+    setShowMachines(true)
+    setMachinesUsed(true)
+    browse.reset()
+    setSelectedId(null)
   }
 
   async function addFolder(): Promise<void> {
@@ -173,6 +200,16 @@ export function App() {
             activity={activity}
             tools={showTools}
             onTools={openTools}
+            machines={
+              REMOTE_ENABLED
+                ? {
+                    selected: showMachines,
+                    online: remote.machines?.filter((machine) => machine.online).length ?? 0,
+                    total: remote.machines?.length ?? 0,
+                    onSelect: openMachines
+                  }
+                : undefined
+            }
             places={places}
             activePlace={activePlace}
             onPlace={(place) => void goTo(place.path)}
@@ -185,7 +222,18 @@ export function App() {
             onEmptyTrash={() => setConfirmEmpty(true)}
           />
           <main className="bg-sheet flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
-            {showTools ? (
+            {showMachines ? (
+              <MachinesView
+                remote={remote}
+                focus={remoteFocus}
+                compact={compact}
+                onFocus={setRemoteFocus}
+                onPair={() => {
+                  setPairOpen(true)
+                  remote.pair()
+                }}
+              />
+            ) : showTools ? (
               <DevToolsView
                 tools={devTools.tools}
                 checking={devTools.checking}
@@ -227,7 +275,16 @@ export function App() {
           </main>
           <aside className="min-h-0 min-w-0" aria-label="Details">
             <ScrollArea className="h-full">
-              {showTools ? (
+              {showMachines ? (
+                <div key={`${remoteFocus.machineId}:${remoteFocus.picked}`} className="fade-in h-full">
+                  <MachineDetails
+                    remote={remote}
+                    focus={remoteFocus}
+                    onOpen={(machineId) => setRemoteFocus({ machineId, placeId: null, picked: null })}
+                    onTrash={setRemoteTrash}
+                  />
+                </div>
+              ) : showTools ? (
                 <div key={tool?.id ?? 'none'} className="fade-in h-full">
                   <DevToolDetails
                     tool={tool}
@@ -266,6 +323,29 @@ export function App() {
         suggestionsOff={suggestionsOff}
         onSuggestionsOff={setSuggestionsOff}
       />
+      {REMOTE_ENABLED && (
+        <>
+          <PairDialog
+            open={pairOpen}
+            pairing={remote.pairing}
+            machines={remote.machines}
+            onAgain={remote.pair}
+            onClose={() => {
+              setPairOpen(false)
+              remote.closePairing()
+            }}
+          />
+          <RemoteTrashDialog
+            target={remoteTrash}
+            onCancel={() => setRemoteTrash(null)}
+            onConfirm={(confirmCritical) => {
+              const target = remoteTrash
+              setRemoteTrash(null)
+              if (target) remote.trash(target.machine.id, [target.path], confirmCritical)
+            }}
+          />
+        </>
+      )}
       <GoToDialog open={goingTo} onClose={() => setGoingTo(false)} onGo={goTo} suggestions={suggestions} />
       <CleanToolDialog
         tool={devTools.tools?.find((entry) => entry.id === confirmTool) ?? null}

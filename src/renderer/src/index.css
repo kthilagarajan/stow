@@ -4,6 +4,10 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 /* Compact layout: App sets data-density on <html>, so dialogs in portals tighten up too. */
+/* Rings only after keyboard navigation; see lib/focusMode.ts. Text fields keep
+   theirs on click, like macOS. */
+@custom-variant focus-visible (&:focus-visible:where([data-keyboard], [data-keyboard] *, input:not([type='radio'], [type='checkbox']), textarea));
+
 @custom-variant compact (&:where([data-density='compact'], [data-density='compact'] *));
 
 @theme inline {
@@ -362,5 +366,12 @@ input[type='checkbox'] {
   .trash-dialog[open]::backdrop,
   [role='tabpanel'][data-state='active'] {
     animation: none;
+  }
+}
+
+/* And no WebKit default ring either when the ring would be unasked for. */
+@layer base {
+  html:not([data-keyboard]) :focus-visible:not(input:not([type='radio'], [type='checkbox']), textarea) {
+    outline: none;
   }
 }

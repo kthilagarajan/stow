@@ -40,7 +40,7 @@ export function ListRow({
   return (
     <li
       className={cn(
-        'group rise flex items-center transition-[background-color,box-shadow] duration-200 has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-harbor/40',
+        'group rise flex items-center transition-[background-color,box-shadow] duration-200 has-[>button:focus-visible:where([data-keyboard]_*)]:ring-2 has-[>button:focus-visible:where([data-keyboard]_*)]:ring-harbor/40',
         compact ? 'rounded-lg' : 'rounded-xl',
         selected ? 'bg-raised shadow-[0_4px_16px_rgba(21,32,51,0.10)] ring-1 ring-harbor/20' : 'bg-fog/35 hover:bg-fog/80',
         deferred && (compact ? 'item-deferred-compact' : 'item-deferred')

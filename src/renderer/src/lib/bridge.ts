@@ -21,7 +21,9 @@ import type {
   UpdateInfo,
   UpdateProgress,
   UpdateResult,
-  VolumeInfo
+  VolumeInfo,
+  WorktreeReport,
+  WorktreeResult
 } from '@shared/types'
 
 type Listener<T> = (payload: T) => void
@@ -72,6 +74,7 @@ const api: StowApi = {
   downloadUpdate: () => invoke<UpdateResult>('downloadUpdate'),
   installUpdate: () => invoke<UpdateResult>('installUpdate'),
   openReleasePage: () => invoke<void>('openReleasePage'),
+  openHelp: () => invoke<void>('openHelp'),
   onUpdateProgress,
   onUpdateRequested: (listener) => onUpdateRequested(() => listener()),
   onSettingsRequested: (listener) => onSettingsRequested(() => listener()),
@@ -81,7 +84,10 @@ const api: StowApi = {
   activity: () => invoke<ActivityTask[]>('activity'),
   onActivity,
   devTools: () => invoke<DevTool[]>('devTools'),
-  cleanDevTool: (id) => invoke<DevCleanResult>('cleanDevTool', { id })
+  cleanDevTool: (id) => invoke<DevCleanResult>('cleanDevTool', { id }),
+  worktrees: () => invoke<WorktreeReport>('worktrees'),
+  removeWorktree: (filePath) => invoke<WorktreeResult>('removeWorktree', { path: filePath }),
+  revealWorktree: (filePath) => invoke<void>('revealWorktree', { path: filePath })
 }
 
 window.stow = api

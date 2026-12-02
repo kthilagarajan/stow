@@ -50,7 +50,6 @@ export function ListRow({
       <button
         type="button"
         aria-pressed={selected}
-        title={compact ? summary : undefined}
         onClick={onClick}
         className={cn(
           'flex min-w-0 flex-1 items-center gap-3 pr-2 pl-2 text-left outline-none select-none',

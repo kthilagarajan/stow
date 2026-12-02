@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ArrowDownToLine, FolderInput, HardDrive, RefreshCw, Settings } from 'lucide-react'
+import { ArrowDownToLine, HardDrive, RefreshCw } from 'lucide-react'
 import type { VolumeInfo } from '@shared/types'
 import mark from '@/assets/icon.png'
 import { Skeleton } from '@/components/common/Skeletons'
@@ -13,24 +13,23 @@ export function AppHeader({
   scanning,
   scanned,
   progress,
-  onGoTo,
-  onSettings,
   onScan,
   note,
-  update
+  update,
+  switcher
 }: {
   volume: VolumeInfo | null
   scanning: boolean
   scanned: boolean
   // 0 to 100 while a scan runs.
   progress: number
-  onGoTo: () => void
-  onSettings: () => void
   onScan: () => void
   // When the disk was last scanned, or what the scan is doing now.
   note: string
   // Shown only when a newer release is out.
   update: { version: string; downloading: boolean; ready: boolean; onOpen: () => void } | null
+  // With Machines on, a machine switcher takes the disk pill's place.
+  switcher?: ReactNode
 }) {
   const scanLabel = scanning ? 'Scanning' : scanned ? 'Scan again' : 'Scan'
 
@@ -62,26 +61,22 @@ export function AppHeader({
             <TooltipContent>Stow {update.version} is available</TooltipContent>
           </Tooltip>
         )}
-        <div className="border-line/70 bg-sheet/70 flex h-8 items-center gap-2 rounded-lg border px-3 compact:h-7 compact:px-2.5">
-          <HardDrive className="text-harbor size-4" aria-hidden />
-          <span className="text-sm font-semibold tracking-tight">{volume?.name ?? 'Macintosh HD'}</span>
-          {volume ? (
-            <span className="fade-in text-mist font-mono text-[11px]">
-              {`${formatBytes(volume.freeBytes)} free of ${formatBytes(volume.totalBytes)}`}
-            </span>
-          ) : (
-            <Skeleton className="h-3 w-32" />
-          )}
-        </div>
-        <IconButton label="Go to a folder" hint="Go to a folder (⇧⌘G)" onClick={onGoTo}>
-          <FolderInput aria-hidden />
-        </IconButton>
+        {switcher ?? (
+          <div className="border-line/70 bg-sheet/70 flex h-8 items-center gap-2 rounded-lg border px-3 compact:h-7 compact:px-2.5">
+            <HardDrive className="text-harbor size-4" aria-hidden />
+            <span className="text-sm font-semibold tracking-tight">{volume?.name ?? 'Macintosh HD'}</span>
+            {volume ? (
+              <span className="fade-in text-mist font-mono text-[11px]">
+                {`${formatBytes(volume.freeBytes)} free of ${formatBytes(volume.totalBytes)}`}
+              </span>
+            ) : (
+              <Skeleton className="h-3 w-32" />
+            )}
+          </div>
+        )}
         <p role="status" className="text-mist max-w-56 truncate pl-2 text-xs" title={note}>
           {note}
         </p>
-        <IconButton label="Settings" hint="Settings (⌘,)" onClick={onSettings}>
-          <Settings aria-hidden />
-        </IconButton>
         <Button className="ml-1 h-8 compact:h-7" onClick={onScan} disabled={scanning} aria-label={scanLabel}>
           <RefreshCw className={scanning ? 'motion-safe:animate-spin' : undefined} aria-hidden />
           {scanLabel}
@@ -92,25 +87,3 @@ export function AppHeader({
   )
 }
 
-function IconButton({
-  label,
-  hint,
-  onClick,
-  children
-}: {
-  label: string
-  hint: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" className="text-mist hover:text-ink size-8 compact:size-7" aria-label={label} onClick={onClick}>
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{hint}</TooltipContent>
-    </Tooltip>
-  )
-}

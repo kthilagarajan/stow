@@ -1,0 +1,23 @@
+name = "stow-relay"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# One Account object per Stow app (named by a hash of the app's secret key),
+# and one short-lived PairingCode object per code.
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Account"
+
+[[durable_objects.bindings]]
+name = "CODES"
+class_name = "PairingCode"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Account", "PairingCode"]
+
+# Guessing pairing codes is the obvious attack; this caps claims per address.
+[[ratelimits]]
+name = "CLAIMS"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }

@@ -11,10 +11,14 @@ import type {
   FolderResult,
   FolderUpdate,
   ItemInfo,
+  MenuBarPrefs,
+  MovedItem,
+  PutBackResult,
   SavedScan,
   ScanEvent,
   StowApi,
   SuggestedFolder,
+  SystemPart,
   ThemeChoice,
   TrashBatchResult,
   TrashResult,
@@ -87,7 +91,15 @@ const api: StowApi = {
   cleanDevTool: (id) => invoke<DevCleanResult>('cleanDevTool', { id }),
   worktrees: () => invoke<WorktreeReport>('worktrees'),
   removeWorktree: (filePath) => invoke<WorktreeResult>('removeWorktree', { path: filePath }),
-  revealWorktree: (filePath) => invoke<void>('revealWorktree', { path: filePath })
+  revealWorktree: (filePath) => invoke<void>('revealWorktree', { path: filePath }),
+  moved: () => invoke<MovedItem[]>('moved'),
+  putBack: (ids) => invoke<PutBackResult>('putBack', { ids }),
+  leftAlone: () => invoke<string[]>('leftAlone'),
+  setLeftAlone: (filePath, alone) => invoke<string[]>('setLeftAlone', { path: filePath, alone }),
+  menuBar: () => invoke<MenuBarPrefs>('menuBar'),
+  setMenuBar: (prefs) => invoke<MenuBarPrefs>('setMenuBar', { shown: prefs.shown, alertGb: prefs.alertGb }),
+  setReadyBytes: (bytes) => invoke<void>('setReadyBytes', { bytes }),
+  systemData: () => invoke<SystemPart[]>('systemData')
 }
 
 window.stow = api

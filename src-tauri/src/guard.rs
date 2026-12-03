@@ -139,6 +139,19 @@ fn protected(relative: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Refuses anything that is, sits inside, or holds a folder the person asked Stow to leave alone. Every form of the path is checked.
+pub fn not_left_alone(forms: &[&str], left_alone: &[String]) -> Result<(), String> {
+    let keys: Vec<String> = forms.iter().flat_map(|form| path_keys(form)).collect();
+    let roots: Vec<String> = left_alone.iter().flat_map(|root| path_keys(root)).collect();
+    if keys.iter().any(|key| roots.iter().any(|root| key == root || key.starts_with(&format!("{root}/")))) {
+        return Err("You asked Stow to leave this alone.".to_string());
+    }
+    if keys.iter().any(|key| roots.iter().any(|root| root.starts_with(&format!("{key}/")))) {
+        return Err("Something inside is left alone, so Stow will not move this whole folder.".to_string());
+    }
+    Ok(())
+}
+
 pub fn valid_path(file_path: &str) -> bool {
     !file_path.is_empty() && file_path.len() <= 4096 && !file_path.contains('\0')
 }
@@ -146,6 +159,17 @@ pub fn valid_path(file_path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn left_alone_covers_the_folder_and_everything_inside() {
+        let alone = vec!["/Users/alex/Library/Caches/Keep".to_string()];
+        assert!(not_left_alone(&["/Users/alex/Library/Caches/Keep"], &alone).is_err());
+        assert!(not_left_alone(&["/Users/alex/Library/Caches/Keep/a/b"], &alone).is_err());
+        assert!(not_left_alone(&["/System/Volumes/Data/Users/alex/Library/Caches/Keep/a"], &alone).is_err());
+        assert!(not_left_alone(&["/Users/alex/Library/Caches/Keeper"], &alone).is_ok());
+        assert!(not_left_alone(&["/Users/alex/Library/Caches"], &alone).is_err());
+        assert!(not_left_alone(&["/Users/alex/Library/Logs"], &alone).is_ok());
+    }
 
     #[test]
     fn may_move_only_inside_home() {

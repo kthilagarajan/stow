@@ -29,7 +29,8 @@ export function applyTrash(items: StorageItem[], target: string, knownBytes = 0)
     const child = item.children.find((entry) => entry.path === target)
     if (child) {
       const children = item.children.filter((entry) => entry.path !== target)
-      if (item.id === 'node-modules' && children.length === 0) return []
+      // Rows that only gather others, like Project dependencies, go when their last one does.
+      if (!item.path && children.length === 0) return []
       return [{ ...item, children, bytes: Math.max(0, item.bytes - child.bytes) }]
     }
     if (!item.shadow && item.path && target.startsWith(`${item.path}/`)) {

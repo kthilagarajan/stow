@@ -6,6 +6,7 @@ import { IconAction, ListRow } from '@/components/common/ListRow'
 import { SelectionBar } from '@/components/browse/SelectionBar'
 import { RowSkeletons } from '@/components/common/Skeletons'
 import { useFileIcons } from '@/hooks/useFileIcons'
+import { useLeftAlone } from '@/hooks/useLeftAlone'
 import { isMultiClick, useSelection } from '@/hooks/useSelection'
 import { formatBytes } from '@/lib/format'
 import { canLookInside, diskName, tagFor } from '@/lib/browse'
@@ -102,7 +103,8 @@ export function ItemList({
   const groups = groupsFor(visible, shelf)
   const shelfMeta = shelves.find((entry) => entry.id === shelf)
   const icons = useFileIcons(visible.map((item) => item.path))
-  const trashable = visible.filter((item) => item.trashable && item.path)
+  const alone = useLeftAlone()
+  const trashable = visible.filter((item) => item.trashable && item.path && !alone.blocks(item.path))
   const selection = useSelection(trashable.map((item) => item.id))
   const picked = trashable.filter((item) => selection.has(item.id))
   let index = 0
@@ -126,7 +128,7 @@ export function ItemList({
   }
 
   function click(event: MouseEvent, item: StorageItem): void {
-    if (isMultiClick(event) && item.trashable && item.path) {
+    if (isMultiClick(event) && item.trashable && item.path && !alone.blocks(item.path)) {
       selection.toggle(item.id, selectedId)
       onSelect(item.id)
       return
@@ -163,6 +165,7 @@ export function ItemList({
                     key={item.id}
                     title={diskName(item.path, item.title)}
                     tag={tagFor(item)}
+                    locked={alone.has(item.path)}
                     bytes={item.bytes}
                     summary={item.summary}
                     color={barColor(item.verdict)}

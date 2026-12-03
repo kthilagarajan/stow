@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { readyToFree } from '@shared/ready'
 import { segmentTotals } from '@shared/segments'
 import type { DevToolId, TrashTarget } from '@shared/types'
+import { MovedBanner, type LastMove } from '@/components/bin/MovedBanner'
+import { RecentlyMoved } from '@/components/bin/RecentlyMoved'
 import { FolderBrowser } from '@/components/browse/FolderBrowser'
 import { ShelfView } from '@/components/browse/ShelfView'
 import { FolderSkeleton } from '@/components/common/Skeletons'
@@ -12,6 +15,8 @@ import { TrashDialog } from '@/components/dialogs/TrashDialog'
 import { UpdateDialog } from '@/components/dialogs/UpdateDialog'
 import { Inspector } from '@/components/inspector/Inspector'
 import { AccessNote } from '@/components/layout/AccessNote'
+import { ReadyDialog } from '@/components/ready/ReadyDialog'
+import { ReadyNote } from '@/components/ready/ReadyNote'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ShelfNav } from '@/components/layout/ShelfNav'
 import { StorageWall } from '@/components/layout/StorageWall'
@@ -22,7 +27,11 @@ import { MachineSwitcher } from '@/components/remote/MachineSwitcher'
 import { NO_FOCUS, type RemoteFocus, type RemoteTarget } from '@/components/remote/focus'
 import { PairDialog } from '@/components/remote/PairDialog'
 import { RemoteTrashDialog } from '@/components/remote/RemoteTrashDialog'
+import { LeftAloneSettings } from '@/components/settings/LeftAloneSettings'
+import { MenuBarSettings } from '@/components/settings/MenuBarSettings'
 import { SettingsDialog } from '@/components/settings/SettingsDialog'
+import { SystemDataView } from '@/components/system/SystemDataView'
+import { SystemPartDetails } from '@/components/system/SystemPartDetails'
 import { DevToolDetails } from '@/components/tools/DevToolDetails'
 import { DevToolsView } from '@/components/tools/DevToolsView'
 import { WorktreeDetails } from '@/components/worktrees/WorktreeDetails'
@@ -33,11 +42,15 @@ import { useActivity } from '@/hooks/useActivity'
 import { useAutoScan } from '@/hooks/useAutoScan'
 import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
+import { useLeftAlone } from '@/hooks/useLeftAlone'
+import { useMenuBar } from '@/hooks/useMenuBar'
+import { useMoved } from '@/hooks/useMoved'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useRemote } from '@/hooks/useRemote'
 import { useShortcut } from '@/hooks/useShortcut'
 import { useCompact, useSidebarSections } from '@/hooks/useStoredFlag'
 import { useStow } from '@/hooks/useStow'
+import { useSystemData } from '@/hooks/useSystemData'
 import { useTheme } from '@/hooks/useTheme'
 import { useUpdate } from '@/hooks/useUpdate'
 import { useWorktrees } from '@/hooks/useWorktrees'
@@ -52,6 +65,13 @@ export function App() {
   const activity = useActivity()
   const devTools = useDevTools()
   const worktrees = useWorktrees()
+  const moved = useMoved()
+  const systemData = useSystemData()
+  const [systemPartId, setSystemPartId] = useState<string | null>(null)
+  const [lastMove, setLastMove] = useState<LastMove | null>(null)
+  const alone = useLeftAlone()
+  const [reviewing, setReviewing] = useState(false)
+  const [menuBar, setMenuBar] = useMenuBar()
   const { places, suggestions, add: addPlace, remove: removePlace, hideSuggestion } = usePlaces()
   const [shelf, setShelf] = useState<ShelfId>('everything')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -79,6 +99,8 @@ export function App() {
   const { theme, choose: chooseTheme } = useTheme()
   const [autoScan, setAutoScan] = useAutoScan({ loaded: state.loaded, scanning: state.scanning, scannedAt: state.scannedAt, scan: rescan })
   const activeShelf = shelves.find((entry) => entry.id === shelf) ?? shelves[0]
+  // Not sorted on the storage bar opens System Data in place of a shelf.
+  const showSystem = !panel && shelf === 'other'
 
   // Compact tightens the whole window, not only the rows: components read it through the `compact:` variant.
   useEffect(() => {
@@ -118,6 +140,12 @@ export function App() {
     () => segmentTotals(state.items, state.volume?.usedBytes ?? 0, state.volume?.freeBytes ?? 0),
     [state.items, state.volume]
   )
+  const plan = useMemo(() => readyToFree(state.items, alone.paths), [state.items, alone.paths])
+  const readyBytes = state.done ? plan.safeBytes : 0
+  // The menu bar item and the low-space note quote what the last scan found.
+  useEffect(() => {
+    if (state.loaded && !state.scanning) void window.stow?.setReadyBytes(readyBytes).catch(() => {})
+  }, [readyBytes, state.loaded, state.scanning])
   const selected = state.items.find((item) => item.id === selectedId) ?? null
   const progress = state.total > 0 ? Math.min(100, (state.completed / state.total) * 100) : 0
   const trashItem = state.items.find((item) => item.id === 'trash')
@@ -125,6 +153,17 @@ export function App() {
   const tool = devTools.tools?.find((entry) => entry.id === toolId) ?? null
   const worktree = worktrees.report?.worktrees.find((entry) => entry.path === worktreePath) ?? null
   const activePlace = !panel && places.some((place) => place.path === browse.stack[0]?.path) ? (browse.stack[0]?.path ?? null) : null
+
+  const dismissMove = useCallback(() => setLastMove(null), [])
+
+  function moveToBin(targets: TrashTarget[]): void {
+    if (targets.length === 0) return
+    void trashMany(targets).then((result) => {
+      if (result.trashed.length === 0) return
+      browse.forget(result.trashed)
+      setLastMove({ ids: result.moved, count: result.trashed.length, bytes: result.bytes, at: Date.now() })
+    })
+  }
 
   function selectShelf(id: ShelfId): void {
     setPanel(null)
@@ -134,6 +173,7 @@ export function App() {
       setSelectedId(null)
     }
     setShelf(id)
+    if (id === 'other' && !systemData.parts) void systemData.check()
   }
 
   function openTools(): void {
@@ -238,6 +278,7 @@ export function App() {
             <>
               {state.volumeError && <p className="text-coral mb-2 text-sm">{state.volumeError}</p>}
               <StorageWall totals={totals} active={shelf} onSelect={selectShelf} ready={Boolean(state.volume)} compact={compact} />
+              {state.done && !state.scanning && <ReadyNote plan={plan} onReview={() => setReviewing(true)} />}
               {state.done && <AccessNote limited={state.limited} />}
             </>
           )}
@@ -278,7 +319,7 @@ export function App() {
               onSettings={() => setSettingsOpen(true)}
             />
           )}
-          <main className="bg-sheet flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
+          <main className="bg-sheet relative flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
             {machine ? (
               <MachinePane remote={remote} machine={machine} focus={remoteFocus} compact={compact} onFocus={setRemoteFocus} />
             ) : showTools ? (
@@ -299,6 +340,16 @@ export function App() {
                 compact={compact}
                 onSelect={setWorktreePath}
                 onCheck={() => void worktrees.check()}
+              />
+            ) : showSystem && !browse.current ? (
+              <SystemDataView
+                parts={systemData.parts}
+                unsorted={totals.other}
+                checking={systemData.checking}
+                selectedId={systemPartId}
+                compact={compact}
+                onSelect={setSystemPartId}
+                onCheck={() => void systemData.check()}
               />
             ) : browse.opening && !browse.current ? (
               <FolderSkeleton compact={compact} />
@@ -330,6 +381,17 @@ export function App() {
                 onTrashMany={setTrashTargets}
               />
             )}
+            {!machine && (
+              <MovedBanner
+                move={lastMove}
+                onPutBack={moved.putBack}
+                onScan={() => {
+                  setLastMove(null)
+                  rescan()
+                }}
+                onDismiss={dismissMove}
+              />
+            )}
           </main>
           <aside className="min-h-0 min-w-0" aria-label="Details">
             <ScrollArea className="h-full">
@@ -355,6 +417,10 @@ export function App() {
                     onRemove={() => setConfirmWorktree(worktree?.path ?? null)}
                     onReveal={() => worktree && void window.stow?.revealWorktree(worktree.path)}
                   />
+                </div>
+              ) : showSystem && !browse.current ? (
+                <div key={systemPartId ?? 'none'} className="fade-in h-full">
+                  <SystemPartDetails part={systemData.parts?.find((part) => part.id === systemPartId) ?? null} />
                 </div>
               ) : (
                 <div key={browse.focus?.path ?? selected?.id ?? 'none'} className="fade-in h-full">
@@ -386,6 +452,9 @@ export function App() {
         sections={sidebar.shown}
         onSection={sidebar.show}
         onHelp={() => void window.stow?.openHelp()}
+        moved={<RecentlyMoved items={moved.items} putting={moved.putting} onRefresh={moved.refresh} onPutBack={moved.putBack} onScan={rescan} />}
+        leftAlone={<LeftAloneSettings />}
+        menuBar={<MenuBarSettings prefs={menuBar} onChange={setMenuBar} />}
         machines={REMOTE_ENABLED ? <MachinesSettings remote={remote} onPair={openPairing} /> : undefined}
       />
       {REMOTE_ENABLED && (
@@ -443,9 +512,19 @@ export function App() {
         onConfirm={() => {
           const trashPath = trashItem?.path
           setConfirmEmpty(false)
+          setLastMove(null)
           void emptyTrash().then((ok) => {
             if (ok && trashPath) browse.forget([trashPath])
           })
+        }}
+      />
+      <ReadyDialog
+        plan={plan}
+        open={reviewing}
+        onCancel={() => setReviewing(false)}
+        onConfirm={(targets) => {
+          setReviewing(false)
+          moveToBin(targets)
         }}
       />
       <TrashDialog
@@ -454,10 +533,7 @@ export function App() {
         onConfirm={() => {
           const targets = trashTargets
           setTrashTargets(null)
-          if (!targets || targets.length === 0) return
-          void trashMany(targets).then((trashed) => {
-            if (trashed.length > 0) browse.forget(trashed)
-          })
+          if (targets) moveToBin(targets)
         }}
       />
     </TooltipProvider>

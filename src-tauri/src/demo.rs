@@ -147,6 +147,42 @@ fn items() -> Vec<StorageItem> {
             limited: false,
         });
     }
+    // Last, so a folder lookup never mistakes this pathless row for the owner of a path.
+    let leftovers: Vec<StorageChild> = [
+        ("Library/Application Support/com.spotify.client", bytes(1.9 * GB), "App data for com.spotify.client"),
+        ("Library/Caches/com.adobe.acc.AdobeCreativeCloud", bytes(840.0 * MB), "Cache for com.adobe.acc.AdobeCreativeCloud"),
+        ("Library/Application Support/com.electron.whatsapp", bytes(420.0 * MB), "App data for com.electron.whatsapp"),
+    ]
+    .iter()
+    .map(|(relative, bytes, what)| {
+        let path = paths::join(&[HOME, relative]);
+        StorageChild {
+            name: paths::basename(&path),
+            path,
+            bytes: *bytes,
+            kind: Some(crate::model::EntryKind::Folder),
+            verdict: Verdict::Optional,
+            summary: format!("{what}. No app on this Mac goes by that name."),
+            trashable: true,
+        }
+    })
+    .collect();
+    roots.push(StorageItem {
+        id: "app-leftovers".to_string(),
+        title: "Leftovers from removed apps".to_string(),
+        path: String::new(),
+        bytes: leftovers.iter().map(|child| child.bytes).sum(),
+        verdict: Verdict::Optional,
+        group: "Apps".to_string(),
+        summary: "Library folders named after apps that are no longer on this Mac.".to_string(),
+        detail: "Apps leave data, caches and saved windows behind when you drag them to the Bin.".to_string(),
+        children: leftovers,
+        trashable: false,
+        lift_from_parent: true,
+        shadow: false,
+        complete: true,
+        limited: false,
+    });
     roots
 }
 
@@ -269,4 +305,29 @@ pub fn expand_demo_home(file_path: &str) -> String {
     } else {
         file_path.to_string()
     }
+}
+
+// A few things Stow moved earlier, for Settings › Recently moved.
+pub fn demo_moved() -> Vec<crate::bin::MovedItem> {
+    let now = crate::model::now_ms();
+    let hour = 60 * 60 * 1000;
+    [
+        ("Library/Caches/com.spotify.client", 1_840_000_000_u64, hour),
+        ("Library/Developer/Xcode/DerivedData", 6_420_000_000, 3 * hour),
+        ("Downloads/Xcode_16.dmg", 3_100_000_000, 26 * hour),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(index, (relative, bytes, ago))| {
+        let path = format!("{HOME}/{relative}");
+        crate::bin::MovedItem {
+            id: index as i64 + 1,
+            name: crate::paths::basename(&path),
+            bin: format!("{HOME}/.Trash/{}", crate::paths::basename(&path)),
+            path,
+            bytes: *bytes,
+            moved_at: now - ago,
+        }
+    })
+    .collect()
 }

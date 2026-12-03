@@ -3,6 +3,7 @@ compile_error!("Stow runs on macOS.");
 
 mod activity;
 mod assistant;
+mod bin;
 mod catalog;
 mod classify;
 mod commands;
@@ -15,12 +16,15 @@ mod guard;
 mod icons;
 mod info;
 mod items;
+mod leftovers;
 mod menu;
+mod menubar;
 mod model;
 mod paths;
 mod scanner;
 mod store;
 mod suggest;
+mod systemdata;
 mod updates;
 mod version;
 mod volume;
@@ -35,6 +39,7 @@ use crate::activity::Activity;
 use crate::demo::is_demo;
 use crate::devtools::DevTools;
 use crate::icons::Icons;
+use crate::menubar::MenuBar;
 use crate::scanner::Scanner;
 use crate::store::{Db, Store};
 use crate::updates::Updates;
@@ -48,6 +53,7 @@ pub struct AppState {
     pub activity: Arc<Activity>,
     pub devtools: Arc<DevTools>,
     pub worktrees: Arc<Worktrees>,
+    pub menubar: Arc<MenuBar>,
     db: Db,
 }
 
@@ -55,11 +61,18 @@ pub struct AppState {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
-            }
+            menubar::show_main(app);
         }))
+        // With the menu bar item on, closing the window keeps Stow running there. Open Stow or the Dock icon brings it back.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let kept = window.app_handle().try_state::<AppState>().is_some_and(|state| state.menubar.prefs().shown);
+                if kept {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .setup(|app| {
             let dir = data_dir(app.handle());
             std::fs::create_dir_all(&dir).map_err(|error| -> Box<dyn std::error::Error> { Box::new(error) })?;
@@ -78,6 +91,8 @@ pub fn run() {
                 let db = db.clone();
                 // Folder requests wait for this, so it must say ready even if a saved row cannot be read.
                 std::thread::spawn(move || {
+                    let alone = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| db.read(|store| store.read_left_alone()))).unwrap_or_default();
+                    scanner.load_left_alone(alone);
                     let folders = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| db.read(|store| store.read_folders()))).unwrap_or_default();
                     scanner.hydrate_folders(folders);
                     scanner.ready();
@@ -86,7 +101,17 @@ pub fn run() {
             let icons = Arc::new(Icons::new());
             let warming = icons.clone();
             std::thread::spawn(move || warming.warm());
-            app.manage(AppState { scanner, icons, updates: Arc::new(Mutex::new(Updates::new())), activity, devtools: Arc::new(DevTools::new()), worktrees: Arc::new(Worktrees::new()), db });
+            let menubar = MenuBar::new(app.handle().clone(), db.clone());
+            app.manage(AppState {
+                scanner,
+                icons,
+                updates: Arc::new(Mutex::new(Updates::new())),
+                activity,
+                devtools: Arc::new(DevTools::new()),
+                worktrees: Arc::new(Worktrees::new()),
+                menubar,
+                db,
+            });
             menu::install_menu(app.handle())?;
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_background_color(Some(background(system_dark())));
@@ -123,10 +148,21 @@ pub fn run() {
             commands::worktrees,
             commands::remove_worktree,
             commands::reveal_worktree,
+            commands::moved,
+            commands::put_back,
+            commands::left_alone,
+            commands::set_left_alone,
+            commands::menu_bar,
+            commands::set_menu_bar,
+            commands::set_ready_bytes,
+            commands::system_data,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Stow")
         .run(|app, event| {
+            if let RunEvent::Reopen { .. } = event {
+                menubar::show_main(app);
+            }
             if matches!(event, RunEvent::Exit) {
                 if let Some(state) = app.try_state::<AppState>() {
                     state.scanner.stop();

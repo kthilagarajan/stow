@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { LeftAloneProvider } from './hooks/useLeftAlone'
 import { applyTheme, storedTheme } from './lib/theme'
 import { trackFocusMode } from './lib/focusMode'
 import './lib/bridge'
@@ -10,4 +11,9 @@ applyTheme(storedTheme())
 trackFocusMode()
 
 const root = document.getElementById('root')
-if (root) createRoot(root).render(<App />)
+if (root)
+  createRoot(root).render(
+    <LeftAloneProvider>
+      <App />
+    </LeftAloneProvider>
+  )

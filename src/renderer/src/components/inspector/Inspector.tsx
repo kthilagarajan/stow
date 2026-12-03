@@ -1,6 +1,6 @@
 import type { FolderEntry, StorageItem, TrashTarget, Verdict } from '@shared/types'
 import { AskButton } from '@/components/dialogs/AskDialog'
-import { ChevronRight, FolderOpen, FolderSearch, Trash2 } from 'lucide-react'
+import { ChevronRight, FolderOpen, FolderSearch, Lock, LockOpen, Trash2 } from 'lucide-react'
 import { ActionTile } from '@/components/common/ActionTile'
 import { IconAction } from '@/components/common/ListRow'
 import { Badge } from '@/components/ui/badge'
@@ -13,6 +13,7 @@ import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useFileIcons } from '@/hooks/useFileIcons'
+import { useLeftAlone } from '@/hooks/useLeftAlone'
 import { canLookInside, diskName, tagFor, type FocusDetail } from '@/lib/browse'
 import { formatBytes } from '@/lib/format'
 import type { PromptSubject } from '@/lib/prompt'
@@ -39,6 +40,7 @@ export function Inspector({
   onOpen: (filePath: string, label: string, summary: string) => void
 }) {
   const icons = useFileIcons([item?.path ?? '', ...(item?.children.map((child) => child.path) ?? [])])
+  const alone = useLeftAlone()
 
   if (focus) {
     return (
@@ -78,8 +80,10 @@ export function Inspector({
   }
 
   const style = verdicts[item.verdict]
-  const pathLabel = item.id === 'node-modules' ? 'Inside your project folders' : item.path
-  const canReveal = Boolean(item.path) && item.id !== 'node-modules'
+  // Rows with no path of their own gather folders from several places.
+  const gathered = item.id === 'node-modules' ? 'Inside your project folders' : 'In several Library folders'
+  const pathLabel = item.path || gathered
+  const canReveal = Boolean(item.path)
   const spread = item.children.length === 0 && item.bytes > 5_000_000 && item.complete
 
   return (
@@ -139,7 +143,7 @@ export function Inspector({
                       <p className="text-mist min-w-0 flex-1 pt-1 text-xs leading-relaxed">{child.summary}</p>
                       <div className="-mr-1.5 -mb-1 flex shrink-0">
                         <IconAction label="Reveal in Finder" icon={FolderSearch} onClick={() => onReveal(child.path)} />
-                        {child.trashable && (
+                        {child.trashable && !alone.blocks(child.path) && (
                           <IconAction
                             danger
                             label={busyPath === child.path ? 'Moving…' : `Move to ${BIN}`}
@@ -171,7 +175,7 @@ export function Inspector({
         <Actions
           subject={{
             title: diskName(item.path, item.title),
-            path: item.id === 'node-modules' ? 'Inside your project folders' : item.path,
+            path: pathLabel,
             bytes: item.bytes,
             verdict: item.verdict,
             summary: item.summary,
@@ -183,7 +187,8 @@ export function Inspector({
               summary: child.summary
             }))
           }}
-          note={item.id === 'node-modules' ? null : criticalNote(item.path)}
+          path={item.path}
+          note={item.path ? criticalNote(item.path) : null}
           canOpen={canLookInside(item.path)}
           canReveal={canReveal}
           trashable={item.trashable}
@@ -253,6 +258,7 @@ function DetailCard({
         <p className="text-sm leading-relaxed">{detail || summary}</p>
         <Actions
           subject={{ title, path, bytes, verdict, summary, detail, entries }}
+          path={path}
           note={criticalNote(path)}
           canOpen={canOpen}
           canReveal={canReveal}
@@ -270,6 +276,7 @@ function DetailCard({
 
 function Actions({
   subject,
+  path,
   note,
   canOpen,
   canReveal,
@@ -280,6 +287,8 @@ function Actions({
   onTrash
 }: {
   subject: PromptSubject
+  // Empty for rows that are not one folder, like Project dependencies.
+  path: string
   note: CriticalNote | null
   canOpen: boolean
   canReveal: boolean
@@ -289,6 +298,9 @@ function Actions({
   onReveal: () => void
   onTrash: () => void
 }) {
+  const alone = useLeftAlone()
+  const leftAlone = Boolean(path) && alone.has(path)
+  const holds = Boolean(path) && !leftAlone && alone.blocks(path)
   return (
     <div className="flex flex-col gap-2 compact:gap-1.5">
       <div className="grid auto-cols-fr grid-flow-col gap-2 compact:gap-1.5">
@@ -296,12 +308,36 @@ function Actions({
         {canReveal && <ActionTile icon={FolderSearch} label="Reveal" hint="Reveal in Finder" onClick={onReveal} />}
         <AskButton subject={subject} />
       </div>
-      {trashable && (
+      {trashable && !leftAlone && !holds && (
         <Button variant="destructive" className="h-10 w-full compact:h-8" disabled={busy} onClick={onTrash}>
           <Trash2 aria-hidden />
           {busy ? 'Moving…' : `Move to ${BIN}`}
           {!busy && subject.bytes > 0 && <span className="font-mono text-xs font-normal opacity-80">{formatBytes(subject.bytes)}</span>}
         </Button>
+      )}
+      {holds && trashable && (
+        <p className="text-mist bg-fog/80 flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs leading-relaxed">
+          <Lock className="size-4 shrink-0" aria-hidden />
+          Something inside is left alone, so Stow won’t move this whole folder. Look inside to move the rest.
+        </p>
+      )}
+      {leftAlone ? (
+        <div className="bg-fog/80 flex items-center gap-2.5 rounded-xl py-1.5 pr-1.5 pl-3">
+          <Lock className="text-mist size-4 shrink-0" aria-hidden />
+          <p className="text-mist min-w-0 flex-1 text-xs leading-relaxed">You asked Stow to leave this alone. It won’t offer it, or anything inside, for the {BIN}.</p>
+          <Button variant="ghost" size="sm" onClick={() => alone.set(path, false)}>
+            <LockOpen aria-hidden />
+            Stop
+          </Button>
+        </div>
+      ) : (
+        path &&
+        (trashable || canOpen) && (
+          <Button variant="ghost" size="sm" className="text-mist hover:text-ink self-start" onClick={() => alone.set(path, true)} title={`Stow will never offer this, or anything inside it, for the ${BIN}`}>
+            <Lock aria-hidden />
+            Leave alone
+          </Button>
+        )
       )}
       <CriticalWarning note={note} className="mt-1" />
     </div>

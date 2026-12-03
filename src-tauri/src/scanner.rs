@@ -9,6 +9,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::watch;
 
 use crate::activity::{Activity, Busy};
+use crate::bin::{self, MovedItem, PutBackResult};
 use crate::catalog::{discover_roots, is_heavy, RootSpec};
 use crate::classify::{classify_entry, classify_large_file, ParentClass};
 use crate::describe::{describe_child, file_kind, folder_kind};
@@ -16,6 +17,7 @@ use crate::disk::{self, browse_pool, scan_pool, Profile, Walk};
 use crate::exec::{self, Tracked};
 use crate::guard::{self, TrashRecord};
 use crate::items::apply_trash;
+use crate::leftovers;
 use crate::model::{
     now_ms, EntryDetail, EntryKind, FolderEntry, FolderListing, FolderResult, FolderUpdate, SavedFolder, SavedFolderEntry, SavedScan, ScanEvent, SizeUpdate,
     LargestPart, StorageChild, StorageItem, TrashBatchResult, TrashResult, Verdict,
@@ -101,6 +103,8 @@ struct Inner {
     removed: HashSet<String>,
     home: String,
     listing_tokens: HashMap<String, u64>,
+    // Folders the person asked Stow never to offer for the Bin, with everything inside them.
+    left_alone: Vec<String>,
 }
 
 struct Shared {
@@ -130,7 +134,7 @@ const EMPTY_TRASH_SCRIPT: &str = "try\n  tell application \"Finder\" to empty tr
 fn empty_trash_failure(code: Option<i32>) -> TrashResult {
     match code {
         // The person cancelled, so there is nothing to tell them.
-        Some(-128) => TrashResult { ok: false, error: None, bytes: None },
+        Some(-128) => TrashResult { ok: false, error: None, bytes: None, moved: None },
         Some(-1743) => TrashResult::err(
             "Stow isn't allowed to control Finder, so nothing was deleted. Allow it in System Settings, Privacy & Security, Automation, then try again.",
         ),
@@ -155,6 +159,7 @@ impl Scanner {
                     removed: HashSet::new(),
                     home: paths::home_dir(),
                     listing_tokens: HashMap::new(),
+                    left_alone: Vec::new(),
                 }),
                 processes: Mutex::new(Vec::new()),
                 generation: AtomicU64::new(0),
@@ -211,6 +216,25 @@ impl Scanner {
         }
     }
 
+    pub fn load_left_alone(&self, mut list: Vec<String>) {
+        list.sort();
+        lock(&self.shared.inner).left_alone = list;
+    }
+
+    pub fn left_alone(&self) -> Vec<String> {
+        lock(&self.shared.inner).left_alone.clone()
+    }
+
+    pub fn set_left_alone(&self, path: &str, alone: bool) -> Vec<String> {
+        let mut inner = lock(&self.shared.inner);
+        inner.left_alone.retain(|entry| entry != path);
+        if alone {
+            inner.left_alone.push(path.to_string());
+            inner.left_alone.sort();
+        }
+        inner.left_alone.clone()
+    }
+
     /// Lets folder requests through once saved listings are loaded.
     pub fn ready(&self) {
         self.shared.hydrated.send_replace(true);
@@ -254,7 +278,7 @@ impl Scanner {
             return false;
         }
         let (light, heavy): (Vec<_>, Vec<_>) = specs.into_iter().partition(|spec| !is_heavy(spec));
-        let total = (light.len() + heavy.len() + 2) as u32;
+        let total = (light.len() + heavy.len() + 3) as u32;
         let completed = Arc::new(AtomicU64::new(0));
         let limited = Arc::new(AtomicU64::new(0));
         busy.progress(None, 0, total);
@@ -318,6 +342,16 @@ impl Scanner {
             return false;
         }
         let done = completed.load(Ordering::SeqCst) as u32;
+        busy.progress(Some("Leftovers from removed apps".to_string()), done, total);
+        emit(&self.shared, generation, status("Looking for leftovers from removed apps".to_string(), done, total));
+        if let Some(leftovers) = find_leftovers(self.shared.clone(), generation).await {
+            publish_item(&self.shared, generation, leftovers);
+        }
+        completed.fetch_add(1, Ordering::SeqCst);
+        if !current() {
+            return false;
+        }
+        let done = completed.load(Ordering::SeqCst) as u32;
         busy.progress(Some("Large files".to_string()), done, total);
         emit(&self.shared, generation, status("Looking for large files".to_string(), done, total));
         for item in find_large_files(self.shared.clone(), generation).await {
@@ -368,6 +402,7 @@ impl Scanner {
         let inner = lock(&self.shared.inner);
         let record = guard::lookup_record(&inner.registry, file_path).or_else(|| guard::lookup_record(&inner.registry, &real));
         guard::trash_decision(&real, &inner.home, record)?;
+        guard::not_left_alone(&[file_path, real.as_str()], &inner.left_alone)?;
         Ok(Approved { path: file_path.to_string(), bytes: measured_size(&inner, &real), real })
     }
 
@@ -386,6 +421,77 @@ impl Scanner {
         self.shared.db.write(move |store| store.persist_trash(&moved));
     }
 
+    // Notes where Finder put each thing, so it can be put back from Stow. Things Finder gave no place for stay in the Bin as usual.
+    fn remember_moved(&self, places: &[(&Approved, Option<String>)]) -> Vec<i64> {
+        let at = now_ms();
+        let items: Vec<MovedItem> = places
+            .iter()
+            .enumerate()
+            .filter_map(|(index, (item, place))| {
+                let bin = place.clone()?;
+                Some(MovedItem { id: at * 1000 + index as i64, name: paths::basename(&item.real), path: item.real.clone(), bin, bytes: item.bytes.unwrap_or(0), moved_at: at })
+            })
+            .collect();
+        let ids = items.iter().map(|item| item.id).collect();
+        if !items.is_empty() {
+            self.shared.db.write(move |store| store.add_moved(&items));
+        }
+        ids
+    }
+
+    /// Puts things Stow moved back where they were. Only ids from Stow's own list are accepted, and each one is checked again.
+    pub async fn put_back(&self, ids: Vec<i64>) -> PutBackResult {
+        let _busy = self.shared.activity.begin("put-back", None);
+        let home = lock(&self.shared.inner).home.clone();
+        let db = self.shared.db.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            let listed = db.read(|store| store.read_moved());
+            let mut restored = Vec::new();
+            let mut done = Vec::new();
+            let mut error = None;
+            for id in ids {
+                let Some(item) = listed.iter().find(|item| item.id == id) else {
+                    error.get_or_insert("Stow no longer has that in its list.".to_string());
+                    continue;
+                };
+                let exists = |path: &str| std::fs::symlink_metadata(path).is_ok();
+                let is_dir = |path: &str| std::fs::metadata(path).map(|meta| meta.is_dir()).unwrap_or(false);
+                if let Err(reason) = bin::may_put_back(item, &home, exists, is_dir) {
+                    error.get_or_insert(reason);
+                    continue;
+                }
+                match bin::put_back_with_finder(item) {
+                    bin::PutBack::Done => {
+                        restored.push(item.path.clone());
+                        done.push(item.id);
+                    }
+                    bin::PutBack::Gone => {
+                        error.get_or_insert(format!("{} is no longer in the Bin.", item.name));
+                        done.push(item.id);
+                    }
+                    bin::PutBack::Failed(reason) => {
+                        error.get_or_insert(reason);
+                    }
+                }
+            }
+            (restored, done, error)
+        })
+        .await;
+        let Ok((restored, done, error)) = result else {
+            return PutBackResult { restored: Vec::new(), error: Some("Stow couldn't put it back.".to_string()) };
+        };
+        if !done.is_empty() {
+            self.shared.db.write(move |store| store.forget_moved(&done));
+        }
+        {
+            let mut inner = lock(&self.shared.inner);
+            for path in &restored {
+                inner.removed.remove(path);
+            }
+        }
+        PutBackResult { restored, error }
+    }
+
     /// Something else moved this folder to the Bin, such as a worktree removal, so its measured rows go too.
     pub fn forget_moved(&self, real_path: &str) {
         let mut inner = lock(&self.shared.inner);
@@ -399,14 +505,15 @@ impl Scanner {
             Ok(approved) => approved,
             Err(error) => return TrashResult::err(error),
         };
-        let real = approved.real.clone();
-        let moved = tokio::task::spawn_blocking(move || trash::delete(&real).is_ok()).await.unwrap_or(false);
-        if !moved {
+        let reals = vec![approved.real.clone()];
+        let results = tokio::task::spawn_blocking(move || move_to_bin(&reals)).await.unwrap_or_default();
+        let Some((true, place)) = results.into_iter().next() else {
             return TrashResult::err(NOT_MOVED);
-        }
+        };
         self.moved(&approved);
         self.persist(&[&approved]);
-        TrashResult::ok(approved.bytes)
+        let ids = self.remember_moved(&[(&approved, place)]);
+        TrashResult { moved: Some(ids), ..TrashResult::ok(approved.bytes) }
     }
 
     pub async fn trash_many(&self, paths: Vec<String>) -> TrashBatchResult {
@@ -440,11 +547,12 @@ impl Scanner {
         }
         let reals: Vec<String> = approved.iter().map(|item| item.real.clone()).collect();
         let count = reals.len();
-        let results = tokio::task::spawn_blocking(move || move_to_bin(&reals)).await.unwrap_or_else(|_| vec![false; count]);
+        let results = tokio::task::spawn_blocking(move || move_to_bin(&reals)).await.unwrap_or_else(|_| vec![(false, None); count]);
         let mut trashed = Vec::new();
         let mut sizes = BTreeMap::new();
         let mut moved = Vec::new();
-        for (item, ok) in approved.iter().zip(&results) {
+        let mut places = Vec::new();
+        for (item, (ok, place)) in approved.iter().zip(&results) {
             if !ok {
                 error.get_or_insert(NOT_MOVED.to_string());
                 continue;
@@ -455,14 +563,16 @@ impl Scanner {
             }
             trashed.push(item.path.clone());
             moved.push(item);
+            places.push((item, place.clone()));
         }
         for (path, parent) in inside {
-            if results.get(parent) == Some(&true) {
+            if results.get(parent).is_some_and(|(ok, _)| *ok) {
                 trashed.push(path);
             }
         }
         self.persist(&moved);
-        TrashBatchResult { trashed, error, sizes: Some(sizes) }
+        let ids = self.remember_moved(&places);
+        TrashBatchResult { trashed, error, sizes: Some(sizes), moved: Some(ids) }
     }
 
     pub async fn empty_trash(&self) -> TrashResult {
@@ -1237,16 +1347,27 @@ fn expand_tilde(file_path: &str, home: &str) -> String {
     }
 }
 
-// One Finder request for the whole batch. If it fails part way, each path is tried again on its own,
-// and a path that is already gone counts as moved.
-fn move_to_bin(reals: &[String]) -> Vec<bool> {
+// One Finder request for the whole batch, which also says where each thing landed. If it fails part way, each path
+// is tried again on its own, and a path that is already gone counts as moved.
+fn move_to_bin(reals: &[String]) -> Vec<(bool, Option<String>)> {
     if reals.is_empty() {
         return Vec::new();
     }
-    if trash::delete_all(reals).is_ok() {
-        return vec![true; reals.len()];
+    if let Ok(places) = bin::move_with_finder(reals) {
+        return places.into_iter().map(|place| (true, place)).collect();
     }
-    reals.iter().map(|real| trash::delete(real).is_ok() || std::fs::symlink_metadata(real).is_err()).collect()
+    reals
+        .iter()
+        .map(|real| {
+            if std::fs::symlink_metadata(real).is_err() {
+                return (true, None);
+            }
+            match bin::move_with_finder(std::slice::from_ref(real)) {
+                Ok(places) => (true, places.into_iter().next().flatten()),
+                Err(()) => (trash::delete(real).is_ok() || std::fs::symlink_metadata(real).is_err(), None),
+            }
+        })
+        .collect()
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -1469,6 +1590,70 @@ async fn find_dependencies(shared: Arc<Shared>, generation: u64) -> Option<Stora
         lift_from_parent: true,
         shadow: false,
         complete: !found.timed_out,
+        limited: false,
+    })
+}
+
+async fn find_leftovers(shared: Arc<Shared>, generation: u64) -> Option<StorageItem> {
+    let home = lock(&shared.inner).home.clone();
+    let found = tokio::task::spawn_blocking(move || {
+        let installed = leftovers::installed_ids(&home);
+        leftovers::find(&home, &installed)
+    })
+    .await
+    .ok()?;
+    if found.is_empty() || generation != shared.generation.load(Ordering::SeqCst) {
+        return None;
+    }
+    let children = Arc::new(Mutex::new(Vec::new()));
+    pool(found.into_iter().take(120).collect(), 3, {
+        let shared = shared.clone();
+        let children = children.clone();
+        move |leftover: leftovers::Leftover| {
+            let shared = shared.clone();
+            let children = children.clone();
+            async move {
+                if generation != shared.generation.load(Ordering::SeqCst) {
+                    return;
+                }
+                let bytes = directory_bytes(shared.clone(), &leftover.path, generation).await;
+                if bytes < 1_000_000 {
+                    return;
+                }
+                lock(&children).push(StorageChild {
+                    name: leftover.name,
+                    path: leftover.path,
+                    bytes,
+                    kind: Some(EntryKind::Folder),
+                    verdict: Verdict::Optional,
+                    summary: format!("{} for {}. No app on this Mac goes by that name.", leftover.place, leftover.id),
+                    trashable: true,
+                });
+            }
+        }
+    })
+    .await;
+    let mut children = lock(&children).clone();
+    if children.is_empty() {
+        return None;
+    }
+    children.sort_by(|a, b| b.bytes.cmp(&a.bytes));
+    children.truncate(60);
+    let bytes = children.iter().map(|child| child.bytes).sum();
+    Some(StorageItem {
+        id: "app-leftovers".to_string(),
+        title: "Leftovers from removed apps".to_string(),
+        path: String::new(),
+        bytes,
+        verdict: Verdict::Optional,
+        group: "Apps".to_string(),
+        summary: "Library folders named after apps that are no longer on this Mac.".to_string(),
+        detail: "Apps leave data, caches and saved windows behind when you drag them to the Bin. Stow found no installed app, and no other app from the same maker, that uses these names. If you still use the app from somewhere Spotlight cannot see, keep its folder. Everything goes to the Bin, so you can put it back.".to_string(),
+        children,
+        trashable: false,
+        lift_from_parent: true,
+        shadow: false,
+        complete: true,
         limited: false,
     })
 }

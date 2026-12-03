@@ -107,7 +107,7 @@ Path aliases: `@/` is `src/renderer/src`, and `@shared/` is `src/shared`.
 ## Releasing
 
 1. Make sure `npm run typecheck`, `npm test`, and `cargo test --manifest-path src-tauri/Cargo.toml` pass on `main`.
-2. Bump `version` in `package.json` (`npm version 0.2.0 --no-git-tag-version`) and commit it. `src-tauri/tauri.conf.json` reads that version.
+2. Bump `version` in `package.json` (`npm version 0.2.0 --no-git-tag-version`) and commit it. `src-tauri/tauri.conf.json` reads that version. Add `release-notes/v0.2.0.md`: a short `## What's new` list of what changed for people, nothing else (no install steps or signing boilerplate, and no names of other apps). The release and the in-app Update sheet show it. Editing that file on `main` later updates the published notes (`.github/workflows/release-notes.yml`).
 3. Tag and push: `git tag v0.2.0 && git push origin main v0.2.0`. `.github/workflows/release.yml` checks the tag matches `package.json`, builds, and publishes a GitHub release with the disk images.
 4. The in-app updater picks the `.app.zip` whose name contains this Mac's architecture: `arm64` or `aarch64`, and `x64` or `x86_64`. The release workflow zips `Stow.app` with `ditto` next to the `.dmg` files `tauri build` writes under `src-tauri/target/release/bundle/dmg/`. A release without a zip for this chip only offers View release.
 

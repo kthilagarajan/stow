@@ -1,0 +1,30 @@
+name: Release notes
+
+# Editing release-notes/<tag>.md on main updates that release's notes on GitHub
+# (and the notes shown by the in-app Update button).
+on:
+  push:
+    branches: [main]
+    paths: ['release-notes/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update published notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for file in release-notes/v*.md; do
+            tag=$(basename "$file" .md)
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release edit "$tag" --notes-file "$file"
+              echo "Updated $tag"
+            fi
+          done

@@ -152,14 +152,20 @@ jobs:
         with:
           name: Stow-mac
           path: release
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: release-notes
+          path: src
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          NOTES: |
-            Stow runs on Macs with Apple silicon. Download the disk image, open it, and drag Stow to Applications.
-
-            Stow is signed and notarized by Apple, so it opens like any other app.
-
-            Copies of Stow that are already installed offer this release from the Update button in the header, and install it with a restart.
-        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Stow $GITHUB_REF_NAME" --notes "$NOTES" --generate-notes
+        # Notes come from release-notes/<tag>.md: a short list of what's new.
+        # Without that file, GitHub's list of merged pull requests is used.
+        run: |
+          notes="src/release-notes/$GITHUB_REF_NAME.md"
+          if [ -f "$notes" ]; then
+            gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Stow $GITHUB_REF_NAME" --notes-file "$notes"
+          else
+            gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Stow $GITHUB_REF_NAME" --generate-notes
+          fi

@@ -18,6 +18,8 @@ import {
   type TrashOutcome
 } from '../../src/shared/remote/protocol'
 import { ReplayGuard, seal, sessionKey, unseal } from '../../src/shared/remote/seal'
+import { cleanupDue, validRule } from '../../src/shared/remote/schedule'
+import { diskSpace, publicState, readCleanup, recordRun, runCleanup, writeCleanup } from './cleanup'
 import type { AgentConfig } from './config'
 import { scan } from './scan'
 import { moveToBin } from './trash'
@@ -26,6 +28,11 @@ import { AGENT_VERSION } from './version'
 const PING_MS = 30_000
 const SILENT_MS = 75_000
 const MAX_BACKOFF_MS = 60_000
+// How often free space is reported, and how often a scheduled cleanup is checked.
+const STATUS_MS = 20 * 60 * 1000
+const CLEANUP_CHECK_MS = 15 * 60 * 1000
+// How long to wait for the relay to say whether the plan allows a scheduled cleanup.
+const MAY_CLEAN_MS = 30_000
 
 export interface AgentOptions {
   config: AgentConfig
@@ -49,8 +56,57 @@ export async function runAgent({ config, os, log, onForgotten }: AgentOptions): 
   let offers = new Map<string, Offer>()
   let backoff = 1000
   let queue: Promise<void> = Promise.resolve()
+  let cleanup = await readCleanup()
+  // The open connection, for status reports and asking about the plan.
+  let current: { send: (message: AgentMessage) => void } | null = null
+  const asking = new Map<string, (ok: boolean) => void>()
+
+  async function report(): Promise<void> {
+    current?.send({ type: 'status', ...(await diskSpace(home)), scheduled: cleanup.rule !== null })
+  }
+
+  // Whether the relay says the plan allows cleaning now. No connection or no answer means no.
+  function mayClean(): Promise<boolean> {
+    if (!current) return Promise.resolve(false)
+    const id = `mc-${Date.now().toString(36)}`
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => (asking.delete(id), resolve(false)), MAY_CLEAN_MS)
+      asking.set(id, (ok) => (clearTimeout(timer), asking.delete(id), resolve(ok)))
+      current?.send({ type: 'may-clean', id })
+    })
+  }
+
+  async function scheduledRun(): Promise<void> {
+    const { freeBytes } = await diskSpace(home)
+    const reason = cleanupDue(cleanup.rule, cleanup.lastRunAt, freeBytes, Date.now())
+    if (!reason) return
+    if (!(await mayClean())) {
+      // Try again at the next check; record a skip at most once a day so the list stays readable.
+      if (!cleanup.runs[0]?.skipped || Date.now() - cleanup.runs[0].at > 24 * 60 * 60 * 1000) {
+        const last = cleanup.lastRunAt
+        cleanup = await recordRun(cleanup, { at: Date.now(), reason, moved: 0, failed: 0, freedBytes: 0, skipped: 'Stow Plus was not active, or the relay could not be reached.' })
+        // A skip is not a run: keep the last real one, so the next check tries again.
+        cleanup = { ...cleanup, lastRunAt: last }
+        await writeCleanup(cleanup)
+      }
+      return
+    }
+    cleanup = await recordRun(cleanup, await runCleanup(os, home, reason, log))
+    await report()
+  }
+
+  setInterval(() => (queue = queue.then(scheduledRun).catch((error: Error) => log(`Scheduled cleanup failed: ${error.message}`))), CLEANUP_CHECK_MS)
+  setInterval(() => void report().catch(() => {}), STATUS_MS)
 
   async function handle(request: RemoteOp): Promise<RemoteResult> {
+    if (request.op === 'cleanup') return { op: 'cleanup', cleanup: publicState(cleanup) }
+    if (request.op === 'schedule') {
+      cleanup = { ...cleanup, rule: request.rule }
+      await writeCleanup(cleanup)
+      log(request.rule ? 'Scheduled cleanup set.' : 'Scheduled cleanup turned off.')
+      void report()
+      return { op: 'schedule', cleanup: publicState(cleanup) }
+    }
     if (request.op === 'scan') {
       log('Scanning…')
       const outcome = await scan(os, home, { LOCALAPPDATA: process.env.LOCALAPPDATA })
@@ -91,6 +147,10 @@ export async function runAgent({ config, os, log, onForgotten }: AgentOptions): 
       lastHeard = Date.now()
       log(`Connected to ${new URL(config.relay).host} as “${config.name}”.`)
       send({ type: 'hello', name: config.name, os, agentVersion: AGENT_VERSION })
+      current = { send }
+      void report().catch(() => {})
+      // A run that came due while offline gets its chance soon after connecting.
+      setTimeout(() => (queue = queue.then(scheduledRun).catch(() => {})), 60_000)
       pinger = setInterval(() => {
         if (Date.now() - lastHeard > SILENT_MS) return ws.close(4000, 'No answer from the relay.')
         ws.send('ping')
@@ -104,6 +164,10 @@ export async function runAgent({ config, os, log, onForgotten }: AgentOptions): 
       try {
         message = JSON.parse(event.data)
       } catch {
+        return
+      }
+      if (message.type === 'may-clean') {
+        asking.get(message.id)?.(message.ok === true)
         return
       }
       if (message.type === 'forgotten') {
@@ -133,6 +197,7 @@ export async function runAgent({ config, os, log, onForgotten }: AgentOptions): 
 
     ws.addEventListener('close', (event) => {
       clearInterval(pinger)
+      current = null
       if (event.code === 4401) {
         void onForgotten()
         return
@@ -153,7 +218,8 @@ export async function runAgent({ config, os, log, onForgotten }: AgentOptions): 
 function validOp(op: unknown): op is RemoteOp {
   if (!op || typeof op !== 'object') return false
   const value = op as Record<string, unknown>
-  if (value.op === 'scan') return true
+  if (value.op === 'scan' || value.op === 'cleanup') return true
+  if (value.op === 'schedule') return value.rule === null || validRule(value.rule) !== null
   return (
     value.op === 'trash' &&
     Array.isArray(value.paths) &&

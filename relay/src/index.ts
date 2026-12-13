@@ -15,12 +15,13 @@ import {
   type AppMessage,
   type RelayToAgent,
   type RelayToApp,
+  KIND_NEEDS,
   type ClaimResponse,
   type RemoteMachine,
   type RemoteOs
 } from '../../src/shared/remote/protocol'
 import { PROOF, PUBLIC_KEY, SEALED } from '../../src/shared/remote/seal'
-import { TRIAL_MS, canPair, planFor, refusal, type LicenceFacts, type Plan } from '../../src/shared/remote/plan'
+import { TRIAL_MS, canClean, planFor, refusal, type LicenceFacts, type Plan } from '../../src/shared/remote/plan'
 import { billingOn, provider, type BillingEnv } from './billing'
 
 interface Env extends BillingEnv {
@@ -47,6 +48,10 @@ interface MachineRecord {
   secretHash: string
   agentKey: string
   agentProof: string
+  freeBytes?: number | null
+  totalBytes?: number | null
+  reportedAt?: number | null
+  scheduled?: boolean
 }
 
 interface PendingCode {
@@ -193,7 +198,7 @@ export class Account extends DurableObject<Env> {
     }
     const attachment = ws.deserializeAttachment() as Attachment | null
     if (attachment?.role === 'app') await this.fromApp(ws, parsed as AppMessage)
-    else if (attachment?.role === 'agent') await this.fromAgent(attachment.machineId, parsed as AgentMessage)
+    else if (attachment?.role === 'agent') await this.fromAgent(ws, attachment.machineId, parsed as AgentMessage)
   }
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
@@ -289,8 +294,8 @@ export class Account extends DurableObject<Env> {
       case 'request': {
         if (typeof message.id !== 'string' || message.id.length > 64 || !MACHINE_ID.test(message.machineId)) return
         const agent = this.ctx.getWebSockets(`agent:${message.machineId}`)[0]
-        const kind = message.kind === 'scan' || message.kind === 'trash' ? message.kind : null
-        const refused = kind && refusal(await this.plan(), kind === 'scan' ? 'scan' : 'clean')
+        const kind = typeof message.kind === 'string' && Object.hasOwn(KIND_NEEDS, message.kind) ? message.kind : null
+        const refused = kind && refusal(await this.plan(), KIND_NEEDS[kind])
         if (!kind || typeof message.sealed !== 'string' || !SEALED.test(message.sealed)) {
           send(ws, { type: 'response', id: message.id, machineId: message.machineId, error: 'Stow sent a request the relay does not know.' })
         } else if (refused) {
@@ -367,7 +372,20 @@ export class Account extends DurableObject<Env> {
     await this.broadcastPlan()
   }
 
-  private async fromAgent(machineId: string, message: AgentMessage): Promise<void> {
+  private async fromAgent(ws: WebSocket, machineId: string, message: AgentMessage): Promise<void> {
+    if (message?.type === 'status') {
+      const record = await this.record(machineId)
+      if (!record) return
+      const bytes = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 1e17 ? Math.round(value) : null)
+      const next = { ...record, freeBytes: bytes(message.freeBytes), totalBytes: bytes(message.totalBytes), reportedAt: Date.now(), scheduled: message.scheduled === true }
+      await this.ctx.storage.put(`machine:${machineId}`, next)
+      await this.broadcastMachines()
+      return
+    }
+    if (message?.type === 'may-clean' && typeof message.id === 'string' && message.id.length <= 64) {
+      send(ws, { type: 'may-clean', id: message.id, ok: canClean(await this.plan()) } satisfies RelayToAgent)
+      return
+    }
     if (message?.type === 'hello') {
       const record = await this.record(machineId)
       const os = OS_VALUES.find((value) => value === message.os)
@@ -434,7 +452,17 @@ export class Account extends DurableObject<Env> {
       .map(({ secretHash: _secret, ...record }): RemoteMachine => {
         const online = this.ctx.getWebSockets(`agent:${record.id}`).some((ws) => ws.readyState === WebSocket.OPEN)
         // Machines paired before sealing have no key; the app asks to pair them again.
-        return { ...record, agentKey: record.agentKey ?? null, agentProof: record.agentProof ?? null, online, lastSeen: online ? Date.now() : record.lastSeen }
+        return {
+          ...record,
+          agentKey: record.agentKey ?? null,
+          agentProof: record.agentProof ?? null,
+          freeBytes: record.freeBytes ?? null,
+          totalBytes: record.totalBytes ?? null,
+          reportedAt: record.reportedAt ?? null,
+          scheduled: record.scheduled ?? false,
+          online,
+          lastSeen: online ? Date.now() : record.lastSeen
+        }
       })
       .sort((a, b) => a.pairedAt - b.pairedAt)
   }

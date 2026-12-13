@@ -14,6 +14,7 @@ import {
   type TrashOutcome
 } from '@shared/remote/protocol'
 import type { Plan } from '@shared/remote/plan'
+import type { CleanupRule, CleanupState } from '@shared/remote/schedule'
 import { checkProof, newPairingKey, prove, seal, sessionKey, unseal } from '@shared/remote/seal'
 import { RELAY_URL } from '@/lib/remote'
 import { loadVault, saveVault, type RemoteVault } from '@/lib/vault'
@@ -26,6 +27,9 @@ export interface MachineView {
   // Paths being moved to that machine's Bin right now.
   moving: string[]
   error: string | null
+  // Scheduled cleanup on that machine, once asked for, and whether a change is on its way.
+  cleanup: CleanupState | null
+  savingCleanup: boolean
 }
 
 export interface Pairing {
@@ -35,7 +39,7 @@ export interface Pairing {
   expiresAt: number
 }
 
-const EMPTY: MachineView = { scan: null, scanning: false, moving: [], error: null }
+const EMPTY: MachineView = { scan: null, scanning: false, moving: [], error: null, cleanup: null, savingCleanup: false }
 const UNREADABLE = 'Stow could not read the answer from this machine. Forget it and pair it again.'
 
 // Splits what the relay lists into machines this Mac trusts (their key was proven with a pairing key
@@ -99,7 +103,7 @@ export function useRemote(active: boolean) {
   const [views, setViews] = useState<Record<string, MachineView>>({})
   const [notice, setNotice] = useState<string | null>(null)
   const socket = useRef<WebSocket | null>(null)
-  const pending = useRef(new Map<string, { machineId: string; op: 'scan' | 'trash'; paths?: string[] }>())
+  const pending = useRef(new Map<string, { machineId: string; op: RemoteOp['op']; paths?: string[] }>())
   // Pairing keys made in this session, newest last, with when they stop being useful.
   const pairingKeys = useRef<{ key: string; until: number }[]>([])
   const sessions = useRef(new Map<string, Promise<CryptoKey>>())
@@ -190,6 +194,7 @@ export function useRemote(active: boolean) {
           patch(request.machineId, (view) => ({
             error: answer?.ok === false ? answer.error : UNREADABLE,
             scanning: request.op === 'scan' ? false : view.scanning,
+            savingCleanup: request.op === 'schedule' ? false : view.savingCleanup,
             moving: view.moving.filter((path) => !request.paths?.includes(path))
           }))
           return
@@ -197,8 +202,10 @@ export function useRemote(active: boolean) {
         const result = answer.result
         if (result.op === 'scan') {
           patch(request.machineId, () => ({ scan: result.scan, scanning: false, error: null }))
-        } else {
+        } else if (result.op === 'trash') {
           patch(request.machineId, (view) => ({ ...afterTrash(view, result.outcomes), moving: view.moving.filter((path) => !request.paths?.includes(path)) }))
+        } else {
+          patch(request.machineId, () => ({ cleanup: result.cleanup, savingCleanup: false }))
         }
       }
     }
@@ -293,6 +300,29 @@ export function useRemote(active: boolean) {
     [patch, request]
   )
 
+  const loadCleanup = useCallback(
+    (machineId: string) => {
+      const id = nextId()
+      pending.current.set(id, { machineId, op: 'cleanup' })
+      void request(id, machineId, { op: 'cleanup' }).then((error) => error && pending.current.delete(id))
+    },
+    [request]
+  )
+
+  const setSchedule = useCallback(
+    (machineId: string, rule: CleanupRule | null) => {
+      const id = nextId()
+      pending.current.set(id, { machineId, op: 'schedule' })
+      patch(machineId, () => ({ savingCleanup: true, error: null }))
+      void request(id, machineId, { op: 'schedule', rule }).then((error) => {
+        if (!error) return
+        pending.current.delete(id)
+        patch(machineId, () => ({ savingCleanup: false, error }))
+      })
+    },
+    [patch, request]
+  )
+
   const pair = useCallback(async () => {
     setPairing(null)
     if (!vault) return
@@ -344,7 +374,9 @@ export function useRemote(active: boolean) {
     forget,
     rename: (machineId: string, name: string) => send({ type: 'rename', machineId, name }),
     scan,
-    trash
+    trash,
+    loadCleanup,
+    setSchedule
   }
 }
 

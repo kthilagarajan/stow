@@ -9,11 +9,13 @@ A Cloudflare Worker with two Durable Objects that lets the Stow app reach the ag
 - **Pairing**: the app sends its public key and a proof made with a one-time pairing key; the code remembers both. The agent `POST`s `/v1/claim` with the code, its own public key and proof. The Account creates the machine and returns a token `account.machineId.secret` with the app's key and proof; only the secret's hash stays on the relay. The pairing key itself is only in the command Stow shows, so the relay cannot forge either proof. Claims are rate-limited per IP address.
 - **Sealed messages**: requests and answers carry only `sealed`, AES-GCM under a key the app and agent derive with ECDH (`src/shared/remote/seal.ts`). The relay checks the size and shape and passes them on.
 - **Online status**: an agent holds a WebSocket at `/v1/agent` and pings every 30 seconds. A machine is online while that socket is open; an alarm closes sockets that went quiet.
-- Credentials ride in the WebSocket subprotocol header (`stow.v1, auth.<credential>`), never in a URL.
+- Credentials ride in the WebSocket subprotocol header (`stow.v2, auth.<credential>`), never in a URL.
 
 ## Stow Plus
 
-The relay decides what each account may do (`src/shared/remote/plan.ts`) and sends it to the app as a `plan` message: free (no machines), a 14-day trial (started once per account from Settings › Machines), Stow Plus with a licence (5 machines), and 14 days of scan-only grace after a trial or licence ends. Pairing, claims and requests the plan does not allow are refused here. Requests carry their `kind` (`scan` or `trash`) in the clear for this; the agent drops a request whose sealed op does not match.
+The relay decides what each account may do (`src/shared/remote/plan.ts`) and sends it to the app as a `plan` message: free (no machines), a 14-day trial (started once per account from Settings › Machines), Stow Plus with a licence (5 machines), and 14 days of scan-only grace after a trial or licence ends. Pairing, claims and requests the plan does not allow are refused here. Requests carry their `kind` (`scan`, `cleanup`, `trash` or `schedule`) in the clear for this; the agent drops a request whose sealed op does not match.
+
+Scheduled cleanups run on the agent, which first sends `may-clean` and moves nothing unless the relay answers yes. Agents also send a `status` (free and total space, whether a schedule is set) a few times an hour, which the relay keeps on the machine and passes to the app.
 
 Licences (`src/billing.ts`): the app sends the key over its socket. The relay asks the billing provider for the licence behind it, then a **LicenceSeat** object (one per licence) activates it once and records which account holds it. Adding the key on another Mac moves it there; the old Mac gets the grace period. Each seat asks the provider again every 12 hours, so a cancelled or refunded licence ends on its own; an unreachable provider changes nothing.
 

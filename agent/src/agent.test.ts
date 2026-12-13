@@ -76,3 +76,18 @@ test('login items quote the program for each system', async () => {
   const vbs = startupScript(['C:\\Program Files\\nodejs\\node.exe', 'C:\\Users\\alex\\AppData\\Roaming\\stow-agent\\stow-agent.mjs', 'start', '--service'])
   assert.match(vbs, /Run """C:\\Program Files\\nodejs\\node\.exe"" ""C:\\Users\\alex\\AppData\\Roaming\\stow-agent\\stow-agent\.mjs"" ""start"" ""--service""", 0, False/)
 })
+
+test('a scheduled cleanup moves only safe things to the Trash', { skip: process.platform !== 'linux' }, async () => {
+  const { runCleanup } = await import('./cleanup')
+  const home = await mkdtemp(join(tmpdir(), 'stow-cleanup-'))
+  await mkdir(join(home, '.cache', 'pip'), { recursive: true })
+  await writeFile(join(home, '.cache', 'pip', 'wheel.whl'), 'x'.repeat(4096))
+  await mkdir(join(home, 'Downloads'), { recursive: true })
+  await writeFile(join(home, 'Downloads', 'keep.iso'), 'x'.repeat(4096))
+  const run = await runCleanup('linux', home, 'weekly', () => {})
+  assert.equal(run.moved, 1)
+  assert.ok(run.freedBytes > 0)
+  assert.deepEqual(await readdir(join(home, '.cache')), [])
+  assert.deepEqual(await readdir(join(home, 'Downloads')), ['keep.iso'])
+  assert.deepEqual(await readdir(join(home, '.local', 'share', 'Trash', 'files')), ['pip'])
+})

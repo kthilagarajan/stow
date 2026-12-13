@@ -102,6 +102,7 @@ const api: StowApi = {
   setReadyBytes: (bytes) => invoke<void>('setReadyBytes', { bytes }),
   systemData: () => invoke<SystemPart[]>('systemData'),
   remoteVault: () => invoke<string | null>('remoteVault'),
+  notifyMachineLow: (name, freeBytes) => invoke<void>('notifyMachineLow', { name, freeBytes }),
   setRemoteVault: (value) => invoke<void>('setRemoteVault', { value })
 }
 

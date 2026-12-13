@@ -20,6 +20,7 @@ import { ReadyNote } from '@/components/ready/ReadyNote'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ShelfNav } from '@/components/layout/ShelfNav'
 import { StorageWall } from '@/components/layout/StorageWall'
+import { FleetDialog } from '@/components/remote/FleetDialog'
 import { MachineDetails } from '@/components/remote/MachineDetails'
 import { MachinePane, RemoteNav, remoteTotals } from '@/components/remote/MachinesView'
 import { MachinesSettings } from '@/components/remote/MachinesSettings'
@@ -44,6 +45,7 @@ import { useAutoScan } from '@/hooks/useAutoScan'
 import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
 import { useLeftAlone } from '@/hooks/useLeftAlone'
+import { useMachineAlerts } from '@/hooks/useMachineAlerts'
 import { useMenuBar } from '@/hooks/useMenuBar'
 import { useMoved } from '@/hooks/useMoved'
 import { usePlaces } from '@/hooks/usePlaces'
@@ -88,8 +90,10 @@ export function App() {
   // With Machines on, the header switcher picks the machine the window shows; no machine means this Mac.
   const [remoteFocus, setRemoteFocus] = useState<RemoteFocus>(NO_FOCUS)
   const [pairOpen, setPairOpen] = useState(false)
+  const [fleetOpen, setFleetOpen] = useState(false)
   const [remoteTrash, setRemoteTrash] = useState<RemoteTarget | null>(null)
   const remote = useRemote(REMOTE_ENABLED)
+  useMachineAlerts(remote)
   const machine = (REMOTE_ENABLED && remote.machines?.find((entry) => entry.id === remoteFocus.machineId)) || null
   const machineView = remote.view(machine?.id ?? null)
   const [worktreePath, setWorktreePath] = useState<string | null>(null)
@@ -271,6 +275,7 @@ export function App() {
                 onSelect={switchMachine}
                 onPair={openPairing}
                 onManage={openMachinesSettings}
+                onOverview={() => setFleetOpen(true)}
               />
             ) : undefined
           }
@@ -486,6 +491,14 @@ export function App() {
               setPairOpen(false)
               remote.closePairing()
             }}
+          />
+          <FleetDialog
+            open={fleetOpen}
+            remote={remote}
+            volume={state.volume}
+            readyBytes={state.done ? plan.safeBytes : null}
+            onPick={switchMachine}
+            onClose={() => setFleetOpen(false)}
           />
           <RemoteTrashDialog
             target={remoteTrash}

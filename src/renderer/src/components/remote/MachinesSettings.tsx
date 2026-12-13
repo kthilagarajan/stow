@@ -3,10 +3,12 @@ import { Plus, Unlink } from 'lucide-react'
 import type { RemoteMachine } from '@shared/remote/protocol'
 import { Skeleton } from '@/components/common/Skeletons'
 import { buttonVariants } from '@/components/ui/button'
+import { useMachineAlertLevel } from '@/hooks/useMachineAlerts'
 import type { Remote } from '@/hooks/useRemote'
 import { statusLine } from '@/lib/remote'
 import { cn } from '@/lib/utils'
-import { canPair } from '@shared/remote/plan'
+import { ALERT_GB_CHOICES } from '@shared/remote/alerts'
+import { canPair, canScan } from '@shared/remote/plan'
 import { LiveDot, OsIcon } from './icons'
 import { PlusPanel } from './PlusPanel'
 
@@ -49,11 +51,34 @@ export function MachinesSettings({ remote, onPair }: { remote: Remote; onPair: (
           Pair a machine
         </button>
       </div>
+      {remote.plan && remote.plan.tier !== 'free' && <AlertLevel disabled={!canScan(remote.plan)} />}
       <p className="text-mist text-xs leading-relaxed">
-        Each machine runs a small agent that starts at login. It only scans caches, downloads and build leftovers, and only moves what you confirm here, to
-        its own Bin. What Stow and the agent say to each other is sealed, so the relay in between cannot read it.
+        Each machine runs a small agent that starts at login. It only scans caches, downloads and build leftovers, and moves to its own Bin only what you
+        confirm here, or what is safe to delete when a schedule you set comes due. What Stow and the agent say to each other is sealed, so the relay in
+        between cannot read it.
       </p>
     </div>
+  )
+}
+
+function AlertLevel({ disabled }: { disabled: boolean }) {
+  const [level, setLevel] = useMachineAlertLevel()
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <span className="shrink-0">Note when a machine runs low</span>
+      <select
+        value={level}
+        disabled={disabled}
+        onChange={(event) => setLevel(Number(event.target.value))}
+        className="border-line bg-sheet focus-visible:outline-harbor h-7 rounded-md border px-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        {ALERT_GB_CHOICES.map((gb) => (
+          <option key={gb} value={gb}>
+            {gb === 0 ? 'Off' : `Under ${gb} GB free`}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 

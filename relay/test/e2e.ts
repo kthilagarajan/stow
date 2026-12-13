@@ -145,6 +145,38 @@ assert.equal(existsSync(pip), false)
 assert.equal(existsSync(join(home, '.local', 'share', 'Trash', 'files', 'pip')), true)
 console.log('moved to Trash, refused .ssh and .cache')
 
+// The agent reports its free space in clear, with no scan, and whether a schedule is set.
+const reported = await next((m) => m.type === 'machines' && m.machines[0]?.freeBytes != null)
+assert.equal(typeof reported.machines[0].totalBytes, 'number')
+assert.equal(reported.machines[0].scheduled, false)
+
+// Something new for the scheduled run to take, which no one confirmed: only safe things qualify.
+await mkdir(join(home, '.cache', 'yarn'), { recursive: true })
+await writeFile(join(home, '.cache', 'yarn', 'blob'), randomBytes(50_000))
+
+// A bad rule is refused by the agent; a good one is kept and reported.
+const badRule = { op: { op: 'schedule', rule: { weekly: false, belowGb: null } }, at: Date.now() }
+app.send(JSON.stringify({ type: 'request', id: 'c0', machineId: machine.id, kind: 'schedule', sealed: await seal(session, 'request', 'c0', badRule) }))
+await assert.rejects(next((m) => m.type === 'response' && m.id === 'c0', 3000))
+const set = await ask('c1', { op: 'schedule', rule: { weekly: true, belowGb: null } })
+assert.deepEqual(set.result.cleanup.rule, { weekly: true, belowGb: null })
+await next((m) => m.type === 'machines' && m.machines[0]?.scheduled === true)
+console.log('free space reported; schedule set')
+
+// The first weekly run comes a minute after connecting. The relay must say yes before it moves anything.
+let runs: any[] = []
+for (let tries = 0; tries < 20 && runs.length === 0; tries++) {
+  await new Promise((ok) => setTimeout(ok, 5000))
+  runs = (await ask(`c${tries + 2}`, { op: 'cleanup' })).result.cleanup.runs
+}
+assert.equal(runs.length, 1, 'a scheduled run happened')
+assert.equal(runs[0].reason, 'weekly')
+assert.equal(runs[0].skipped, undefined, 'the relay allowed it')
+assert.equal(runs[0].moved, 1)
+assert.equal(existsSync(join(home, '.cache', 'yarn')), false)
+assert.equal(existsSync(join(home, 'Downloads', 'old.iso')), true, 'Downloads is never scheduled')
+console.log('scheduled cleanup ran:', runs[0].moved, 'moved')
+
 app.send(JSON.stringify({ type: 'forget', machineId: machine.id }))
 await next((m) => m.type === 'machines' && m.machines.length === 0)
 const code_ = await new Promise((ok) => agent.on('exit', ok))

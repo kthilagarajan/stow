@@ -159,6 +159,7 @@ pub fn run() {
             commands::set_ready_bytes,
             commands::system_data,
             commands::remote_vault,
+            commands::notify_machine_low,
             commands::set_remote_vault,
         ])
         .build(tauri::generate_context!())

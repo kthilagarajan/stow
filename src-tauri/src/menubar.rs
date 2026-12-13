@@ -160,6 +160,14 @@ impl MenuBar {
     }
 }
 
+// Machines: a paired machine dropped under the level set in Settings › Machines. Rust words the note
+// so the window can only choose which machine, never what it says.
+pub fn notify_machine_low(name: &str, free: u64) {
+    let name: String = name.chars().filter(|c| !c.is_control()).take(64).collect();
+    let name = if name.trim().is_empty() { "A paired machine".to_string() } else { name };
+    notify(&format!("{} left on {}", format_bytes(free), name), "Open Stow to see what can go, or set a scheduled cleanup for it.");
+}
+
 // A plain macOS notification under Stow's name. Nothing in it leaves the Mac.
 fn notify(title: &str, body: &str) {
     let _ = mac_notification_sys::set_application("com.webtkdev.stow");

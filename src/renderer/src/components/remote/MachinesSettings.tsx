@@ -15,7 +15,7 @@ export function MachinesSettings({ remote, onPair }: { remote: Remote; onPair: (
       {remote.link === 'unreachable' && <p className="text-coral text-xs">Stow cannot reach the relay. It keeps trying.</p>}
       {!remote.machines ? (
         <Skeleton className="h-10 w-full" />
-      ) : remote.machines.length === 0 ? (
+      ) : remote.machines.length === 0 && remote.unverified.length === 0 ? (
         <p className="text-mist text-xs leading-relaxed">
           No machines yet. Pair a Windows, Linux or Mac machine and pick it from the switcher at the top right to scan and clean it. It needs Node.js 22 or
           later.
@@ -24,6 +24,14 @@ export function MachinesSettings({ remote, onPair }: { remote: Remote; onPair: (
         <ul className="border-line/60 divide-line/60 divide-y rounded-lg border">
           {remote.machines.map((machine) => (
             <MachineLine key={machine.id} machine={machine} onForget={() => remote.forget(machine.id)} />
+          ))}
+          {remote.unverified.map((machine) => (
+            <MachineLine
+              key={machine.id}
+              machine={machine}
+              note="Stow cannot check this machine’s key, so it sends it nothing. Forget it and pair it again."
+              onForget={() => remote.forget(machine.id)}
+            />
           ))}
         </ul>
       )}
@@ -34,13 +42,14 @@ export function MachinesSettings({ remote, onPair }: { remote: Remote; onPair: (
         </button>
       </div>
       <p className="text-mist text-xs leading-relaxed">
-        Each machine runs a small agent. It only scans caches, downloads and build leftovers, and only moves what you confirm here, to its own Bin.
+        Each machine runs a small agent that starts at login. It only scans caches, downloads and build leftovers, and only moves what you confirm here, to
+        its own Bin. What Stow and the agent say to each other is sealed, so the relay in between cannot read it.
       </p>
     </div>
   )
 }
 
-function MachineLine({ machine, onForget }: { machine: RemoteMachine; onForget: () => void }) {
+function MachineLine({ machine, note, onForget }: { machine: RemoteMachine; note?: string; onForget: () => void }) {
   const [confirming, setConfirming] = useState(false)
   return (
     <li className="flex items-center gap-2.5 px-3 py-2">
@@ -50,7 +59,9 @@ function MachineLine({ machine, onForget }: { machine: RemoteMachine; onForget: 
           <span className="truncate text-sm font-semibold tracking-tight">{machine.name}</span>
           <LiveDot live={machine.online} />
         </p>
-        <p className="text-mist truncate text-xs">{confirming ? 'Its agent stops and removes the pairing.' : statusLine(machine)}</p>
+        <p className={cn('truncate text-xs', note && !confirming ? 'text-coral' : 'text-mist')} title={note}>
+          {confirming ? 'Its agent stops and removes the pairing.' : (note ?? statusLine(machine))}
+        </p>
       </div>
       {confirming ? (
         <span className="flex shrink-0 gap-1">

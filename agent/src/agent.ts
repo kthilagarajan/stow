@@ -13,8 +13,11 @@ import {
   type RemoteOp,
   type RemoteOs,
   type RemoteResult,
+  type SealedRequest,
+  type SealedResponse,
   type TrashOutcome
 } from '../../src/shared/remote/protocol'
+import { ReplayGuard, seal, sessionKey, unseal } from '../../src/shared/remote/seal'
 import type { AgentConfig } from './config'
 import { scan } from './scan'
 import { moveToBin } from './trash'
@@ -38,8 +41,11 @@ export function relaySocketUrl(relay: string): string {
   return url.toString()
 }
 
-export function runAgent({ config, os, log, onForgotten }: AgentOptions): void {
+export async function runAgent({ config, os, log, onForgotten }: AgentOptions): Promise<void> {
   const home = homedir()
+  // Only the Stow app this machine was paired with can seal a request that opens here.
+  const key = await sessionKey(config.privateKey, config.appKey, config.machineId)
+  const replays = new ReplayGuard()
   let offers = new Map<string, Offer>()
   let backoff = 1000
   let queue: Promise<void> = Promise.resolve()
@@ -104,13 +110,21 @@ export function runAgent({ config, os, log, onForgotten }: AgentOptions): void {
         log('This machine was forgotten in Stow.')
         return
       }
-      if (message.type !== 'request' || typeof message.id !== 'string') return
-      const { id, request } = message
+      if (message.type !== 'request' || typeof message.id !== 'string' || message.id.length > 64) return
+      const { id, sealed } = message
+      const answer = async (response: SealedResponse) => send({ type: 'response', id, sealed: await seal(key, 'response', id, response) })
       queue = queue.then(async () => {
+        const request = await unseal<SealedRequest>(key, 'request', id, sealed)
+        // Anything that does not open with this pairing's key is dropped without an answer.
+        if (!request || !validOp(request.op)) return log('Ignored a request that was not sealed by the paired Stow.')
+        if (!replays.accept(id, request.at)) {
+          await answer({ ok: false, error: 'This request is too old or was already answered. Check the clock on both machines.' })
+          return
+        }
         try {
-          send({ type: 'response', id, ok: true, result: await handle(request) })
+          await answer({ ok: true, result: await handle(request.op) })
         } catch (error) {
-          send({ type: 'response', id, ok: false, error: (error as Error).message || 'The agent could not do that.' })
+          await answer({ ok: false, error: (error as Error).message || 'The agent could not do that.' })
         }
       })
     })
@@ -132,4 +146,18 @@ export function runAgent({ config, os, log, onForgotten }: AgentOptions): void {
   }
 
   connect()
+}
+
+function validOp(op: unknown): op is RemoteOp {
+  if (!op || typeof op !== 'object') return false
+  const value = op as Record<string, unknown>
+  if (value.op === 'scan') return true
+  return (
+    value.op === 'trash' &&
+    Array.isArray(value.paths) &&
+    value.paths.length > 0 &&
+    value.paths.length <= MAX_TRASH_PATHS &&
+    value.paths.every((path) => typeof path === 'string' && path.length > 0 && path.length <= 4096) &&
+    typeof value.confirmCritical === 'boolean'
+  )
 }

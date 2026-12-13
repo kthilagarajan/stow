@@ -49,7 +49,7 @@ export function PairDialog({
 
   const joined = known ? machines?.find((machine) => !known.has(machine.id)) : undefined
   const expired = pairing ? pairing.expiresAt <= now : false
-  const command = pairing ? pairCommand(pairing.code) : ''
+  const command = pairing ? pairCommand(pairing.code, pairing.key) : ''
 
   async function copy(): Promise<void> {
     try {
@@ -78,12 +78,12 @@ export function PairDialog({
           {joined ? (
             <p className="text-mist mt-3 text-sm leading-relaxed">
               Pick it from the switcher at the top right{joined.online ? ', where it shows as live,' : ''} to scan and clean it. The agent keeps running in the
-              background on that machine.
+              background on that machine and starts again at every login.
             </p>
           ) : (
             <>
               <p className="text-mist mt-3 text-sm leading-relaxed">
-                On the Windows, Linux or Mac machine you want to clean, open a terminal and run this. It needs Node.js 22 or later.
+                On the Windows, Linux or Mac machine you want to clean, open a terminal and run this whole command. It needs Node.js 22 or later.
               </p>
               <div className="mt-4 flex items-center justify-center gap-3">
                 {pairing ? (
@@ -108,7 +108,7 @@ export function PairDialog({
                 </button>
               </div>
               <p className="text-mist mt-3 text-xs leading-relaxed">
-                Anyone with this code can pair a machine to your Stow until it is used or expires, so only run it on machines you own.
+                Anyone with this command can pair a machine to your Stow until it is used or expires, so only run it on machines you own.
               </p>
             </>
           )}

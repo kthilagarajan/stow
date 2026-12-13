@@ -421,3 +421,15 @@ pub async fn system_data(state: State<'_, AppState>) -> Result<Vec<crate::system
     let _busy = state.activity.begin("system-data", None);
     off_main(crate::systemdata::report).await
 }
+
+// Machines: the window's relay keys, kept in the Keychain (see vault.rs).
+#[tauri::command(rename = "remoteVault")]
+pub async fn remote_vault() -> Result<Option<String>, String> {
+    off_main(crate::vault::read).await?
+}
+
+#[tauri::command(rename = "setRemoteVault")]
+pub async fn set_remote_vault(value: Option<serde_json::Value>) -> Result<(), String> {
+    let Some(value) = string_arg(value.as_ref()).map(str::to_string) else { return Err("Nothing to save.".into()) };
+    off_main(move || crate::vault::write(&value)).await?
+}

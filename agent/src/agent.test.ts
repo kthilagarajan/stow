@@ -64,3 +64,15 @@ test('moves to the freedesktop Trash with an info file', { skip: process.platfor
     if (before !== undefined) process.env.XDG_DATA_HOME = before
   }
 })
+
+test('login items quote the program for each system', async () => {
+  const { launchdPlist, systemdUnit, startupScript } = await import('./login')
+  const program = ['/opt/node 22/bin/node', '/Users/alex/Library/Application Support/stow-agent/stow-agent.mjs', 'start', '--service']
+  const plist = launchdPlist(program)
+  assert.match(plist, /<string>\/opt\/node 22\/bin\/node<\/string>/)
+  assert.match(plist, /<key>SuccessfulExit<\/key>\s*<false\/>/)
+  assert.equal(launchdPlist(['a&<b>'])?.includes('<string>a&amp;&lt;b&gt;</string>'), true)
+  assert.match(systemdUnit(program), /^ExecStart="\/opt\/node 22\/bin\/node" "\/Users\/alex\/Library\/Application Support\/stow-agent\/stow-agent.mjs" "start" "--service"$/m)
+  const vbs = startupScript(['C:\\Program Files\\nodejs\\node.exe', 'C:\\Users\\alex\\AppData\\Roaming\\stow-agent\\stow-agent.mjs', 'start', '--service'])
+  assert.match(vbs, /Run """C:\\Program Files\\nodejs\\node\.exe"" ""C:\\Users\\alex\\AppData\\Roaming\\stow-agent\\stow-agent\.mjs"" ""start"" ""--service""", 0, False/)
+})

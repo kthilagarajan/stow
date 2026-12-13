@@ -21,6 +21,6 @@ export function statusLine(machine: RemoteMachine): string {
   return `Offline · last seen ${formatDate(machine.lastSeen).replace(/^Today/, 'today').replace(/^Yesterday/, 'yesterday')}`
 }
 
-export function pairCommand(code: string): string {
-  return `npx stow-agent pair ${code} --relay ${RELAY_URL}`
+export function pairCommand(code: string, key: string): string {
+  return `npx stow-agent pair ${code} --key ${key} --relay ${RELAY_URL}`
 }

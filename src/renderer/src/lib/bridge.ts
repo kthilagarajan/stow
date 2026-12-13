@@ -99,7 +99,9 @@ const api: StowApi = {
   menuBar: () => invoke<MenuBarPrefs>('menuBar'),
   setMenuBar: (prefs) => invoke<MenuBarPrefs>('setMenuBar', { shown: prefs.shown, alertGb: prefs.alertGb }),
   setReadyBytes: (bytes) => invoke<void>('setReadyBytes', { bytes }),
-  systemData: () => invoke<SystemPart[]>('systemData')
+  systemData: () => invoke<SystemPart[]>('systemData'),
+  remoteVault: () => invoke<string | null>('remoteVault'),
+  setRemoteVault: (value) => invoke<void>('setRemoteVault', { value })
 }
 
 window.stow = api

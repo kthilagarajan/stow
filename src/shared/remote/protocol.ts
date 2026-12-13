@@ -1,9 +1,10 @@
 // The messages that pass between the Stow app, the relay and a machine's agent.
 // The relay only routes them; the agent decides what may move to its Bin (see guard.ts).
+// Requests and answers are sealed end to end (see seal.ts), so the relay cannot read them.
 
 import type { Verdict } from '../types'
 
-export const PROTOCOL = 'stow.v1'
+export const PROTOCOL = 'stow.v2'
 // The credential rides in a second WebSocket subprotocol, so it never appears in a URL or a log line.
 export const AUTH_PREFIX = 'auth.'
 
@@ -19,6 +20,10 @@ export interface RemoteMachine {
   // When the agent was last connected. Equal to now while it is online.
   lastSeen: number
   online: boolean
+  // The agent's public key and its proof under the pairing key. The app trusts the key only after
+  // checking the proof, and then pins it, so the relay cannot slip in a machine or a key of its own.
+  agentKey: string | null
+  agentProof: string | null
 }
 
 export interface RemoteEntry {
@@ -66,30 +71,55 @@ export type RemoteOp =
 
 export type RemoteResult = { op: 'scan'; scan: RemoteScan } | { op: 'trash'; outcomes: TrashOutcome[] }
 
+// What a sealed request and a sealed answer hold. `at` lets the agent refuse an old request replayed.
+export interface SealedRequest {
+  op: RemoteOp
+  at: number
+}
+export type SealedResponse = { ok: true; result: RemoteResult } | { ok: false; error: string }
+
+// The agent's pairing claim (POST /v1/claim) and the relay's answer.
+export interface ClaimRequest {
+  code: string
+  os: RemoteOs
+  name: string
+  agentVersion: string
+  agentKey: string
+  agentProof: string
+}
+export interface ClaimResponse {
+  machineId: string
+  token: string
+  appKey: string
+  appProof: string
+}
+
 // App → relay
 export type AppMessage =
   | { type: 'hello' }
-  | { type: 'pair' }
+  // The app's public key and its proof under the pairing key, handed to the agent that claims the code.
+  | { type: 'pair'; appKey: string; appProof: string }
   | { type: 'forget'; machineId: string }
   | { type: 'rename'; machineId: string; name: string }
-  | { type: 'request'; id: string; machineId: string; request: RemoteOp }
+  | { type: 'request'; id: string; machineId: string; sealed: string }
 
 // Relay → app
 export type RelayToApp =
   | { type: 'machines'; machines: RemoteMachine[] }
   | { type: 'pairing'; code: string; expiresAt: number }
-  | { type: 'response'; id: string; machineId: string; ok: true; result: RemoteResult }
-  | { type: 'response'; id: string; machineId: string; ok: false; error: string }
+  // From the agent, sealed.
+  | { type: 'response'; id: string; machineId: string; sealed: string }
+  // From the relay itself, such as when the machine is offline.
+  | { type: 'response'; id: string; machineId: string; error: string }
   | { type: 'error'; error: string }
 
 // Relay → agent
-export type RelayToAgent = { type: 'request'; id: string; request: RemoteOp } | { type: 'forgotten' }
+export type RelayToAgent = { type: 'request'; id: string; sealed: string } | { type: 'forgotten' }
 
 // Agent → relay
 export type AgentMessage =
   | { type: 'hello'; name: string; os: RemoteOs; agentVersion: string }
-  | { type: 'response'; id: string; ok: true; result: RemoteResult }
-  | { type: 'response'; id: string; ok: false; error: string }
+  | { type: 'response'; id: string; sealed: string }
 
 // Pairing codes look like 7KQ-M4X: short enough to type, and only good for ten minutes and one machine.
 export const PAIRING_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
@@ -106,5 +136,6 @@ export function formatPairingCode(code: string): string {
   return `${code.slice(0, 3)}-${code.slice(3)}`
 }
 
-export const MAX_MESSAGE_BYTES = 1_000_000
+// Sealed scans are base64, about a third larger than the JSON inside.
+export const MAX_MESSAGE_BYTES = 4_000_000
 export const MAX_TRASH_PATHS = 200

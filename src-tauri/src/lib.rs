@@ -26,6 +26,7 @@ mod store;
 mod suggest;
 mod systemdata;
 mod updates;
+mod vault;
 mod version;
 mod volume;
 mod window;
@@ -156,6 +157,8 @@ pub fn run() {
             commands::set_menu_bar,
             commands::set_ready_bytes,
             commands::system_data,
+            commands::remote_vault,
+            commands::set_remote_vault,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Stow")

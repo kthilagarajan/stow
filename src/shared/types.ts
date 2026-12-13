@@ -384,4 +384,7 @@ export interface StowApi {
   // What the last scan says is safe to delete, for the menu bar item and the low-space note.
   setReadyBytes: (bytes: number) => Promise<void>
   systemData: () => Promise<SystemPart[]>
+  // Machines: the relay keys as one JSON string, kept in the Keychain. Null when none are saved yet.
+  remoteVault: () => Promise<string | null>
+  setRemoteVault: (value: string) => Promise<void>
 }

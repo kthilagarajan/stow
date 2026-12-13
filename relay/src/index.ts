@@ -1,12 +1,12 @@
 // The Stow relay: a meeting point for the Stow app and the agents on paired machines.
 // It routes messages and keeps the list of machines with their online status. It never
 // decides what is deleted; each agent checks every request against its own last scan.
+// Requests and answers are sealed between the app and the agent, so the relay cannot read them.
 
 import { DurableObject } from 'cloudflare:workers'
 import {
   AUTH_PREFIX,
   MAX_MESSAGE_BYTES,
-  MAX_TRASH_PATHS,
   PAIRING_ALPHABET,
   PAIRING_TTL_MS,
   PROTOCOL,
@@ -15,10 +15,11 @@ import {
   type AppMessage,
   type RelayToAgent,
   type RelayToApp,
+  type ClaimResponse,
   type RemoteMachine,
-  type RemoteOp,
   type RemoteOs
 } from '../../src/shared/remote/protocol'
+import { PROOF, PUBLIC_KEY, SEALED } from '../../src/shared/remote/seal'
 
 interface Env {
   ACCOUNTS: DurableObjectNamespace<Account>
@@ -34,6 +35,15 @@ interface MachineRecord {
   pairedAt: number
   lastSeen: number
   secretHash: string
+  agentKey: string
+  agentProof: string
+}
+
+interface PendingCode {
+  account: string
+  appKey: string
+  appProof: string
+  expiresAt: number
 }
 
 type Attachment = { role: 'app' } | { role: 'agent'; machineId: string }
@@ -90,14 +100,22 @@ async function claim(request: Request, env: Env): Promise<Response> {
   const code = typeof body?.code === 'string' ? normalizePairingCode(body.code) : null
   const os = OS_VALUES.find((value) => value === body?.os)
   if (!code || !os) return json({ error: 'Send a pairing code and the machine’s system.' }, 400)
-  const account = await env.CODES.get(env.CODES.idFromName(`code:${code}`)).take()
-  if (!account) return json({ error: 'That code is not valid or has expired. Make a new one in Stow.' }, 404)
+  const agentKey = typeof body?.agentKey === 'string' && PUBLIC_KEY.test(body.agentKey) ? body.agentKey : null
+  const agentProof = typeof body?.agentProof === 'string' && PROOF.test(body.agentProof) ? body.agentProof : null
+  if (!agentKey || !agentProof) return json({ error: 'This agent is too old to pair. Run the newest one with npx stow-agent@latest.' }, 400)
+  const pending = await env.CODES.get(env.CODES.idFromName(`code:${code}`)).take()
+  if (!pending) return json({ error: 'That code is not valid or has expired. Make a new one in Stow.' }, 404)
   const name = cleanName(body?.name) ?? 'Unnamed machine'
   const agentVersion = cleanVersion(body?.agentVersion)
-  const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(account))
-  const claimed = await stub.claim({ name, os, agentVersion })
+  const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(pending.account))
+  const claimed = await stub.claim({ name, os, agentVersion, agentKey, agentProof })
   if ('error' in claimed) return json({ error: claimed.error }, 409)
-  return json({ machineId: claimed.machineId, token: `${account}.${claimed.machineId}.${claimed.secret}` })
+  return json({
+    machineId: claimed.machineId,
+    token: `${pending.account}.${claimed.machineId}.${claimed.secret}`,
+    appKey: pending.appKey,
+    appProof: pending.appProof
+  } satisfies ClaimResponse)
 }
 
 async function leave(request: Request, env: Env): Promise<Response> {
@@ -189,7 +207,7 @@ export class Account extends DurableObject<Env> {
     if (this.agentSockets().length > 0) await this.ctx.storage.setAlarm(Date.now() + SWEEP_MS)
   }
 
-  async claim(input: { name: string; os: RemoteOs; agentVersion: string }): Promise<{ machineId: string; secret: string } | { error: string }> {
+  async claim(input: { name: string; os: RemoteOs; agentVersion: string; agentKey: string; agentProof: string }): Promise<{ machineId: string; secret: string } | { error: string }> {
     const existing = await this.ctx.storage.list({ prefix: 'machine:' })
     if (existing.size >= MAX_MACHINES) return { error: `Stow can pair up to ${MAX_MACHINES} machines. Forget one first.` }
     const machineId = randomToken(12)
@@ -213,7 +231,11 @@ export class Account extends DurableObject<Env> {
         send(ws, { type: 'machines', machines: await this.machines() })
         return
       case 'pair': {
-        const pairing = await this.newCode()
+        if (!PUBLIC_KEY.test(String(message.appKey)) || !PROOF.test(String(message.appProof))) {
+          send(ws, { type: 'error', error: 'Stow sent a pairing request the relay does not know.' })
+          return
+        }
+        const pairing = await this.newCode(message.appKey, message.appProof)
         send(ws, pairing ?? { type: 'error', error: 'Stow could not make a pairing code. Try again.' })
         return
       }
@@ -230,14 +252,13 @@ export class Account extends DurableObject<Env> {
       }
       case 'request': {
         if (typeof message.id !== 'string' || message.id.length > 64 || !MACHINE_ID.test(message.machineId)) return
-        const request = validOp(message.request)
         const agent = this.ctx.getWebSockets(`agent:${message.machineId}`)[0]
-        if (!request) {
-          send(ws, { type: 'response', id: message.id, machineId: message.machineId, ok: false, error: 'Stow sent a request the relay does not know.' })
+        if (typeof message.sealed !== 'string' || !SEALED.test(message.sealed)) {
+          send(ws, { type: 'response', id: message.id, machineId: message.machineId, error: 'Stow sent a request the relay does not know.' })
         } else if (!agent) {
-          send(ws, { type: 'response', id: message.id, machineId: message.machineId, ok: false, error: 'This machine is offline.' })
+          send(ws, { type: 'response', id: message.id, machineId: message.machineId, error: 'This machine is offline.' })
         } else {
-          send(agent, { type: 'request', id: message.id, request } satisfies RelayToAgent)
+          send(agent, { type: 'request', id: message.id, sealed: message.sealed } satisfies RelayToAgent)
         }
         return
       }
@@ -251,10 +272,9 @@ export class Account extends DurableObject<Env> {
       if (!record || !os) return
       await this.ctx.storage.put(`machine:${machineId}`, { ...record, os, agentVersion: cleanVersion(message.agentVersion), lastSeen: Date.now() })
       await this.broadcastMachines()
-    } else if (message?.type === 'response' && typeof message.id === 'string') {
-      const out: RelayToApp = message.ok
-        ? { type: 'response', id: message.id, machineId, ok: true, result: message.result }
-        : { type: 'response', id: message.id, machineId, ok: false, error: String(message.error).slice(0, 500) }
+    } else if (message?.type === 'response' && typeof message.id === 'string' && message.id.length <= 64) {
+      if (typeof message.sealed !== 'string' || !SEALED.test(message.sealed)) return
+      const out: RelayToApp = { type: 'response', id: message.id, machineId, sealed: message.sealed }
       for (const app of this.ctx.getWebSockets('app')) send(app, out)
     }
   }
@@ -268,13 +288,13 @@ export class Account extends DurableObject<Env> {
     await this.broadcastMachines()
   }
 
-  private async newCode(): Promise<RelayToApp | null> {
+  private async newCode(appKey: string, appProof: string): Promise<RelayToApp | null> {
     const account = await this.ctx.storage.get<string>('account')
     if (!account) return null
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = randomCode()
       const expiresAt = Date.now() + PAIRING_TTL_MS
-      if (await this.env.CODES.get(this.env.CODES.idFromName(`code:${code}`)).put(account, expiresAt)) {
+      if (await this.env.CODES.get(this.env.CODES.idFromName(`code:${code}`)).put({ account, appKey, appProof, expiresAt })) {
         return { type: 'pairing', code, expiresAt }
       }
     }
@@ -309,9 +329,10 @@ export class Account extends DurableObject<Env> {
   private async machines(): Promise<RemoteMachine[]> {
     const records = await this.ctx.storage.list<MachineRecord>({ prefix: 'machine:' })
     return [...records.values()]
-      .map(({ secretHash: _secret, ...record }) => {
+      .map(({ secretHash: _secret, ...record }): RemoteMachine => {
         const online = this.ctx.getWebSockets(`agent:${record.id}`).some((ws) => ws.readyState === WebSocket.OPEN)
-        return { ...record, online, lastSeen: online ? Date.now() : record.lastSeen }
+        // Machines paired before sealing have no key; the app asks to pair them again.
+        return { ...record, agentKey: record.agentKey ?? null, agentProof: record.agentProof ?? null, online, lastSeen: online ? Date.now() : record.lastSeen }
       })
       .sort((a, b) => a.pairedAt - b.pairedAt)
   }
@@ -324,38 +345,27 @@ export class Account extends DurableObject<Env> {
   }
 }
 
-// One pairing code: which account it belongs to, until it is used or ten minutes pass.
+// One pairing code: which account it belongs to and the app's public key, until it is used or ten minutes pass.
 export class PairingCode extends DurableObject<Env> {
-  async put(account: string, expiresAt: number): Promise<boolean> {
-    const current = await this.ctx.storage.get<{ account: string; expiresAt: number }>('code')
+  async put(pending: PendingCode): Promise<boolean> {
+    const current = await this.ctx.storage.get<PendingCode>('code')
     if (current && current.expiresAt > Date.now()) return false
-    await this.ctx.storage.put('code', { account, expiresAt })
-    await this.ctx.storage.setAlarm(expiresAt)
+    await this.ctx.storage.put('code', pending)
+    await this.ctx.storage.setAlarm(pending.expiresAt)
     return true
   }
 
   // A code works once: taking it deletes it.
-  async take(): Promise<string | null> {
-    const current = await this.ctx.storage.get<{ account: string; expiresAt: number }>('code')
+  async take(): Promise<PendingCode | null> {
+    const current = await this.ctx.storage.get<PendingCode>('code')
     await this.ctx.storage.deleteAll()
-    if (!current || current.expiresAt <= Date.now()) return null
-    return current.account
+    if (!current || current.expiresAt <= Date.now() || !current.appKey) return null
+    return current
   }
 
   async alarm(): Promise<void> {
     await this.ctx.storage.deleteAll()
   }
-}
-
-function validOp(op: unknown): RemoteOp | null {
-  if (!op || typeof op !== 'object') return null
-  const value = op as Record<string, unknown>
-  if (value.op === 'scan') return { op: 'scan' }
-  if (value.op === 'trash' && Array.isArray(value.paths) && value.paths.length > 0 && value.paths.length <= MAX_TRASH_PATHS) {
-    if (!value.paths.every((path) => typeof path === 'string' && path.length > 0 && path.length <= 4096)) return null
-    return { op: 'trash', paths: value.paths as string[], confirmCritical: value.confirmCritical === true }
-  }
-  return null
 }
 
 function socketCredential(request: Request): string | null {

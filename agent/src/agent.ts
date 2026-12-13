@@ -111,12 +111,14 @@ export async function runAgent({ config, os, log, onForgotten }: AgentOptions): 
         return
       }
       if (message.type !== 'request' || typeof message.id !== 'string' || message.id.length > 64) return
-      const { id, sealed } = message
+      const { id, sealed, kind } = message
       const answer = async (response: SealedResponse) => send({ type: 'response', id, sealed: await seal(key, 'response', id, response) })
       queue = queue.then(async () => {
         const request = await unseal<SealedRequest>(key, 'request', id, sealed)
         // Anything that does not open with this pairing's key is dropped without an answer.
         if (!request || !validOp(request.op)) return log('Ignored a request that was not sealed by the paired Stow.')
+        // The relay lets a lapsed plan scan but not clean, going by the kind it can see; it must match.
+        if (request.op.op !== kind) return log('Ignored a request whose kind did not match what was sealed.')
         if (!replays.accept(id, request.at)) {
           await answer({ ok: false, error: 'This request is too old or was already answered. Check the clock on both machines.' })
           return

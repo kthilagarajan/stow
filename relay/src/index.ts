@@ -20,11 +20,21 @@ import {
   type RemoteOs
 } from '../../src/shared/remote/protocol'
 import { PROOF, PUBLIC_KEY, SEALED } from '../../src/shared/remote/seal'
+import { TRIAL_MS, canPair, planFor, refusal, type LicenceFacts, type Plan } from '../../src/shared/remote/plan'
+import { billingOn, provider, type BillingEnv } from './billing'
 
-interface Env {
+interface Env extends BillingEnv {
   ACCOUNTS: DurableObjectNamespace<Account>
   CODES: DurableObjectNamespace<PairingCode>
+  SEATS: DurableObjectNamespace<LicenceSeat>
   CLAIMS?: RateLimit
+  LICENCE_TRIES?: RateLimit
+}
+
+// Which licence this account holds: the seat object's name, and the key's last characters.
+interface HeldLicence {
+  seat: string
+  hint: string
 }
 
 interface MachineRecord {
@@ -54,6 +64,11 @@ const MACHINE_ID = /^[A-Za-z0-9_-]{16}$/
 const ACCOUNT = /^[0-9a-f]{64}$/
 const OS_VALUES: RemoteOs[] = ['mac', 'windows', 'linux']
 const MAX_MACHINES = 25
+// How long the Account trusts what a licence seat said before asking again.
+const PLAN_TTL_MS = 5 * 60 * 1000
+// How long a seat trusts the billing provider before checking the key again.
+const LICENCE_CHECK_MS = 12 * 60 * 60 * 1000
+const LICENCE_KEY = /^[A-Za-z0-9-]{8,128}$/
 // An agent pings every 30 seconds; the relay answers without waking. Silence this long means it is gone.
 const STALE_MS = 100_000
 const SWEEP_MS = 60_000
@@ -129,6 +144,8 @@ async function leave(request: Request, env: Env): Promise<Response> {
 
 // The Account object behind one Stow app: its paired machines, the app windows and agents connected now.
 export class Account extends DurableObject<Env> {
+  private planCache: { plan: Plan; at: number } | null = null
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
@@ -147,6 +164,7 @@ export class Account extends DurableObject<Env> {
       this.ctx.acceptWebSocket(server, ['app'])
       server.serializeAttachment({ role: 'app' } satisfies Attachment)
       send(server, { type: 'machines', machines: await this.machines() })
+      send(server, { type: 'plan', plan: await this.plan(true) })
     } else if (role === 'agent') {
       const machineId = request.headers.get('x-stow-machine') ?? ''
       const record = await this.record(machineId)
@@ -210,6 +228,9 @@ export class Account extends DurableObject<Env> {
   async claim(input: { name: string; os: RemoteOs; agentVersion: string; agentKey: string; agentProof: string }): Promise<{ machineId: string; secret: string } | { error: string }> {
     const existing = await this.ctx.storage.list({ prefix: 'machine:' })
     if (existing.size >= MAX_MACHINES) return { error: `Stow can pair up to ${MAX_MACHINES} machines. Forget one first.` }
+    // Checked again here: two codes made at once could otherwise pass the limit.
+    const refused = refusal(await this.plan(), 'pair', existing.size)
+    if (refused) return { error: refused }
     const machineId = randomToken(12)
     const secret = randomToken(32)
     const record: MachineRecord = { id: machineId, ...input, pairedAt: Date.now(), lastSeen: 0, secretHash: await sha256(secret) }
@@ -229,10 +250,25 @@ export class Account extends DurableObject<Env> {
     switch (message?.type) {
       case 'hello':
         send(ws, { type: 'machines', machines: await this.machines() })
+        send(ws, { type: 'plan', plan: await this.plan(true) })
+        return
+      case 'trial':
+        await this.startTrial(ws)
+        return
+      case 'licence':
+        await this.addLicence(ws, message.key)
+        return
+      case 'release':
+        await this.releaseLicence()
         return
       case 'pair': {
         if (!PUBLIC_KEY.test(String(message.appKey)) || !PROOF.test(String(message.appProof))) {
           send(ws, { type: 'error', error: 'Stow sent a pairing request the relay does not know.' })
+          return
+        }
+        const refused = refusal(await this.plan(true), 'pair', (await this.ctx.storage.list({ prefix: 'machine:' })).size)
+        if (refused) {
+          send(ws, { type: 'error', error: refused, code: 'plan' })
           return
         }
         const pairing = await this.newCode(message.appKey, message.appProof)
@@ -253,16 +289,82 @@ export class Account extends DurableObject<Env> {
       case 'request': {
         if (typeof message.id !== 'string' || message.id.length > 64 || !MACHINE_ID.test(message.machineId)) return
         const agent = this.ctx.getWebSockets(`agent:${message.machineId}`)[0]
-        if (typeof message.sealed !== 'string' || !SEALED.test(message.sealed)) {
+        const kind = message.kind === 'scan' || message.kind === 'trash' ? message.kind : null
+        const refused = kind && refusal(await this.plan(), kind === 'scan' ? 'scan' : 'clean')
+        if (!kind || typeof message.sealed !== 'string' || !SEALED.test(message.sealed)) {
           send(ws, { type: 'response', id: message.id, machineId: message.machineId, error: 'Stow sent a request the relay does not know.' })
+        } else if (refused) {
+          send(ws, { type: 'response', id: message.id, machineId: message.machineId, error: refused })
         } else if (!agent) {
           send(ws, { type: 'response', id: message.id, machineId: message.machineId, error: 'This machine is offline.' })
         } else {
-          send(agent, { type: 'request', id: message.id, sealed: message.sealed } satisfies RelayToAgent)
+          send(agent, { type: 'request', id: message.id, kind, sealed: message.sealed } satisfies RelayToAgent)
         }
         return
       }
     }
+  }
+
+  // Stow Plus for this account, from its trial and the licence seat it holds. `fresh` skips the cache.
+  async plan(fresh = false): Promise<Plan> {
+    const now = Date.now()
+    if (!fresh && this.planCache && now - this.planCache.at < PLAN_TTL_MS) return this.planCache.plan
+    const trialEndsAt = (await this.ctx.storage.get<number>('trialEndsAt')) ?? null
+    const held = await this.ctx.storage.get<HeldLicence>('licence')
+    const account = (await this.ctx.storage.get<string>('account')) ?? ''
+    let licence: LicenceFacts | null = null
+    if (held) licence = await this.env.SEATS.get(this.env.SEATS.idFromName(held.seat)).facts(account)
+    const plan = planFor({ now, billing: billingOn(this.env), trialEndsAt, licence, maxMachines: MAX_MACHINES })
+    this.planCache = { plan, at: now }
+    return plan
+  }
+
+  private async broadcastPlan(): Promise<void> {
+    const plan = await this.plan(true)
+    for (const app of this.ctx.getWebSockets('app')) send(app, { type: 'plan', plan })
+  }
+
+  private async startTrial(ws: WebSocket): Promise<void> {
+    const plan = await this.plan(true)
+    if (!plan.trialAvailable || !billingOn(this.env)) {
+      send(ws, { type: 'error', error: 'The free trial has been used on this Mac.', code: 'plan' })
+      return
+    }
+    await this.ctx.storage.put('trialEndsAt', Date.now() + TRIAL_MS)
+    await this.broadcastPlan()
+  }
+
+  private async addLicence(ws: WebSocket, input: unknown): Promise<void> {
+    const key = typeof input === 'string' ? input.trim() : ''
+    const fail = (error: string) => send(ws, { type: 'error', error, code: 'licence' })
+    if (!LICENCE_KEY.test(key)) return fail('That does not look like a licence key. Copy it from your receipt.')
+    const account = await this.ctx.storage.get<string>('account')
+    if (!account) return fail('Stow could not add the key. Try again.')
+    if (this.env.LICENCE_TRIES) {
+      const { success } = await this.env.LICENCE_TRIES.limit({ key: account })
+      if (!success) return fail('Too many tries. Wait a minute and try again.')
+    }
+    try {
+      const grant = await provider(this.env).lookup(key)
+      if (!grant) return fail('That licence key was not found, or it has ended.')
+      const seat = `seat:${grant.id}`
+      const claimed = await this.env.SEATS.get(this.env.SEATS.idFromName(seat)).claim(account, key, grant.hint)
+      if ('error' in claimed) return fail(claimed.error)
+      await this.ctx.storage.put('licence', { seat, hint: grant.hint } satisfies HeldLicence)
+    } catch (error) {
+      console.error(error)
+      return fail('Stow could not reach the licence service. Try again in a moment.')
+    }
+    await this.broadcastPlan()
+  }
+
+  // Takes the licence off this Mac, so another Mac can use it.
+  private async releaseLicence(): Promise<void> {
+    const held = await this.ctx.storage.get<HeldLicence>('licence')
+    const account = (await this.ctx.storage.get<string>('account')) ?? ''
+    if (held) await this.env.SEATS.get(this.env.SEATS.idFromName(held.seat)).release(account)
+    await this.ctx.storage.delete('licence')
+    await this.broadcastPlan()
   }
 
   private async fromAgent(machineId: string, message: AgentMessage): Promise<void> {
@@ -342,6 +444,67 @@ export class Account extends DurableObject<Env> {
     if (apps.length === 0) return
     const message: RelayToApp = { type: 'machines', machines: await this.machines() }
     for (const app of apps) send(app, message)
+  }
+}
+
+interface SeatState {
+  key: string
+  activationId: string
+  hint: string
+  // The account that holds the licence now, or null after it was taken off a Mac.
+  holder: string | null
+  // Earlier holders and when they lost it, for their grace period.
+  movedAt: Record<string, number>
+  active: boolean
+  endedAt: number | null
+  checkedAt: number
+}
+
+// One licence, named after the billing provider's id for it. One Mac's account holds it at a time;
+// adding the key on another Mac moves it there. It asks the provider again twice a day.
+export class LicenceSeat extends DurableObject<Env> {
+  async claim(account: string, key: string, hint: string): Promise<{ ok: true } | { error: string }> {
+    let seat = await this.ctx.storage.get<SeatState>('seat')
+    if (!seat) {
+      const activated = await provider(this.env).activate(key)
+      if ('error' in activated) return activated
+      seat = { key, activationId: activated.activationId, hint, holder: null, movedAt: {}, active: true, endedAt: null, checkedAt: Date.now() }
+    }
+    if (seat.key !== key) return { error: 'That licence key was not found, or it has ended.' }
+    if (seat.holder && seat.holder !== account) seat.movedAt[seat.holder] = Date.now()
+    delete seat.movedAt[account]
+    seat.holder = account
+    await this.ctx.storage.put('seat', seat)
+    await this.refresh(seat, true)
+    return { ok: true }
+  }
+
+  async release(account: string): Promise<void> {
+    const seat = await this.ctx.storage.get<SeatState>('seat')
+    if (!seat || seat.holder !== account) return
+    seat.holder = null
+    await this.ctx.storage.put('seat', seat)
+  }
+
+  async facts(account: string): Promise<LicenceFacts | null> {
+    const seat = await this.ctx.storage.get<SeatState>('seat')
+    if (!seat) return null
+    await this.refresh(seat)
+    if (seat.holder !== account) return { status: 'moved', endedAt: seat.movedAt[account] ?? seat.checkedAt, hint: seat.hint }
+    return seat.active ? { status: 'active', endedAt: null, hint: seat.hint } : { status: 'ended', endedAt: seat.endedAt, hint: seat.hint }
+  }
+
+  // Asks the provider when the last answer is old. An unreachable provider changes nothing.
+  private async refresh(seat: SeatState, force = false): Promise<void> {
+    if (!force && Date.now() - seat.checkedAt < LICENCE_CHECK_MS) return
+    const granted = await provider(this.env).check(seat.key, seat.activationId)
+    if (granted === null) return
+    const now = Date.now()
+    if (seat.active && !granted) seat.endedAt = now
+    if (granted) seat.endedAt = null
+    seat.active = granted
+    seat.checkedAt = now
+    await this.ctx.storage.put('seat', seat)
   }
 }
 

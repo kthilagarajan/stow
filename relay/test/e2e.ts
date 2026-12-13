@@ -1,7 +1,7 @@
 // End-to-end check against a running relay (`npm run dev`) and the built agent (`npm run build` in agent/).
 // Pairs a fake machine whose home is a temporary folder, scans it, moves one cache to its Bin, then forgets it.
 //
-//   RELAY=http://127.0.0.1:8787 npx tsx test/e2e.ts
+//   RELAY=http://127.0.0.1:8787 npx tsx test/e2e.ts    (relay started with BILLING=test)
 //
 // The test plays the Stow app: it makes the pairing key and its own key pair, checks the machine's
 // proof, and seals every request, so it also shows that the relay only ever sees sealed text.
@@ -52,6 +52,8 @@ function next(test: (m: any) => boolean, ms = 15_000): Promise<any> {
 await new Promise((ok, fail) => (app.addEventListener('open', ok), app.addEventListener('error', fail)))
 assert.equal(app.protocol, PROTOCOL)
 assert.deepEqual((await next((m) => m.type === 'machines')).machines, [])
+const free = (await next((m) => m.type === 'plan')).plan
+assert.deepEqual([free.tier, free.trialAvailable, free.machineLimit], ['free', true, 0])
 
 // A claim needs a key and its proof, and an unknown code finds nothing.
 const shape = { agentKey: (await newKeyPair()).publicKey, agentProof: 'A'.repeat(43) }
@@ -65,7 +67,26 @@ assert.match((await next((m) => m.type === 'error')).error, /pairing request/)
 
 const keys = await newKeyPair()
 const pairingKey = newPairingKey()
-app.send(JSON.stringify({ type: 'pair', appKey: keys.publicKey, appProof: await prove(pairingKey, 'app', keys.publicKey) }))
+const pairMessage = JSON.stringify({ type: 'pair', appKey: keys.publicKey, appProof: await prove(pairingKey, 'app', keys.publicKey) })
+
+// Pairing is Stow Plus: refused on the free plan, allowed in the trial, which works once.
+app.send(pairMessage)
+assert.equal((await next((m) => m.type === 'error')).code, 'plan')
+app.send(JSON.stringify({ type: 'trial' }))
+const trial = (await next((m) => m.type === 'plan')).plan
+assert.deepEqual([trial.tier, trial.state, trial.machineLimit], ['trial', 'active', 5])
+app.send(JSON.stringify({ type: 'trial' }))
+assert.match((await next((m) => m.type === 'error')).error, /trial has been used/)
+
+// A licence key: unknown ones are refused, a good one makes it Stow Plus.
+app.send(JSON.stringify({ type: 'licence', key: 'STOW-NOPE-1234' }))
+assert.equal((await next((m) => m.type === 'error')).code, 'licence')
+app.send(JSON.stringify({ type: 'licence', key: 'STOW-TEST-OK-AB12' }))
+const plus = (await next((m) => m.type === 'plan')).plan
+assert.deepEqual([plus.tier, plus.state, plus.licence.hint], ['plus', 'active', 'AB12'])
+console.log('free, trial and licence plans')
+
+app.send(pairMessage)
 const { code } = await next((m) => m.type === 'pairing')
 console.log('pairing code', code)
 
@@ -86,7 +107,7 @@ console.log('online', machine.id, 'with a proven key')
 
 const session = await sessionKey(keys.privateKey, machine.agentKey, machine.id)
 async function ask(id: string, op: unknown, at = Date.now(), ms = 15_000) {
-  app.send(JSON.stringify({ type: 'request', id, machineId: machine.id, sealed: await seal(session, 'request', id, { op, at }) }))
+  app.send(JSON.stringify({ type: 'request', id, machineId: machine.id, kind: (op as { op: string }).op, sealed: await seal(session, 'request', id, { op, at }) }))
   const message = await next((m) => m.type === 'response' && m.id === id, ms)
   assert.equal(typeof message.sealed, 'string', 'answers arrive sealed')
   assert.equal(message.sealed.includes('pip'), false)
@@ -105,8 +126,12 @@ console.log('scanned', scanned.result.scan.places.map((place: any) => `${place.i
 
 // A request sealed by anyone else, a replayed one and a stale one do nothing.
 const stranger = await sessionKey((await newKeyPair()).privateKey, machine.agentKey, machine.id)
-app.send(JSON.stringify({ type: 'request', id: 'x1', machineId: machine.id, sealed: await seal(stranger, 'request', 'x1', { op: { op: 'scan' }, at: Date.now() }) }))
+app.send(JSON.stringify({ type: 'request', id: 'x1', machineId: machine.id, kind: 'scan', sealed: await seal(stranger, 'request', 'x1', { op: { op: 'scan' }, at: Date.now() }) }))
 await assert.rejects(next((m) => m.type === 'response' && m.id === 'x1', 3000))
+// A clean dressed up as a scan, so a lapsed plan would let it through, is dropped by the agent.
+const sneaky = { op: { op: 'trash', paths: [join(home, '.cache', 'pip')], confirmCritical: false }, at: Date.now() }
+app.send(JSON.stringify({ type: 'request', id: 'x2', machineId: machine.id, kind: 'scan', sealed: await seal(session, 'request', 'x2', sneaky) }))
+await assert.rejects(next((m) => m.type === 'response' && m.id === 'x2', 3000))
 const replay = await ask('s1', { op: 'scan' })
 assert.equal(replay.ok, false)
 const stale = await ask('old', { op: 'scan' }, Date.now() - 60 * 60 * 1000)
@@ -128,7 +153,7 @@ assert.equal(existsSync(join(home, '.config', 'stow-agent', 'config.json')), fal
 console.log('forgotten; agent exited and removed its pairing')
 
 // Offline machines answer at once.
-app.send(JSON.stringify({ type: 'request', id: 'x', machineId: machine.id, sealed: await seal(session, 'request', 'x', { op: { op: 'scan' }, at: Date.now() }) }))
+app.send(JSON.stringify({ type: 'request', id: 'x', machineId: machine.id, kind: 'scan', sealed: await seal(session, 'request', 'x', { op: { op: 'scan' }, at: Date.now() }) }))
 assert.equal((await next((m) => m.type === 'response' && m.id === 'x')).error, 'This machine is offline.')
 
 // An agent refuses a pairing whose app key has no valid proof, and gives the machine back.
@@ -141,6 +166,27 @@ assert.equal(await new Promise((ok) => refused.on('exit', ok)), 1)
 assert.match(refusal, /did not come from your Stow/)
 await next((m) => m.type === 'machines' && m.machines.length === 0)
 console.log('refused a forged app key')
+
+// Taking the licence off this Mac falls back to the trial; adding it on another Mac moves it there.
+app.send(JSON.stringify({ type: 'release' }))
+assert.equal((await next((m) => m.type === 'plan')).plan.tier, 'trial')
+app.send(JSON.stringify({ type: 'licence', key: 'STOW-TEST-OK-AB12' }))
+assert.equal((await next((m) => m.type === 'plan')).plan.tier, 'plus')
+const other = new WebSocket(RELAY.replace(/^http/, 'ws') + '/v1/app', [PROTOCOL, `auth.${randomBytes(32).toString('base64url')}`])
+const otherPlans: any[] = []
+other.addEventListener('message', (event) => {
+  const message = JSON.parse(String(event.data))
+  if (message.type === 'plan') otherPlans.push(message.plan)
+})
+await new Promise((ok) => other.addEventListener('open', ok))
+other.send(JSON.stringify({ type: 'licence', key: 'STOW-TEST-OK-AB12' }))
+while (otherPlans.length < 2) await new Promise((ok) => setTimeout(ok, 100))
+assert.equal(otherPlans[1].tier, 'plus')
+other.close()
+app.send(JSON.stringify({ type: 'hello' }))
+const movedAway = (await next((m) => m.type === 'plan')).plan
+assert.deepEqual([movedAway.licence.status, movedAway.state], ['moved', 'grace'])
+console.log('licence released, re-added and moved to another Mac')
 
 app.close()
 console.log('relay end-to-end passed')

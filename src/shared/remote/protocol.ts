@@ -3,6 +3,7 @@
 // Requests and answers are sealed end to end (see seal.ts), so the relay cannot read them.
 
 import type { Verdict } from '../types'
+import type { Plan } from './plan'
 
 export const PROTOCOL = 'stow.v2'
 // The credential rides in a second WebSocket subprotocol, so it never appears in a URL or a log line.
@@ -101,7 +102,13 @@ export type AppMessage =
   | { type: 'pair'; appKey: string; appProof: string }
   | { type: 'forget'; machineId: string }
   | { type: 'rename'; machineId: string; name: string }
-  | { type: 'request'; id: string; machineId: string; sealed: string }
+  // `kind` repeats the sealed op's name in the clear, so the relay can apply the plan (a lapsed plan
+  // may still scan) without reading the request. The agent refuses a request whose kind does not match.
+  | { type: 'request'; id: string; machineId: string; kind: RemoteOp['op']; sealed: string }
+  // Stow Plus: start the trial, add a licence key, or take the licence off this Mac.
+  | { type: 'trial' }
+  | { type: 'licence'; key: string }
+  | { type: 'release' }
 
 // Relay → app
 export type RelayToApp =
@@ -111,10 +118,12 @@ export type RelayToApp =
   | { type: 'response'; id: string; machineId: string; sealed: string }
   // From the relay itself, such as when the machine is offline.
   | { type: 'response'; id: string; machineId: string; error: string }
-  | { type: 'error'; error: string }
+  | { type: 'plan'; plan: Plan }
+  // `plan` marks a refusal because of the plan, so the app can point to Stow Plus.
+  | { type: 'error'; error: string; code?: 'plan' | 'licence' }
 
 // Relay → agent
-export type RelayToAgent = { type: 'request'; id: string; sealed: string } | { type: 'forgotten' }
+export type RelayToAgent = { type: 'request'; id: string; kind: RemoteOp['op']; sealed: string } | { type: 'forgotten' }
 
 // Agent → relay
 export type AgentMessage =

@@ -13,6 +13,7 @@ import {
   type SealedResponse,
   type TrashOutcome
 } from '@shared/remote/protocol'
+import type { Plan } from '@shared/remote/plan'
 import { checkProof, newPairingKey, prove, seal, sessionKey, unseal } from '@shared/remote/seal'
 import { RELAY_URL } from '@/lib/remote'
 import { loadVault, saveVault, type RemoteVault } from '@/lib/vault'
@@ -90,6 +91,10 @@ export function useRemote(active: boolean) {
   const [vault, setVault] = useState<RemoteVault | null>(null)
   const [machines, setMachines] = useState<RemoteMachine[] | null>(null)
   const [unverified, setUnverified] = useState<RemoteMachine[]>([])
+  const [plan, setPlan] = useState<Plan | null>(null)
+  // The last refusal of a licence key or trial, shown beside the Stow Plus controls until the next try.
+  const [planError, setPlanError] = useState<string | null>(null)
+  const [planBusy, setPlanBusy] = useState(false)
   const [pairing, setPairing] = useState<Pairing | null>(null)
   const [views, setViews] = useState<Record<string, MachineView>>({})
   const [notice, setNotice] = useState<string | null>(null)
@@ -159,7 +164,16 @@ export function useRemote(active: boolean) {
       if (message.type === 'pairing') {
         const latest = pairingKeys.current.at(-1)
         if (latest) setPairing({ code: formatPairingCode(message.code), key: latest.key, expiresAt: message.expiresAt })
-      } else if (message.type === 'error') setNotice(message.error)
+      } else if (message.type === 'plan') {
+        setPlan(message.plan)
+        setPlanBusy(false)
+        setPlanError(null)
+      } else if (message.type === 'error') {
+        if (message.code) {
+          setPlanError(message.error)
+          setPlanBusy(false)
+        } else setNotice(message.error)
+      }
       else if (message.type === 'response') {
         const request = pending.current.get(message.id)
         if (!request || request.machineId !== message.machineId) return
@@ -246,7 +260,7 @@ export function useRemote(active: boolean) {
       if (!key) return 'Stow does not trust this machine’s key. Forget it and pair it again.'
       const body: SealedRequest = { op, at: Date.now() }
       const sealed = await seal(await key, 'request', id, body)
-      return send({ type: 'request', id, machineId, sealed }) ? null : 'Stow is not connected to the relay.'
+      return send({ type: 'request', id, machineId, kind: op.op, sealed }) ? null : 'Stow is not connected to the relay.'
     },
     [keyFor, send]
   )
@@ -306,6 +320,21 @@ export function useRemote(active: boolean) {
     machines,
     // Machines the relay lists whose key this Mac could not check. They get no requests.
     unverified,
+    // Stow Plus for this Mac, as the relay sees it. Null until the relay says.
+    plan,
+    planError,
+    planBusy,
+    startTrial: () => {
+      setPlanError(null)
+      if (send({ type: 'trial' })) setPlanBusy(true)
+    },
+    addLicence: (key: string) => {
+      setPlanError(null)
+      if (send({ type: 'licence', key: key.trim() })) setPlanBusy(true)
+    },
+    releaseLicence: () => {
+      if (send({ type: 'release' })) setPlanBusy(true)
+    },
     pairing,
     notice,
     views,

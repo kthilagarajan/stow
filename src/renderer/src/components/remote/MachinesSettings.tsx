@@ -6,12 +6,15 @@ import { buttonVariants } from '@/components/ui/button'
 import type { Remote } from '@/hooks/useRemote'
 import { statusLine } from '@/lib/remote'
 import { cn } from '@/lib/utils'
+import { canPair } from '@shared/remote/plan'
 import { LiveDot, OsIcon } from './icons'
+import { PlusPanel } from './PlusPanel'
 
 // Settings › Machines: the paired machines with their status, pairing a new one, and forgetting one.
 export function MachinesSettings({ remote, onPair }: { remote: Remote; onPair: () => void }) {
   return (
     <div className="flex flex-col gap-3">
+      <PlusPanel remote={remote} />
       {remote.link === 'unreachable' && <p className="text-coral text-xs">Stow cannot reach the relay. It keeps trying.</p>}
       {!remote.machines ? (
         <Skeleton className="h-10 w-full" />
@@ -36,7 +39,12 @@ export function MachinesSettings({ remote, onPair }: { remote: Remote; onPair: (
         </ul>
       )}
       <div>
-        <button type="button" onClick={onPair} disabled={remote.link !== 'connected'} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+        <button
+          type="button"
+          onClick={onPair}
+          disabled={remote.link !== 'connected' || !remote.plan || !canPair(remote.plan, (remote.machines?.length ?? 0) + remote.unverified.length)}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        >
           <Plus aria-hidden />
           Pair a machine
         </button>

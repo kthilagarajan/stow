@@ -11,13 +11,26 @@ A Cloudflare Worker with two Durable Objects that lets the Stow app reach the ag
 - **Online status**: an agent holds a WebSocket at `/v1/agent` and pings every 30 seconds. A machine is online while that socket is open; an alarm closes sockets that went quiet.
 - Credentials ride in the WebSocket subprotocol header (`stow.v1, auth.<credential>`), never in a URL.
 
+## Stow Plus
+
+The relay decides what each account may do (`src/shared/remote/plan.ts`) and sends it to the app as a `plan` message: free (no machines), a 14-day trial (started once per account from Settings › Machines), Stow Plus with a licence (5 machines), and 14 days of scan-only grace after a trial or licence ends. Pairing, claims and requests the plan does not allow are refused here. Requests carry their `kind` (`scan` or `trash`) in the clear for this; the agent drops a request whose sealed op does not match.
+
+Licences (`src/billing.ts`): the app sends the key over its socket. The relay asks the billing provider for the licence behind it, then a **LicenceSeat** object (one per licence) activates it once and records which account holds it. Adding the key on another Mac moves it there; the old Mac gets the grace period. Each seat asks the provider again every 12 hours, so a cancelled or refunded licence ends on its own; an unreachable provider changes nothing.
+
+| Variable | |
+| --- | --- |
+| `BILLING` | `polar` (default), `test` for `wrangler dev` (put `BILLING=test` in `.dev.vars`; `STOW-TEST-OK-…` keys are good), or `off` for a relay you host yourself, where every account has Stow Plus |
+| `POLAR_ORGANIZATION_ID` | The Polar organization that sells Stow Plus. Its licence keys need activations turned on |
+| `POLAR_API` | Optional, `https://sandbox-api.polar.sh` to try purchases in Polar's sandbox |
+
 ## Run it locally
 
 ```bash
 npm install
+echo BILLING=test > .dev.vars                 # test licence keys, no billing account needed
 npm run dev                                   # http://127.0.0.1:8787
 # in another terminal, with the agent built (cd ../agent && npm run build):
-RELAY=http://127.0.0.1:8787 npm test          # pairs, checks the sealing, scans, moves a cache to the Trash, forgets (Linux only)
+RELAY=http://127.0.0.1:8787 npm test          # plans and licences, pairs, checks the sealing, scans, moves a cache to the Trash, forgets (Linux only)
 # and the app, from the repository root:
 VITE_STOW_REMOTE=1 VITE_STOW_RELAY_URL=http://127.0.0.1:8787 npm run dev
 ```

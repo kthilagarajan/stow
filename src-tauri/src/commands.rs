@@ -295,6 +295,12 @@ pub async fn open_help() -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command(rename = "openPlus")]
+pub async fn open_plus() -> Result<(), String> {
+    crate::menu::open_plus();
+    Ok(())
+}
+
 #[tauri::command(rename = "fileIcons")]
 pub async fn file_icons(state: State<'_, AppState>, paths: Option<serde_json::Value>) -> Result<std::collections::HashMap<String, crate::model::FileIconSet>, String> {
     let Some(list) = paths.as_ref().and_then(|value| value.as_array()) else {

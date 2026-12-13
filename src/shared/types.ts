@@ -357,6 +357,8 @@ export interface StowApi {
   openReleasePage: () => Promise<void>
   // Opens the help page on Stow's website in the default browser.
   openHelp: () => Promise<void>
+  // Machines: opens the Stow Plus page (prices and checkout) on the website.
+  openPlus: () => Promise<void>
   onUpdateProgress: (listener: (progress: UpdateProgress) => void) => () => void
   // The app menu's Check for Updates… item.
   onUpdateRequested: (listener: () => void) => () => void

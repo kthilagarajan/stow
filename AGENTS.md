@@ -115,7 +115,7 @@ To refresh the screenshots, run `npm run demo` and capture the window. Screensho
 
 ## Website
 
-`site/` is an Astro + Tailwind page using the app's palette and Geist, with a help page at `site/src/pages/help.astro` (opened by the app's help button), published to GitHub Pages at https://kthilagarajan.github.io/stow/ by `.github/workflows/site.yml`. `site/scripts/sync.mjs` copies the icon and screenshots in at build time, so never edit copies under `site/public/`. Keep the site's wording, and the help page in particular, in line with the README and the app.
+`site/` is an Astro + Tailwind page using the app's palette and Geist, with a help page at `site/src/pages/help.astro` (opened by the app's help button), published to GitHub Pages at https://kthilagarajan.github.io/stow/ by `.github/workflows/site.yml`. `site/scripts/sync.mjs` copies the icon and screenshots in at build time, so never edit copies under `site/public/`. Keep the site's wording, and the help page in particular, in line with the README and the app. The Stow Plus page (`site/src/pages/plus/`, opened by the app's Stow Plus buttons) and the help page's Other machines and Stow Plus sections follow `site/src/lib/plus.ts`: until the site is built with `PUBLIC_STOW_PLUS=1` the help page leaves them out and the Stow Plus page is hidden from search and the sitemap. Its buy buttons use `PUBLIC_PLUS_CHECKOUT_YEARLY` and `PUBLIC_PLUS_CHECKOUT_ONCE`.
 
 ## UI conventions
 

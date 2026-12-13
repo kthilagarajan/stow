@@ -21,9 +21,12 @@ Licences (`src/billing.ts`): the app sends the key over its socket. The relay as
 
 | Variable | |
 | --- | --- |
-| `BILLING` | `polar` (default), `test` for `wrangler dev` (put `BILLING=test` in `.dev.vars`; `STOW-TEST-OK-…` keys are good), or `off` for a relay you host yourself, where every account has Stow Plus |
-| `POLAR_ORGANIZATION_ID` | The Polar organization that sells Stow Plus. Its licence keys need activations turned on |
-| `POLAR_API` | Optional, `https://sandbox-api.polar.sh` to try purchases in Polar's sandbox |
+| `BILLING` | `dodo` (default), `test` for `wrangler dev` (put `BILLING=test` in `.dev.vars`; `STOW-TEST-OK-…` keys are good), or `off` for a relay you host yourself, where every account has Stow Plus |
+| `DODO_BUSINESS_ID` | The Dodo Payments business that sells Stow Plus. A key from any other business is refused and its activation given back |
+| `DODO_PRODUCT_IDS` | Comma-separated Stow Plus product ids (yearly and once). Empty accepts any product of the business |
+| `DODO_API` | Optional, `https://test.dodopayments.com` to try purchases in Dodo's test mode |
+
+Set up the products in Dodo with licence keys on: the yearly subscription and the one-time purchase, each with an activation limit of at least 1 (the relay uses one activation per key, whichever Mac holds it) and, for the one-time purchase, no expiry. A cancelled or lapsed subscription disables its key, and the next check ends it here.
 
 ## Run it locally
 

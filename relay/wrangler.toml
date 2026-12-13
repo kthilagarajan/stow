@@ -24,11 +24,12 @@ new_sqlite_classes = ["Account", "PairingCode"]
 tag = "v2"
 new_sqlite_classes = ["LicenceSeat"]
 
-# Stow Plus licences (see src/billing.ts). Set POLAR_ORGANIZATION_ID before deploying with billing on.
+# Stow Plus licences (see src/billing.ts). Set DODO_BUSINESS_ID (and DODO_PRODUCT_IDS) before deploying with billing on.
 # For `wrangler dev`, put BILLING=test in .dev.vars; a relay you host yourself can set BILLING=off.
 [vars]
-BILLING = "polar"
-POLAR_ORGANIZATION_ID = ""
+BILLING = "dodo"
+DODO_BUSINESS_ID = ""
+DODO_PRODUCT_IDS = ""
 
 # Guessing pairing codes is the obvious attack; this caps claims per address.
 [[ratelimits]]

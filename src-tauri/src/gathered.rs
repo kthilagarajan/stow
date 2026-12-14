@@ -235,7 +235,32 @@ pub fn project_folders(home: &str) -> Vec<Found> {
             }
         }
     }
+    distinct_names(&mut found);
     found
+}
+
+/// Rows read `project/node_modules`. Where two projects share a folder name, such as several `backend` folders,
+/// each name takes in more of its path until every row reads differently.
+pub fn distinct_names(found: &mut [Found]) {
+    let parts: Vec<Vec<String>> = found.iter().map(|entry| entry.path.split('/').filter(|part| !part.is_empty()).map(str::to_string).collect()).collect();
+    let mut depth = vec![2usize; found.len()];
+    for _ in 0..PROJECT_DEPTH + 2 {
+        let names: Vec<String> = parts.iter().zip(&depth).map(|(path, &take)| path[path.len().saturating_sub(take)..].join("/")).collect();
+        let mut counts: HashMap<&str, usize> = HashMap::new();
+        for name in &names {
+            *counts.entry(name.as_str()).or_default() += 1;
+        }
+        let repeated: Vec<usize> = (0..names.len()).filter(|&index| counts[names[index].as_str()] > 1 && depth[index] < parts[index].len()).collect();
+        for (entry, name) in found.iter_mut().zip(&names) {
+            entry.name = name.clone();
+        }
+        if repeated.is_empty() {
+            return;
+        }
+        for index in repeated {
+            depth[index] += 1;
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -632,6 +657,19 @@ mod tests {
         found.sort();
         assert_eq!(found, vec!["atlas/target", "web/.next", "web/node_modules"]);
         let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn names_rows_apart_when_projects_share_a_folder_name() {
+        let row = |path: &str| Found::new(path.to_string(), String::new(), Verdict::Optional, "");
+        let mut found = vec![
+            row("/Users/alex/games/streak/backend/node_modules"),
+            row("/Users/alex/games/kitchen/backend/node_modules"),
+            row("/Users/alex/web/node_modules"),
+        ];
+        distinct_names(&mut found);
+        let names: Vec<&str> = found.iter().map(|entry| entry.name.as_str()).collect();
+        assert_eq!(names, vec!["streak/backend/node_modules", "kitchen/backend/node_modules", "web/node_modules"]);
     }
 
     #[test]

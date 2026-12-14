@@ -214,6 +214,9 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
             summary: "Installed dependencies. The project stays. Install again if you need them.",
         };
     }
+    if (lower_path.contains("/downloads/") || lower_path.contains("/desktop/")) && crate::gathered::is_partial_download(name) {
+        return EntryClass { generic: false, chosen: false, verdict: Verdict::Clear, trashable: true, summary: "A download that has not finished. Start it again if you still want the file." };
+    }
     if lower_name.ends_with(".dmg") || lower_name.ends_with(".pkg") || lower_name.ends_with(".iso") {
         return EntryClass {
             generic: false,
@@ -296,6 +299,12 @@ mod tests {
         let installer = classify_entry("Figma.dmg", "/Users/alex/Downloads/Figma.dmg", &parent(Verdict::Keep, false));
         assert_eq!(installer.verdict, Verdict::Optional);
         assert!(installer.trashable);
+
+        let partial = classify_entry("movie.mp4.crdownload", "/Users/alex/Desktop/movie.mp4.crdownload", &parent(Verdict::Keep, false));
+        assert_eq!(partial.verdict, Verdict::Clear);
+        assert!(partial.trashable);
+        let elsewhere = classify_entry("Thing.download", "/Users/alex/Projects/Thing.download", &parent(Verdict::Keep, false));
+        assert_eq!(elsewhere.verdict, Verdict::Keep);
 
         let crates = classify_entry("registry", "/Users/alex/.cargo/registry", &parent(Verdict::Optional, false));
         assert_eq!(crates.verdict, Verdict::Optional);

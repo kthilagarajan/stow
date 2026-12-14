@@ -122,6 +122,22 @@ const questions = [
           the last scan, so the next launch opens with it. To scan on its own, turn on automatic
           scans in <a href="#settings">Settings</a>.
         </p>
+        <h3>What Stow looks for</h3>
+        <ul>
+          <li><strong>Projects</strong>: <code>node_modules</code> and Python virtual environments, and build output such as Rust <code>target</code>, <code>.next</code>, <code>.turbo</code>, <code>.nuxt</code>, <code>.svelte-kit</code>, <code>.build</code> and <code>.gradle</code>, in project folders anywhere in your home folder.</li>
+          <li><strong>AI models</strong> downloaded from Hugging Face, Ollama, LM Studio and PyTorch.</li>
+          <li><strong>Package caches</strong> for npm, pnpm, Yarn, Bun, pip, uv, Cargo, Go, Gradle, Maven, Composer, Dart and Flutter, CocoaPods and Deno, and <strong>build caches</strong> for Bazel, ccache, sccache, JetBrains IDEs, VS Code and Cursor.</li>
+          <li><strong>Test browsers</strong> that Playwright, Cypress and Puppeteer downloaded, and <strong>Android emulators</strong> that are not running.</li>
+          <li><strong>Old toolchains</strong>: Rust, Node and Python versions that are not your default or the newest, and extra copies of Xcode (listed only; Stow does not remove apps).</li>
+          <li><strong>Replaced editor extensions</strong>: older copies VS Code, Cursor and similar editors left beside the version in use.</li>
+          <li><strong>Old coding agent chats</strong>: Claude Code and Codex conversations untouched for 30 days.</li>
+          <li><strong>Chat app media</strong> from WhatsApp and Telegram, with Full Disk Access.</li>
+          <li><strong>Old screenshots</strong> and screen recordings more than three months old, and <strong>unfinished downloads</strong> left behind by browsers.</li>
+        </ul>
+        <p>
+          Things that are yours, such as screenshots, chats and chat media, sit on the Optional shelf, so nothing of yours
+          is ticked for you in Ready to free.
+        </p>
       </section>
 
       <section id="shelves" aria-labelledby="shelves-title">
@@ -262,7 +278,9 @@ const questions = [
       <section id="tools" aria-labelledby="tools-title">
         <h2 id="tools-title">Developer tools</h2>
         <p>
-          Docker, npm, pnpm, Yarn, Homebrew, pip, Go and unavailable simulators each have their own clean-up command. The
+          Docker, npm, pnpm, Yarn, Homebrew, pip, Go and Xcode's simulators each have their own clean-up command. Docker is
+          split four ways, so you can clear its build cache, unused images or stopped containers without touching volumes,
+          which often hold database data. Simulator runtimes no simulator has used in 90 days can go too. The
           {" "}<strong>Developer tools</strong> view finds the ones installed on your Mac, shows how much each would free, and
           runs that tool's own clean up when you press Clean up. Stow confirms first, because these commands do not go
           through the Bin.
@@ -272,7 +290,7 @@ const questions = [
       <section id="worktrees" aria-labelledby="worktrees-title">
         <h2 id="worktrees-title">Git worktrees</h2>
         <p>
-          Extra git checkouts pile up, especially ones made by coding assistants such as Claude Code, Cursor and Codex. The
+          Extra git checkouts pile up, especially ones made by coding assistants such as Claude Code, Cursor, Codex, Conductor and T3 Code. The
           {" "}<strong>Git worktrees</strong> view finds them in your home folder, groups them by repository, and asks git about
           each one:
         </p>

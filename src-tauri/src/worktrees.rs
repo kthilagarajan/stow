@@ -13,9 +13,9 @@ use crate::{guard, paths};
 /// Folders that never hold projects, so the search does not walk them.
 const SKIP: &[&str] = &["Library", "Applications", "Pictures", "Music", "Movies", "Public", "node_modules"];
 /// Where coding agents keep their worktrees, outside any project folder.
-const AGENT_ROOTS: &[&str] = &[".claude/worktrees", ".claude-worktrees", ".cursor/worktrees", ".codex/worktrees"];
+const AGENT_ROOTS: &[&str] = &[".claude/worktrees", ".claude-worktrees", ".cursor/worktrees", ".codex/worktrees", ".t3/worktrees"];
 /// Where worktrees often sit inside the repository they belong to.
-const IN_REPO: &[&str] = &[".claude/worktrees", ".cursor/worktrees", ".worktrees"];
+const IN_REPO: &[&str] = &[".claude/worktrees", ".cursor/worktrees", ".worktrees", ".t3-worktrees"];
 const MAX_DEPTH: usize = 5;
 const MAX_FOLDERS: usize = 80_000;
 const SEARCH_TIME: Duration = Duration::from_secs(25);
@@ -434,6 +434,8 @@ fn made_by(path: &str) -> Option<&'static str> {
         Some("Cursor")
     } else if lower.contains("/.codex/worktrees/") {
         Some("Codex")
+    } else if lower.contains("/.t3-worktrees/") || lower.contains("/.t3/worktrees/") {
+        Some("T3 Code")
     } else if lower.contains("/conductor/workspaces/") {
         Some("Conductor")
     } else {
@@ -691,6 +693,7 @@ mod tests {
     fn names_the_agent_that_made_it() {
         assert_eq!(made_by("/Users/alex/atlas/.claude/worktrees/x"), Some("Claude Code"));
         assert_eq!(made_by("/Users/alex/.cursor/worktrees/atlas/abc"), Some("Cursor"));
+        assert_eq!(made_by("/Users/alex/atlas/.t3-worktrees/thread_abc"), Some("T3 Code"));
         assert_eq!(made_by("/Users/alex/atlas-feature"), None);
     }
 

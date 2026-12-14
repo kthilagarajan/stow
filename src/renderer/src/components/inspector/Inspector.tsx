@@ -22,6 +22,19 @@ import { BIN } from '@/lib/bin'
 import { criticalNote, type CriticalNote } from '@shared/critical'
 import { CriticalWarning } from '@/components/inspector/CriticalWarning'
 
+// Where a row with no path of its own gathers its folders from. Ids are the gathered rows in src-tauri/src/gathered.rs.
+const GATHERED_WHERE: Record<string, string> = {
+  'node-modules': 'Inside your project folders',
+  'project-builds': 'Inside your project folders',
+  'old-toolchains': 'Inside version managers and Applications',
+  'editor-extensions': "Inside your editors' extension folders",
+  'android-emulators': 'Inside ~/.android/avd',
+  'agent-chats': 'Inside ~/.claude and ~/.codex',
+  'chat-media': "Inside WhatsApp and Telegram's folders",
+  'old-screenshots': 'In your folders',
+  'unfinished-downloads': 'In Downloads and on the Desktop'
+}
+
 export function Inspector({
   item,
   focus,
@@ -81,7 +94,7 @@ export function Inspector({
 
   const style = verdicts[item.verdict]
   // Rows with no path of their own gather folders from several places.
-  const gathered = item.id === 'node-modules' ? 'Inside your project folders' : 'In several Library folders'
+  const gathered = GATHERED_WHERE[item.id] ?? 'In several Library folders'
   const pathLabel = item.path || gathered
   const canReveal = Boolean(item.path)
   const spread = item.children.length === 0 && item.bytes > 5_000_000 && item.complete

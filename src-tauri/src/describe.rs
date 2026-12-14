@@ -83,8 +83,22 @@ pub fn describe_child(spec_id: &str, name: &str) -> String {
     if spec_id == "simulators" {
         return "One simulator device. You can add it again from Xcode. Data saved only inside it goes too.".to_string();
     }
-    if spec_id == "node-modules" {
-        return "Dependencies for this project. The project stays. Install again when you need them.".to_string();
+    match spec_id {
+        "huggingface" => {
+            return match name.strip_prefix("models--").or_else(|| name.strip_prefix("datasets--")) {
+                Some(rest) => format!("Downloaded from Hugging Face as {}. It downloads again when a script asks.", rest.replace("--", "/")),
+                None => "Part of the Hugging Face download cache.".to_string(),
+            };
+        }
+        "lmstudio" | "lmstudio-old" => return "Models from one publisher. LM Studio downloads them again from Discover.".to_string(),
+        "torch" => return "Weights PyTorch downloaded. They download again when a script asks.".to_string(),
+        "gradle-wrapper" => return "One Gradle version. A project's wrapper downloads it again when it needs it.".to_string(),
+        "jetbrains" => return "Caches for one JetBrains IDE version. It indexes again on the next open.".to_string(),
+        "playwright" => return "One browser build for Playwright tests. npx playwright install fetches it again.".to_string(),
+        "cypress" => return "One Cypress version. npx cypress install fetches it again.".to_string(),
+        "puppeteer" => return "A browser Puppeteer downloaded. The next install fetches it again.".to_string(),
+        "cocoapods-repos" => return "One spec repository. CocoaPods can add it again.".to_string(),
+        _ => {}
     }
     "A folder inside this one.".to_string()
 }

@@ -35,6 +35,8 @@ The storage bar across the top splits the disk into five groups. Click a group t
 | **Mandatory** | What the account needs: keychains, preferences, mail. | No |
 | **Not sorted** | Mostly macOS itself, plus folders the scan does not open. | No |
 
+Stow also gathers things that are spread around: **project dependencies and build output** (`node_modules`, virtual environments, Rust `target`, `.next`, `.turbo` and more) in any project folder, **AI models** (Hugging Face, Ollama, LM Studio, PyTorch), package and build caches beyond `~/Library/Caches`, test browsers from Playwright, Cypress and Puppeteer, Android emulators that are not running, **old toolchains** (spare Rust, Node and Python versions), replaced editor extensions, Claude Code and Codex chats untouched for 30 days, WhatsApp and Telegram media (with Full Disk Access), **screenshots older than three months**, and unfinished downloads. Anything that is yours sits on Optional, so it is never ticked for you.
+
 **Large files** lists anything over 500 MB, wherever it sits. **Leftovers from removed apps**, on the Optional shelf, lists Library folders named after apps that are no longer installed.
 
 Click **Not sorted** on the storage bar to see the parts of System Data macOS lets Stow name: Time Machine snapshots, swap, the sleep image, and temporary files and caches. Stow explains them and moves none of them.

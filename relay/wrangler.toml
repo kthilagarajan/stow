@@ -12,12 +12,33 @@ class_name = "Account"
 name = "CODES"
 class_name = "PairingCode"
 
+[[durable_objects.bindings]]
+name = "SEATS"
+class_name = "LicenceSeat"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Account", "PairingCode"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LicenceSeat"]
+
+# Stow Plus licences (see src/billing.ts). Set DODO_BUSINESS_ID (and DODO_PRODUCT_IDS) before deploying with billing on.
+# For `wrangler dev`, put BILLING=test in .dev.vars; a relay you host yourself can set BILLING=off.
+[vars]
+BILLING = "dodo"
+DODO_BUSINESS_ID = ""
+DODO_PRODUCT_IDS = ""
 
 # Guessing pairing codes is the obvious attack; this caps claims per address.
 [[ratelimits]]
 name = "CLAIMS"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
+
+# Guessing licence keys: a few tries a minute per account.
+[[ratelimits]]
+name = "LICENCE_TRIES"
+namespace_id = "1002"
+simple = { limit = 5, period = 60 }

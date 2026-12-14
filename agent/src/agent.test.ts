@@ -64,3 +64,32 @@ test('moves to the freedesktop Trash with an info file', { skip: process.platfor
     if (before !== undefined) process.env.XDG_DATA_HOME = before
   }
 })
+
+test('login items quote the program for each system', async () => {
+  const { launchdPlist, systemdUnit, startupScript } = await import('./login')
+  const program = ['/opt/node 22/bin/node', '/Users/alex/Library/Application Support/stow-agent/stow-agent.mjs', 'start', '--service']
+  const plist = launchdPlist(program)
+  assert.match(plist, /<string>\/opt\/node 22\/bin\/node<\/string>/)
+  assert.match(plist, /<key>SuccessfulExit<\/key>\s*<false\/>/)
+  // Background jobs get starved on a busy Mac (a big build) and never connect.
+  assert.equal(plist.includes('ProcessType'), false)
+  assert.equal(launchdPlist(['a&<b>'])?.includes('<string>a&amp;&lt;b&gt;</string>'), true)
+  assert.match(systemdUnit(program), /^ExecStart="\/opt\/node 22\/bin\/node" "\/Users\/alex\/Library\/Application Support\/stow-agent\/stow-agent.mjs" "start" "--service"$/m)
+  const vbs = startupScript(['C:\\Program Files\\nodejs\\node.exe', 'C:\\Users\\alex\\AppData\\Roaming\\stow-agent\\stow-agent.mjs', 'start', '--service'])
+  assert.match(vbs, /Run """C:\\Program Files\\nodejs\\node\.exe"" ""C:\\Users\\alex\\AppData\\Roaming\\stow-agent\\stow-agent\.mjs"" ""start"" ""--service""", 0, False/)
+})
+
+test('a scheduled cleanup moves only safe things to the Trash', { skip: process.platform !== 'linux' }, async () => {
+  const { runCleanup } = await import('./cleanup')
+  const home = await mkdtemp(join(tmpdir(), 'stow-cleanup-'))
+  await mkdir(join(home, '.cache', 'pip'), { recursive: true })
+  await writeFile(join(home, '.cache', 'pip', 'wheel.whl'), 'x'.repeat(4096))
+  await mkdir(join(home, 'Downloads'), { recursive: true })
+  await writeFile(join(home, 'Downloads', 'keep.iso'), 'x'.repeat(4096))
+  const run = await runCleanup('linux', home, 'weekly', () => {})
+  assert.equal(run.moved, 1)
+  assert.ok(run.freedBytes > 0)
+  assert.deepEqual(await readdir(join(home, '.cache')), [])
+  assert.deepEqual(await readdir(join(home, 'Downloads')), ['keep.iso'])
+  assert.deepEqual(await readdir(join(home, '.local', 'share', 'Trash', 'files')), ['pip'])
+})

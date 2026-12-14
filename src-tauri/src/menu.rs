@@ -81,3 +81,10 @@ const HELP_URL: &str = "https://kthilagarajan.github.io/stow/help/";
 pub fn open_help() {
     let _ = std::process::Command::new("open").arg(HELP_URL).spawn();
 }
+
+// Stow Plus: the page with prices and checkout. The window can only ask for this fixed address.
+const PLUS_URL: &str = "https://kthilagarajan.github.io/stow/plus/";
+
+pub fn open_plus() {
+    let _ = std::process::Command::new("open").arg(PLUS_URL).spawn();
+}

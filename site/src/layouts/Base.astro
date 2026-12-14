@@ -1,14 +1,17 @@
 ---
 import '../styles/global.css'
+import { PLUS_LIVE } from '../lib/plus'
 
 interface Props {
   title: string
   description: string
   /** Path of the page's social image, relative to the site. */
   image?: string
+  /** Keep the page out of search results. */
+  hidden?: boolean
 }
 
-const { title, description, image = 'screenshots/overview-light.png' } = Astro.props
+const { title, description, image = 'screenshots/overview-light.png', hidden = false } = Astro.props
 const base = import.meta.env.BASE_URL
 const canonical = new URL(Astro.url.pathname, Astro.site)
 const imageUrl = new URL(`${base}${image}`, Astro.site)
@@ -37,6 +40,7 @@ const jsonLd = {
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {hidden && <meta name="robots" content="noindex" />}
     <link rel="icon" type="image/png" href={`${base}icon.png`} />
     <link rel="apple-touch-icon" href={`${base}icon.png`} />
     <link rel="sitemap" href={`${base}sitemap-index.xml`} />
@@ -64,6 +68,7 @@ const jsonLd = {
         <div class="ml-auto flex items-center gap-5 text-sm text-mist">
           <a class="hidden hover:text-ink sm:inline" href={`${base}#shelves`}>How it sorts</a>
           <a class="hidden hover:text-ink sm:inline" href={`${base}#install`}>Install</a>
+          {PLUS_LIVE && <a class="hidden hover:text-ink sm:inline" href={`${base}plus/`}>Stow Plus</a>}
           <a class="hover:text-ink" href={`${base}help/`}>Help</a>
           <a class="hover:text-ink" href={repo}>GitHub</a>
           <a class="rounded-lg bg-primary px-3 py-1.5 font-medium text-white hover:opacity-90" href={`${repo}/releases/latest`}
@@ -76,6 +81,7 @@ const jsonLd = {
     <footer class="mt-28 border-t border-line">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-8 text-sm text-mist">
         <span>Stow is free and open source (MIT).</span>
+        {PLUS_LIVE && <a class="hover:text-ink" href={`${base}plus/`}>Stow Plus</a>}
         <a class="hover:text-ink" href={`${base}help/`}>Help</a>
         <a class="hover:text-ink" href={repo}>Source</a>
         <a class="hover:text-ink" href={`${repo}/releases`}>Releases</a>

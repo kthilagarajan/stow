@@ -1,0 +1,179 @@
+---
+import Base from '../../layouts/Base.astro'
+import { CHECKOUT_ONCE, CHECKOUT_YEARLY, MACHINES, PLUS_LIVE, PRICE_ONCE, PRICE_YEARLY, TRIAL_DAYS } from '../../lib/plus'
+
+const repo = 'https://github.com/kthilagarajan/stow'
+const base = import.meta.env.BASE_URL
+const description = `Stow is free on your Mac. Stow Plus adds up to ${MACHINES} other computers, Windows, Linux or Mac, and cleans them from the same window: scheduled cleanups, low-space notes and every machine at a glance.`
+
+const features = [
+  {
+    title: 'Pair any computer',
+    body: 'Windows, Linux or another Mac. Copy one command from Stow, run it there, and the machine shows up in the switcher at the top of the window.'
+  },
+  {
+    title: 'Clean it like this Mac',
+    body: 'The same shelves, the same verdicts, the same details. What you pick goes to that machine’s own Bin, Recycle Bin or Trash, so it can come back.'
+  },
+  {
+    title: 'Scheduled cleanup',
+    body: 'Every week, or when free space drops under a level you choose. It runs on that machine even while your Mac is asleep, and only takes what is safe to delete.'
+  },
+  {
+    title: 'Low-space notes',
+    body: 'Each machine reports its free space a few times an hour. Stow tells you once when one runs low, and again only after it has recovered.'
+  },
+  {
+    title: 'All machines at a glance',
+    body: 'Free space, what is safe to free and which machines clean themselves, side by side. Pick one to look closer.'
+  },
+  {
+    title: 'Sealed end to end',
+    body: 'What Stow and each machine say to each other is encrypted with a key only they share. The relay in between passes it on without being able to read it.'
+  }
+]
+
+const sees = [
+  'Each paired machine’s name, system (Windows, Linux or macOS), agent version, and when it is online',
+  'Its free and total disk space, and whether a scheduled cleanup is set',
+  'The kind of each request (scan, clean up, move to the Bin, schedule), so it can check your plan allows it',
+  'Your licence key, which it checks with the billing provider, and which Mac holds it',
+  'The internet addresses connections come from, as any server does. It does not keep them.'
+]
+
+const neverSees = [
+  'Anything about this Mac: Stow sends the relay nothing about the Mac it runs on',
+  'File names, paths, folder sizes or scan results from any machine: they are sealed',
+  'What you moved to the Bin, or what a scheduled cleanup took',
+  'Your name or email: there is no account, only a random key in your Mac’s Keychain'
+]
+
+const questions = [
+  {
+    q: 'Do I need Stow Plus for my Mac?',
+    a: 'No. Stow on one Mac is free and stays free, with every feature it has today and the ones still to come for a single Mac. Stow Plus is only for looking after other computers.'
+  },
+  {
+    q: 'How does the trial work?',
+    a: `Start it from Settings › Machines in Stow. It lasts ${TRIAL_DAYS} days, needs no card and no account, and works once per Mac.`
+  },
+  {
+    q: 'What happens when it ends?',
+    a: `For ${TRIAL_DAYS} days you can still scan your machines but not clean them, and scheduled cleanups pause. After that the machines stay paired but Stow stops reaching them until you renew. Stow on your Mac carries on as before.`
+  },
+  {
+    q: 'I have a new Mac. Can I move my licence?',
+    a: 'Yes. Add the key in Settings › Machines on the new Mac and it moves there. The old Mac gets the scan-only grace period.'
+  },
+  {
+    q: 'What runs on the other machines?',
+    a: 'A small open-source agent that needs Node.js 22 or later and starts at login. It only scans a fixed list of caches, downloads and build leftovers, only moves what Stow offered from its own last scan, never deletes outright and never runs a command it is sent. Unpairing removes it.'
+  },
+  {
+    q: 'Can I run the relay myself?',
+    a: 'Yes. The relay is in the repository and runs on Cloudflare Workers. A relay you host yourself can turn billing off, and then every Mac using it has Stow Plus.'
+  }
+]
+---
+
+<Base title="Stow Plus" description={description} hidden={!PLUS_LIVE}>
+  <main>
+    <section class="rise mx-auto max-w-4xl px-5 pt-20 pb-6 text-center">
+      <p class="mb-5 inline-block rounded-full border border-line bg-sheet px-3 py-1 text-xs text-mist">Stow Plus · Windows, Linux and Mac</p>
+      <h1 class="text-4xl font-semibold tracking-tight sm:text-5xl">Every computer you look after, from your Mac</h1>
+      <p class="mx-auto mt-6 max-w-2xl text-lg text-mist">
+        Stow is free on your Mac. Stow Plus adds up to {MACHINES} other machines, like the Windows PC in the study, the Linux build box or the Mac
+        mini in the cupboard, and keeps them tidy from the same window.
+      </p>
+    </section>
+
+    <section class="mx-auto grid max-w-4xl gap-4 px-5 pt-10 sm:grid-cols-2" aria-label="Prices">
+      <div class="rounded-2xl border border-line bg-sheet p-7">
+        <h2 class="font-medium">Yearly</h2>
+        <p class="mt-3"><span class="text-4xl font-semibold tracking-tight">{PRICE_YEARLY}</span> <span class="text-mist">a year</span></p>
+        <p class="mt-3 text-sm leading-6 text-mist">Up to {MACHINES} machines. Renews each year until you cancel.</p>
+        {
+          CHECKOUT_YEARLY ? (
+            <a class="mt-6 inline-block rounded-xl bg-primary px-5 py-2.5 font-medium text-white hover:opacity-90" href={CHECKOUT_YEARLY}>
+              Buy yearly
+            </a>
+          ) : (
+            <p class="mt-6 text-sm font-medium text-mist">Not on sale yet</p>
+          )
+        }
+      </div>
+      <div class="rounded-2xl border border-line bg-sheet p-7">
+        <h2 class="font-medium">Once</h2>
+        <p class="mt-3"><span class="text-4xl font-semibold tracking-tight">{PRICE_ONCE}</span> <span class="text-mist">once</span></p>
+        <p class="mt-3 text-sm leading-6 text-mist">Up to {MACHINES} machines. Pay once and keep it.</p>
+        {
+          CHECKOUT_ONCE ? (
+            <a class="mt-6 inline-block rounded-xl border border-line bg-raised px-5 py-2.5 font-medium hover:bg-fog" href={CHECKOUT_ONCE}>
+              Buy once
+            </a>
+          ) : (
+            <p class="mt-6 text-sm font-medium text-mist">Not on sale yet</p>
+          )
+        }
+      </div>
+      <p class="text-sm text-mist sm:col-span-2">
+        Try it free for {TRIAL_DAYS} days first: open Settings › Machines in Stow and choose Start {TRIAL_DAYS}-day free trial. No card, no account. After buying, paste
+        the licence key from your receipt in the same place.
+      </p>
+    </section>
+
+    <section class="mx-auto max-w-6xl px-5 pt-24" aria-labelledby="what">
+      <h2 id="what" class="text-3xl font-semibold tracking-tight">What Stow Plus adds</h2>
+      <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {
+          features.map((feature) => (
+            <div class="rounded-2xl border border-line bg-sheet p-6">
+              <h3 class="font-medium">{feature.title}</h3>
+              <p class="mt-2 text-sm leading-6 text-mist">{feature.body}</p>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section id="data" class="mx-auto max-w-6xl scroll-mt-20 px-5 pt-24" aria-labelledby="data-title">
+      <h2 id="data-title" class="text-3xl font-semibold tracking-tight">What leaves your machines</h2>
+      <p class="mt-3 max-w-2xl text-mist">
+        Stow reaches your other machines through a small relay, because they are rarely on the same network. Here is everything the relay can see,
+        and what it cannot.
+      </p>
+      <div class="mt-10 grid gap-4 lg:grid-cols-2">
+        <div class="rounded-2xl border border-line bg-sheet p-6">
+          <h3 class="font-medium">The relay sees</h3>
+          <ul class="mt-3 space-y-2 text-sm leading-6 text-mist">{sees.map((line) => <li class="flex gap-2.5"><span class="mt-2.5 size-1.5 shrink-0 rounded-full bg-amber" />{line}</li>)}</ul>
+        </div>
+        <div class="rounded-2xl border border-line bg-sheet p-6">
+          <h3 class="font-medium">It never sees</h3>
+          <ul class="mt-3 space-y-2 text-sm leading-6 text-mist">{neverSees.map((line) => <li class="flex gap-2.5"><span class="mt-2.5 size-1.5 shrink-0 rounded-full bg-kelp" />{line}</li>)}</ul>
+        </div>
+      </div>
+      <p class="mt-6 max-w-3xl text-sm leading-6 text-mist">
+        Pairing proves both sides’ keys with a one-time key that is only in the command you copy, so the relay cannot pose as your Mac or as a
+        machine. Each machine refuses a request it cannot open, one it has answered already, or one more than ten minutes old. All of it is open
+        source: <a class="text-harbor underline underline-offset-3" href={`${repo}/tree/main/relay`}>the relay</a>{' and '}
+        <a class="text-harbor underline underline-offset-3" href={`${repo}/tree/main/agent`}>the agent</a>.
+      </p>
+    </section>
+
+    <section class="mx-auto max-w-3xl px-5 pt-24" aria-labelledby="questions">
+      <h2 id="questions" class="text-3xl font-semibold tracking-tight">Questions</h2>
+      {
+        questions.map(({ q, a }) => (
+          <div class="mt-8">
+            <h3 class="font-medium">{q}</h3>
+            <p class="mt-2 leading-7 text-mist">{a}</p>
+          </div>
+        ))
+      }
+      <p class="mt-10 text-mist">
+        More in <a class="text-harbor underline underline-offset-3" href={`${base}help/#machines`}>Stow Help</a>{', or '}
+        <a class="text-harbor underline underline-offset-3" href={`${repo}/issues`}>ask on GitHub</a>.
+      </p>
+    </section>
+  </main>
+</Base>

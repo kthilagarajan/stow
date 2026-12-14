@@ -357,6 +357,8 @@ export interface StowApi {
   openReleasePage: () => Promise<void>
   // Opens the help page on Stow's website in the default browser.
   openHelp: () => Promise<void>
+  // Machines: opens the Stow Plus page (prices and checkout) on the website.
+  openPlus: () => Promise<void>
   onUpdateProgress: (listener: (progress: UpdateProgress) => void) => () => void
   // The app menu's Check for Updates… item.
   onUpdateRequested: (listener: () => void) => () => void
@@ -384,4 +386,9 @@ export interface StowApi {
   // What the last scan says is safe to delete, for the menu bar item and the low-space note.
   setReadyBytes: (bytes: number) => Promise<void>
   systemData: () => Promise<SystemPart[]>
+  // Machines: the relay keys as one JSON string, kept in the Keychain. Null when none are saved yet.
+  remoteVault: () => Promise<string | null>
+  setRemoteVault: (value: string) => Promise<void>
+  // Machines: a local notification that a paired machine is low on space.
+  notifyMachineLow: (name: string, freeBytes: number) => Promise<void>
 }

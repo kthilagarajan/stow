@@ -8,6 +8,10 @@ export interface AgentConfig {
   // Proves this machine to the relay. Only its hash is stored there.
   token: string
   name: string
+  // This machine's key pair for sealing, and the Stow app's public key it was paired with.
+  privateKey: string
+  publicKey: string
+  appKey: string
 }
 
 export function configDir(platform = process.platform, env = process.env, home = homedir()): string {
@@ -25,7 +29,8 @@ export const paths = {
 export async function readConfig(): Promise<AgentConfig | null> {
   try {
     const parsed = JSON.parse(await readFile(paths.config(), 'utf8'))
-    if (typeof parsed.relay === 'string' && typeof parsed.token === 'string' && typeof parsed.machineId === 'string') return parsed
+    const fields = ['relay', 'token', 'machineId', 'privateKey', 'publicKey', 'appKey']
+    if (fields.every((field) => typeof parsed[field] === 'string')) return parsed
   } catch {
     // Not paired yet.
   }

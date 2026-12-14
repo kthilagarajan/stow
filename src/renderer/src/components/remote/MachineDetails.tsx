@@ -10,6 +10,7 @@ import type { Remote } from '@/hooks/useRemote'
 import { formatBytes, formatDate } from '@/lib/format'
 import { binFor, OS_LABEL, statusLine } from '@/lib/remote'
 import { verdicts } from '@/lib/verdicts'
+import { ScheduleSection } from './ScheduleSection'
 import { clearable, entryTarget, placeTarget, type RemoteFocus, type RemoteTarget } from './focus'
 
 // The details pane while a paired machine shows: the machine itself, or the row picked on it.
@@ -82,6 +83,8 @@ function MachineCard({ machine, remote, onManage }: { machine: RemoteMachine; re
               ? 'Scan to see what this machine is holding.'
               : 'Start the agent on this machine with npx stow-agent start.'}
         </p>
+        <Separator />
+        <ScheduleSection machine={machine} remote={remote} />
         <Separator />
         <Button variant="ghost" onClick={onManage}>
           <Settings2 aria-hidden />

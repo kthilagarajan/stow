@@ -11,7 +11,7 @@ import { formatPairingCode, normalizePairingCode, type ClaimRequest, type ClaimR
 import { PAIRING_KEY, PROOF, PUBLIC_KEY, checkProof, newKeyPair, prove } from '../../src/shared/remote/seal'
 import { runAgent } from './agent'
 import { currentOs } from './catalog'
-import { configDir, paths, readConfig, removeConfig, writeConfig, type AgentConfig } from './config'
+import { configDir, paths, readConfig, writeConfig, type AgentConfig } from './config'
 import { bundlePath, installBundle, loginItem, serviceProgram } from './login'
 import { AGENT_VERSION } from './version'
 
@@ -124,7 +124,7 @@ function serviceLog(line: string): void {
   } catch {
     // No log yet.
   }
-  appendFileSync(paths.log(), `${logLine(line)}\n`)
+  appendFileSync(paths.log(), `${logLine(line)}\n`, { mode: 0o600 })
 }
 
 async function start(foreground: boolean, service: boolean): Promise<void> {
@@ -132,7 +132,7 @@ async function start(foreground: boolean, service: boolean): Promise<void> {
   const os = currentOs(process.platform) ?? fail('Stow agent runs on macOS, Windows and Linux.')
   if (foreground || service) {
     await mkdir(configDir(), { recursive: true })
-    await writeFile(paths.pid(), String(process.pid))
+    await writeFile(paths.pid(), String(process.pid), { mode: 0o600 })
     const log = service ? serviceLog : (line: string) => console.log(logLine(line))
     await runAgent({
       config,
@@ -141,9 +141,7 @@ async function start(foreground: boolean, service: boolean): Promise<void> {
       onForgotten: async () => {
         log('Stow forgot this machine, so the pairing is removed here too.')
         await loginItem()?.forgetSelf()
-        await removeConfig()
-        await rm(bundlePath(), { force: true })
-        await rm(paths.pid(), { force: true })
+        await rm(configDir(), { recursive: true, force: true })
         process.exit(0)
       }
     })
@@ -161,7 +159,7 @@ async function start(foreground: boolean, service: boolean): Promise<void> {
     return
   }
   await mkdir(configDir(), { recursive: true })
-  const out = openSync(paths.log(), 'a')
+  const out = openSync(paths.log(), 'a', 0o600)
   const bundle = item?.installed() ? bundlePath() : process.argv[1]!
   const child = spawn(process.execPath, [bundle, 'start', '--service'], { detached: true, stdio: ['ignore', out, out], windowsHide: true })
   child.unref()
@@ -196,11 +194,9 @@ async function unpair(): Promise<void> {
   const config = await readConfig()
   await stop(true)
   await loginItem()?.remove()
-  await rm(bundlePath(), { force: true })
-  if (config) {
-    await leave(config.relay, config.token)
-    await removeConfig()
-  }
+  if (config) await leave(config.relay, config.token)
+  // Everything the agent kept goes: the pairing, its copy of itself, the log and the cleanup history.
+  await rm(configDir(), { recursive: true, force: true })
   console.log(config ? 'Unpaired. Stow no longer lists this machine, and it no longer starts at login.' : 'Not paired.')
 }
 

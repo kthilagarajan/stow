@@ -181,7 +181,7 @@ app.send(JSON.stringify({ type: 'forget', machineId: machine.id }))
 await next((m) => m.type === 'machines' && m.machines.length === 0)
 const code_ = await new Promise((ok) => agent.on('exit', ok))
 assert.equal(code_, 0)
-assert.equal(existsSync(join(home, '.config', 'stow-agent', 'config.json')), false)
+assert.equal(existsSync(join(home, '.config', 'stow-agent')), false, 'everything the agent kept is gone')
 console.log('forgotten; agent exited and removed its pairing')
 
 // Offline machines answer at once.

@@ -84,8 +84,6 @@ ${args}
   </dict>
   <key>ThrottleInterval</key>
   <integer>30</integer>
-  <key>ProcessType</key>
-  <string>Background</string>
 </dict>
 </plist>
 `

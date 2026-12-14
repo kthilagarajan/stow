@@ -31,7 +31,7 @@ Pairing adds the agent to login, so the machine stays reachable after a restart.
 - Linux: a systemd user service, `~/.config/systemd/user/stow-agent.service`. On a server nobody logs in to, also run `loginctl enable-linger $USER`. Without a systemd user session (some containers and WSL), start it by hand after a restart.
 - Windows: `Stow agent.vbs` in your Startup folder, which starts it without a window.
 
-`unpair` removes it, and so does forgetting the machine in Stow.
+`unpair` removes it, along with everything the agent keeps in the folder below, and so does forgetting the machine in Stow.
 
 ## What the relay sees
 

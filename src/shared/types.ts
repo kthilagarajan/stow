@@ -253,7 +253,19 @@ export interface ActivityTask {
   startedAt: number
 }
 
-export type DevToolId = 'docker' | 'npm' | 'pnpm' | 'yarn' | 'homebrew' | 'pip' | 'go' | 'simulators'
+export type DevToolId =
+  | 'docker-build-cache'
+  | 'docker-images'
+  | 'docker-containers'
+  | 'docker-volumes'
+  | 'npm'
+  | 'pnpm'
+  | 'yarn'
+  | 'homebrew'
+  | 'pip'
+  | 'go'
+  | 'simulators'
+  | 'simulator-runtimes'
 
 // A developer tool that can clean up after itself. Stow runs only the fixed `command` for each one.
 export interface DevTool {

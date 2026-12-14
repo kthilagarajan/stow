@@ -21,12 +21,36 @@ struct Tool {
 
 const TOOLS: &[Tool] = &[
     Tool {
-        id: "docker",
-        name: "Docker",
+        id: "docker-build-cache",
+        name: "Docker build cache",
         program: "docker",
-        clean: &["system", "prune", "--force"],
-        summary: "Stopped containers, unused networks, dangling images and build cache.",
-        detail: "Running containers, images a container uses, and volumes stay. Docker pulls or builds what it removed again when you need it.",
+        clean: &["builder", "prune", "--all", "--force"],
+        summary: "Layers Docker kept from earlier image builds.",
+        detail: "Images, containers and volumes stay. The next build takes longer while Docker fills the cache again.",
+    },
+    Tool {
+        id: "docker-images",
+        name: "Unused Docker images",
+        program: "docker",
+        clean: &["image", "prune", "--all", "--force"],
+        summary: "Images no container uses, old builds and ones you pulled.",
+        detail: "Images a container uses stay, even a stopped one. Docker pulls or builds the rest again when you need them.",
+    },
+    Tool {
+        id: "docker-containers",
+        name: "Stopped Docker containers",
+        program: "docker",
+        clean: &["container", "prune", "--force"],
+        summary: "Containers that are not running, with their logs.",
+        detail: "Running containers stay. Anything a stopped container wrote outside a volume goes with it. Volumes stay.",
+    },
+    Tool {
+        id: "docker-volumes",
+        name: "Unused Docker volumes",
+        program: "docker",
+        clean: &["volume", "prune", "--all", "--force"],
+        summary: "Volumes no container uses. They often hold database data.",
+        detail: "Only clear these if you know what they held: a volume can be the only copy of a local database. Volumes a container uses, running or stopped, stay.",
     },
     Tool {
         id: "npm",
@@ -83,6 +107,14 @@ const TOOLS: &[Tool] = &[
         clean: &["simctl", "delete", "unavailable"],
         summary: "Simulators for iOS versions Xcode no longer has.",
         detail: "Only simulators Xcode can no longer run are removed, with anything saved inside them. Working simulators stay.",
+    },
+    Tool {
+        id: "simulator-runtimes",
+        name: "Unused simulator runtimes",
+        program: "xcrun",
+        clean: &["simctl", "runtime", "delete", "--notUsedSinceDays", "90"],
+        summary: "iOS, watchOS, tvOS and visionOS runtimes no simulator has used in 90 days.",
+        detail: "Runtimes used in the last 90 days stay, and so do the simulators running on them. Xcode downloads a runtime again from Settings, Components.",
     },
 ];
 
@@ -191,13 +223,34 @@ impl DevTools {
         let Some(program) = locate(tool.program) else { return blank(tool, None) };
         let mut found = DevTool { installed: true, ready: true, ..blank(tool, None) };
         match tool.id {
-            "docker" => {
+            "docker-build-cache" | "docker-images" | "docker-containers" | "docker-volumes" => {
                 let run = self.run(&program, &["system", "df", "--format", "{{json .}}"], REPORT_TIMEOUT);
                 if run.code != Some(0) {
                     found.ready = false;
                     found.note = Some("Docker is not running. Open Docker to see what it can clear.".into());
                 } else {
-                    found.bytes = Some(docker_reclaimable(&run.stdout));
+                    let bytes = docker_reclaimable(&run.stdout, docker_kind(tool.id));
+                    found.bytes = Some(bytes);
+                    found.ready = bytes > 0;
+                    if bytes == 0 {
+                        found.note = Some("Nothing to clear right now.".into());
+                    }
+                }
+            }
+            "simulator-runtimes" => {
+                let run = self.run(&program, &["simctl", "runtime", "list", "-j"], REPORT_TIMEOUT);
+                if run.code != Some(0) {
+                    found.ready = false;
+                    found.note = Some("This Xcode cannot list simulator runtimes.".into());
+                } else {
+                    let (count, bytes) = unused_runtimes(&run.stdout, now_days(), RUNTIME_DAYS);
+                    found.note = Some(match count {
+                        0 => "No runtime has gone unused for 90 days.".to_string(),
+                        1 => "1 runtime unused for 90 days.".to_string(),
+                        count => format!("{count} runtimes unused for 90 days."),
+                    });
+                    found.ready = count > 0;
+                    found.bytes = Some(bytes);
                 }
             }
             "homebrew" => {
@@ -351,13 +404,61 @@ fn developer_tools_installed() -> bool {
     })
 }
 
+/// The row `docker system df` uses for what a tool clears.
+fn docker_kind(id: &str) -> &'static str {
+    match id {
+        "docker-images" => "Images",
+        "docker-containers" => "Containers",
+        "docker-volumes" => "Local Volumes",
+        _ => "Build Cache",
+    }
+}
+
 /// Docker prints sizes in decimal units, like `1.2GB (40%)`.
-fn docker_reclaimable(output: &str) -> u64 {
+fn docker_reclaimable(output: &str, kind: &str) -> u64 {
     output
         .lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|row| row.get("Type").and_then(|value| value.as_str()) == Some(kind))
         .filter_map(|row| row.get("Reclaimable").and_then(|value| value.as_str()).and_then(|text| parse_size(text.split_whitespace().next()?, 1000.0)))
         .sum()
+}
+
+const RUNTIME_DAYS: i64 = 90;
+
+fn now_days() -> i64 {
+    crate::model::now_ms() / 86_400_000
+}
+
+/// Days since 1970 for the date that starts an ISO 8601 time, like `2024-05-01T10:20:30Z`.
+fn iso_days(text: &str) -> Option<i64> {
+    let date = text.get(..10)?;
+    let mut parts = date.split('-');
+    let year: i64 = parts.next()?.parse().ok()?;
+    let month: i64 = parts.next()?.parse().ok()?;
+    let day: i64 = parts.next()?.parse().ok()?;
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    // Days from civil, after Howard Hinnant.
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let of_era = year - era * 400;
+    let of_year = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    let of_cycle = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
+    Some(era * 146_097 + of_cycle - 719_468)
+}
+
+/// Runtimes `simctl runtime delete --notUsedSinceDays` would remove, and their size. A runtime with no last use
+/// is left out, since Stow cannot tell how old it is.
+fn unused_runtimes(output: &str, today: i64, days: i64) -> (usize, u64) {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(output) else { return (0, 0) };
+    let Some(runtimes) = value.as_object() else { return (0, 0) };
+    runtimes
+        .values()
+        .filter(|runtime| runtime.get("deletable").and_then(|value| value.as_bool()) != Some(false))
+        .filter(|runtime| runtime.get("lastUsedAt").and_then(|value| value.as_str()).and_then(iso_days).is_some_and(|used| today - used > days))
+        .fold((0, 0), |(count, bytes), runtime| (count + 1, bytes + runtime.get("sizeBytes").and_then(|value| value.as_u64()).unwrap_or(0)))
 }
 
 /// Homebrew ends a dry run with "This operation would free approximately 1.2GB of disk space."
@@ -399,8 +500,11 @@ fn simulator_paths(output: &str) -> Vec<String> {
 }
 
 pub fn demo_tools() -> Vec<DevTool> {
-    let sizes: [(&str, Option<u64>, Option<&str>); 8] = [
-        ("docker", Some(18_400_000_000), None),
+    let sizes: [(&str, Option<u64>, Option<&str>); 12] = [
+        ("docker-build-cache", Some(9_200_000_000), None),
+        ("docker-images", Some(7_600_000_000), None),
+        ("docker-containers", Some(310_000_000), None),
+        ("docker-volumes", Some(1_300_000_000), None),
         ("npm", Some(2_300_000_000), None),
         ("pnpm", Some(6_100_000_000), None),
         ("yarn", None, None),
@@ -408,6 +512,7 @@ pub fn demo_tools() -> Vec<DevTool> {
         ("pip", Some(640_000_000), None),
         ("go", None, None),
         ("simulators", Some(4_800_000_000), Some("3 unavailable simulators.")),
+        ("simulator-runtimes", Some(16_900_000_000), Some("2 runtimes unused for 90 days.")),
     ];
     TOOLS
         .iter()
@@ -428,11 +533,36 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_docker_reclaimable_space() {
+    fn reads_docker_reclaimable_space_for_each_kind() {
         let output = r#"{"Type":"Images","Reclaimable":"1.5GB (40%)"}
 {"Type":"Containers","Reclaimable":"0B (0%)"}
+{"Type":"Local Volumes","Reclaimable":"2GB (100%)"}
 {"Type":"Build Cache","Reclaimable":"250MB"}"#;
-        assert_eq!(docker_reclaimable(output), 1_750_000_000);
+        assert_eq!(docker_reclaimable(output, docker_kind("docker-images")), 1_500_000_000);
+        assert_eq!(docker_reclaimable(output, docker_kind("docker-containers")), 0);
+        assert_eq!(docker_reclaimable(output, docker_kind("docker-volumes")), 2_000_000_000);
+        assert_eq!(docker_reclaimable(output, docker_kind("docker-build-cache")), 250_000_000);
+    }
+
+    #[test]
+    fn counts_days_like_a_calendar() {
+        assert_eq!(iso_days("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(iso_days("2000-03-01"), Some(11_017));
+        assert_eq!(iso_days("2024-05-01T10:20:30Z"), Some(19_844));
+        assert_eq!(iso_days("soon"), None);
+    }
+
+    #[test]
+    fn finds_runtimes_unused_for_ninety_days() {
+        let output = r#"{
+            "A": {"lastUsedAt": "2024-01-01T00:00:00Z", "sizeBytes": 7000000000, "deletable": true},
+            "B": {"lastUsedAt": "2024-05-01T00:00:00Z", "sizeBytes": 8000000000, "deletable": true},
+            "C": {"sizeBytes": 9000000000, "deletable": true},
+            "D": {"lastUsedAt": "2023-01-01T00:00:00Z", "sizeBytes": 5000000000, "deletable": false}
+        }"#;
+        let today = iso_days("2024-05-10").unwrap();
+        assert_eq!(unused_runtimes(output, today, 90), (1, 7_000_000_000));
+        assert_eq!(unused_runtimes("not json", today, 90), (0, 0));
     }
 
     #[test]
@@ -458,9 +588,11 @@ mod tests {
 
     #[test]
     fn only_known_tools_have_commands() {
-        assert!(DevTools::known("docker"));
+        assert!(DevTools::known("docker-volumes"));
+        assert!(!DevTools::known("docker"));
         assert!(!DevTools::known("rm"));
-        assert_eq!(blank(&TOOLS[0], None).command, "docker system prune --force");
+        assert_eq!(blank(&TOOLS[0], None).command, "docker builder prune --all --force");
+        assert_eq!(blank(&TOOLS[3], None).command, "docker volume prune --all --force");
     }
 }
 

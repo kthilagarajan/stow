@@ -52,6 +52,11 @@ fn sizes() -> HashMap<&'static str, u64> {
         ("go", bytes(1.3 * GB)),
         ("android", bytes(5.0 * GB)),
         ("homebrew", bytes(4.2 * GB)),
+        ("huggingface", bytes(14.2 * GB)),
+        ("ollama", bytes(9.8 * GB)),
+        ("playwright", bytes(1.6 * GB)),
+        ("gradle", bytes(3.4 * GB)),
+        ("jetbrains", bytes(2.1 * GB)),
     ])
 }
 
@@ -66,6 +71,8 @@ fn children_for(id: &str) -> Vec<(&'static str, u64)> {
             ("Yarn", bytes(420.0 * MB)),
         ],
         "npm" => vec![("_cacache", bytes(5.1 * GB)), ("_npx", bytes(1.1 * GB))],
+        "huggingface" => vec![("models--meta-llama--Llama-3.1-8B", bytes(9.6 * GB)), ("models--openai--whisper-large-v3", bytes(3.1 * GB)), ("datasets--squad", bytes(1.5 * GB))],
+        "playwright" => vec![("chromium-1140", bytes(620.0 * MB)), ("firefox-1458", bytes(510.0 * MB)), ("webkit-2035", bytes(470.0 * MB))],
         "downloads" => vec![("Figma-arm64.dmg", bytes(410.0 * MB)), ("design-assets", bytes(2.4 * GB)), ("invoices-2025", bytes(120.0 * MB))],
         _ => Vec::new(),
     }
@@ -143,6 +150,75 @@ fn items() -> Vec<StorageItem> {
             trashable,
             lift_from_parent: false,
             shadow: true,
+            complete: true,
+            limited: false,
+        });
+    }
+    // Gathered rows have no path of their own; they sit last with the leftovers.
+    let gathered: [(&str, &str, Verdict, &str, &[(&str, f64, &str)]); 3] = [
+        (
+            "project-builds",
+            "Project build files",
+            Verdict::Clear,
+            "Build output and caches inside your projects: Rust target, .next, .turbo and others.",
+            &[
+                ("Projects/ledger/target", 7.4, "Rust build output. Cargo builds it again. Your source stays."),
+                ("Projects/atlas/.next", 1.2, "Next.js build output and cache. The next build or dev run makes it again."),
+                ("Projects/atlas/.turbo", 0.4, "Turborepo's local cache. Tasks run in full once, then cache again."),
+            ],
+        ),
+        (
+            "old-toolchains",
+            "Old toolchains",
+            Verdict::Optional,
+            "Rust, Node and Python versions you are not using by default, and extra copies of Xcode.",
+            &[
+                (".nvm/versions/node/v18.20.4", 0.21, "A Node version nvm keeps that is not your default or the newest. Global packages installed with it go too."),
+                (".pyenv/versions/3.9.18", 0.32, "A Python version pyenv keeps that is not your global version or the newest."),
+            ],
+        ),
+        (
+            "old-screenshots",
+            "Old screenshots",
+            Verdict::Optional,
+            "Screenshots and screen recordings older than three months.",
+            &[
+                ("Desktop/Screen Recording 2025-06-12 at 10.14.02.mov", 0.84, "A screenshot in Desktop, more than three months old."),
+                ("Desktop/Screenshot 2025-05-30 at 16.41.27.png", 0.004, "A screenshot in Desktop, more than three months old."),
+            ],
+        ),
+    ];
+    for (id, title, verdict, summary, rows) in gathered {
+        let children: Vec<StorageChild> = rows
+            .iter()
+            .map(|(relative, size, what)| {
+                let path = paths::join(&[HOME, *relative]);
+                let parts: Vec<&str> = relative.rsplitn(3, '/').collect();
+                let name = if id == "project-builds" { format!("{}/{}", parts[1], parts[0]) } else { paths::basename(&path) };
+                StorageChild {
+                    name,
+                    path,
+                    bytes: bytes(*size * GB),
+                    kind: Some(if id == "old-screenshots" { crate::model::EntryKind::File } else { crate::model::EntryKind::Folder }),
+                    verdict,
+                    summary: what.to_string(),
+                    trashable: true,
+                }
+            })
+            .collect();
+        roots.push(StorageItem {
+            id: id.to_string(),
+            title: title.to_string(),
+            path: String::new(),
+            bytes: children.iter().map(|child| child.bytes).sum(),
+            verdict,
+            group: if id == "old-screenshots" { "Your files" } else { "Developer" }.to_string(),
+            summary: summary.to_string(),
+            detail: summary.to_string(),
+            children,
+            trashable: false,
+            lift_from_parent: true,
+            shadow: false,
             complete: true,
             limited: false,
         });

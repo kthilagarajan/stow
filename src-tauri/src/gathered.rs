@@ -229,7 +229,7 @@ pub fn project_folders(home: &str) -> Vec<Found> {
                 found.push(Found::new(full, format!("{project}/{name}"), verdict, summary));
                 continue;
             }
-            let skipped = name.starts_with('.') || name.ends_with(".app") || name.ends_with(".photoslibrary") || name.ends_with(".xcarchive");
+            let skipped = name.starts_with('.') || name == "dist" || name.ends_with(".app") || name.ends_with(".photoslibrary") || name.ends_with(".xcarchive");
             if !skipped && depth < PROJECT_DEPTH {
                 stack.push((full, depth + 1));
             }

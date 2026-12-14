@@ -40,6 +40,8 @@ RELAY=http://127.0.0.1:8787 npm test          # plans and licences, pairs, check
 VITE_STOW_REMOTE=1 VITE_STOW_RELAY_URL=http://127.0.0.1:8787 npm run dev
 ```
 
+To pair a real agent by hand (for example to try starting at login on a Mac), run `npx tsx test/app-stand-in.ts` in `relay/` while `wrangler dev` runs. It plays the app, starts the trial, prints a pair command to run from the repository root, and logs the machine list as it changes.
+
 ## Deploy
 
 ```bash

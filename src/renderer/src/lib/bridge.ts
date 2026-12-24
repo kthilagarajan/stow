@@ -5,6 +5,9 @@ import type {
   AppMeta,
   AssistantResult,
   AssistantTarget,
+  ClaudeAnswer,
+  ClaudePrefs,
+  ClaudeRequest,
   DevCleanResult,
   DevTool,
   FileIconSet,
@@ -57,6 +60,8 @@ const onUpdateProgress = hub<UpdateProgress>('update:progress')
 const onUpdateRequested = hub<undefined>('update:requested')
 const onSettingsRequested = hub<undefined>('settings:requested')
 const onActivity = hub<ActivityTask[]>('activity:update')
+const onClaudeRequest = hub<ClaudeRequest>('claude:request')
+const onClaudeRequestClosed = hub<number>('claude:request-closed')
 
 const api: StowApi = {
   meta: () => invoke<AppMeta>('meta'),
@@ -103,7 +108,13 @@ const api: StowApi = {
   systemData: () => invoke<SystemPart[]>('systemData'),
   remoteVault: () => invoke<string | null>('remoteVault'),
   notifyMachineLow: (name, freeBytes) => invoke<void>('notifyMachineLow', { name, freeBytes }),
-  setRemoteVault: (value) => invoke<void>('setRemoteVault', { value })
+  setRemoteVault: (value) => invoke<void>('setRemoteVault', { value }),
+  claude: () => invoke<ClaudePrefs>('claude'),
+  setClaude: (enabled) => invoke<ClaudePrefs>('setClaude', { enabled }),
+  addClaudeDesktop: () => invoke<ClaudePrefs>('addClaudeDesktop'),
+  claudeAnswer: (id: number, answer: ClaudeAnswer) => invoke<void>('claudeAnswer', { id, answer }),
+  onClaudeRequest,
+  onClaudeRequestClosed
 }
 
 window.stow = api

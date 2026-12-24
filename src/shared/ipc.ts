@@ -25,5 +25,7 @@ export const IPC = {
   updateProgress: 'update:progress',
   updateRequested: 'update:requested',
   settingsRequested: 'settings:requested',
-  activity: 'activity:update'
+  activity: 'activity:update',
+  claudeRequest: 'claude:request',
+  claudeRequestClosed: 'claude:request-closed'
 } as const

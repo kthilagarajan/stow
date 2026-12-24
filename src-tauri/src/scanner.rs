@@ -395,6 +395,17 @@ impl Scanner {
         }
     }
 
+    /// Whether Claude may ask about this path: what Move to Bin would allow, less anything Stow does not recognise. Moves nothing.
+    pub fn bin_candidate(&self, file_path: &str) -> Result<(Verdict, Option<u64>), String> {
+        let approved = self.approve(file_path)?;
+        let inner = lock(&self.shared.inner);
+        let record = guard::lookup_record(&inner.registry, file_path).or_else(|| guard::lookup_record(&inner.registry, &approved.real));
+        match record {
+            Some(record) if record.verdict != Verdict::Keep => Ok((record.verdict, approved.bytes)),
+            _ => Err("Stow does not recognise this, so only the person can choose to move it, in Stow.".to_string()),
+        }
+    }
+
     fn approve(&self, file_path: &str) -> Result<Approved, String> {
         let Some(real) = real_path(file_path) else {
             return Err("That path is no longer there.".to_string());

@@ -29,6 +29,11 @@ pub fn background(dark: bool) -> tauri::window::Color {
 }
 
 pub fn data_dir(_app: &tauri::AppHandle) -> PathBuf {
+    app_data_dir()
+}
+
+// Also used by `Stow --mcp`, which runs without Tauri.
+pub fn app_data_dir() -> PathBuf {
     if crate::demo::is_demo() {
         std::env::temp_dir().join("stow-demo")
     } else {

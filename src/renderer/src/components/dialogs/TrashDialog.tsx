@@ -9,11 +9,14 @@ import { CriticalWarning } from '@/components/inspector/CriticalWarning'
 export function TrashDialog({
   targets,
   onCancel,
-  onConfirm
+  onConfirm,
+  asker
 }: {
   targets: TrashTarget[] | null
   onCancel: () => void
   onConfirm: () => void
+  // Set when Claude asked for this move: who asked, and the reason Claude gave, shown as its words.
+  asker?: { name: string; reason: string }
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const open = Boolean(targets && targets.length > 0)
@@ -26,6 +29,12 @@ export function TrashDialog({
     dialog.showModal()
     dialog.querySelector<HTMLButtonElement>('[value="cancel"]')?.focus()
   }, [open, targets])
+
+  // A request can be withdrawn while the dialog shows, for example when Claude stops waiting.
+  useEffect(() => {
+    const dialog = ref.current
+    if (dialog && !open && dialog.open) dialog.close()
+  }, [open])
 
   useEffect(() => setUnderstood(false), [targets])
 
@@ -55,6 +64,9 @@ export function TrashDialog({
     >
       {targets && targets.length > 0 && (
         <form method="dialog" className="p-6">
+          {asker && (
+            <p className="text-harbor mb-2 text-[11px] font-semibold tracking-[0.08em] uppercase">{asker.name} asks</p>
+          )}
           <h2 id="trash-title" className="font-display text-[1.35rem] leading-tight tracking-tight">
             {many ? `Move ${targets.length} items to the ${BIN}?` : `Move “${targets[0]?.title}” to the ${BIN}?`}
           </h2>
@@ -65,6 +77,12 @@ export function TrashDialog({
                 : `They stay in the ${BIN} until you empty it or put them back. Apps rebuild caches.`}
             </p>
           ) : null}
+          {asker && asker.reason && (
+            <blockquote className="border-line bg-fog/50 mt-3 rounded-xl border px-3 py-2.5 text-sm leading-relaxed">
+              <span className="text-mist block text-xs">{asker.name} says</span>
+              {asker.reason}
+            </blockquote>
+          )}
           {unknown && (
             <p role="alert" className="border-coral/30 bg-coral/10 text-coral mt-3 rounded-xl border px-3 py-2.5 text-sm leading-relaxed">
               {many ? 'Stow does not recognise some of these.' : 'Stow does not recognise this.'} No app will rebuild {many ? 'them' : 'it'}, and

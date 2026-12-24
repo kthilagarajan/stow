@@ -92,6 +92,10 @@ impl MenuBar {
         prefs
     }
 
+    pub fn ready(&self) -> u64 {
+        self.ready.load(Ordering::SeqCst)
+    }
+
     pub fn set_ready(&self, bytes: u64) {
         self.ready.store(bytes, Ordering::SeqCst);
         self.show_numbers();

@@ -333,6 +333,30 @@ export interface WorktreeResult {
   bytes: number
 }
 
+// Settings › Claude: whether Claude may use Stow, and how to add Stow to Claude.
+export interface ClaudePrefs {
+  enabled: boolean
+  // The command Claude runs, with --mcp.
+  command: string
+  desktopAdded: boolean
+  desktopFound: boolean
+}
+
+// Claude asked to move these to the Bin. Rust already checked each one; the person answers in the Move to Bin dialog.
+export interface ClaudeRequest {
+  id: number
+  targets: TrashTarget[]
+  reason: string
+}
+
+export interface ClaudeAnswer {
+  approved: boolean
+  trashed: string[]
+  moved: number[]
+  bytes: number
+  error?: string
+}
+
 export interface StowApi {
   meta: () => Promise<AppMeta>
   getVolume: () => Promise<VolumeInfo>
@@ -391,4 +415,13 @@ export interface StowApi {
   setRemoteVault: (value: string) => Promise<void>
   // Machines: a local notification that a paired machine is low on space.
   notifyMachineLow: (name: string, freeBytes: number) => Promise<void>
+  // Claude: the local MCP server. Claude can read and ask; moves still need the person's yes here.
+  claude: () => Promise<ClaudePrefs>
+  setClaude: (enabled: boolean) => Promise<ClaudePrefs>
+  // Adds Stow to the Claude desktop app's settings file, keeping everything else in it.
+  addClaudeDesktop: () => Promise<ClaudePrefs>
+  claudeAnswer: (id: number, answer: ClaudeAnswer) => Promise<void>
+  onClaudeRequest: (listener: (request: ClaudeRequest) => void) => () => void
+  // Rust stopped waiting (no answer in five minutes, or Claude was turned off), so the dialog closes.
+  onClaudeRequestClosed: (listener: (id: number) => void) => () => void
 }

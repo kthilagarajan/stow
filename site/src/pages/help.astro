@@ -19,6 +19,7 @@ const topics = [
   ['menubar', 'Menu bar and low space'],
   ['tools', 'Developer tools'],
   ['worktrees', 'Git worktrees'],
+  ['claude', 'Using Stow from Claude'],
   ...(PLUS_LIVE ? [['machines', 'Other machines'], ['plus', 'Stow Plus']] : []),
   ['settings', 'Settings'],
   ['shortcuts', 'Keyboard shortcuts'],
@@ -292,6 +293,23 @@ const questions = [
         </p>
       </section>
 
+      <section id="claude" aria-labelledby="claude-title">
+        <h2 id="claude-title">Using Stow from Claude</h2>
+        <p>
+          You can ask Claude what is filling your disk and what is safe to clear, and Claude answers from what Stow
+          measured. Turn on <strong>Let Claude use Stow</strong> in Settings → Claude, then press <strong>Add to Claude</strong>
+          {" "}for Claude's desktop app (quit and reopen Claude afterwards), or copy the command for Claude Code. Claude runs a
+          small part of Stow on your Mac; nothing goes through a server of ours.
+        </p>
+        <p>
+          Claude can see your disk and the last scan, look inside folders Stow measured, start a scan, and put back what
+          Stow moved. When Claude suggests moving something, Stow opens its usual Move to Bin dialog with Claude's reason,
+          and nothing moves until you confirm. Claude only gets things Stow would offer you itself: never anything you
+          left alone, anything outside your home folder, apps, keys, mail or photos, or things Stow does not recognise.
+          Emptying the Bin, a developer tool's clean up and removing worktrees stay with you, in Stow.
+        </p>
+      </section>
+
       {
         PLUS_LIVE && (
           <section id="machines" aria-labelledby="machines-title">
@@ -358,6 +376,7 @@ const questions = [
           <li><strong>Menu bar</strong>: free space in the menu bar, and when to tell you space is running low.</li>
           <li><strong>Recently moved</strong>: what Stow moved to the Bin, with Put back.</li>
           <li><strong>Left alone</strong>: folders Stow never offers for the Bin.</li>
+          <li><strong>Claude</strong>: let Claude use Stow, and add Stow to Claude's desktop app or Claude Code.</li>
           {PLUS_LIVE && <li><strong>Machines</strong>: Stow Plus, pairing and forgetting other machines, and when to tell you one is low on space.</li>}
         </ul>
       </section>

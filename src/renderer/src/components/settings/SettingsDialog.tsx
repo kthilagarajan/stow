@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowUpRight, Check, CircleHelp, FolderPlus, GitBranch, LayoutPanelLeft, Lock, Monitor, PanelTop, Palette, RefreshCw, TerminalSquare, Undo2, X, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Check, CircleHelp, FolderPlus, GitBranch, MessageSquareText, LayoutPanelLeft, Lock, Monitor, PanelTop, Palette, RefreshCw, TerminalSquare, Undo2, X, type LucideIcon } from 'lucide-react'
 import type { AutoScan } from '@shared/autoscan'
 import type { ThemeChoice } from '@shared/types'
 import { Switch } from '@/components/ui/switch'
@@ -9,7 +9,7 @@ import { BIN } from '@/lib/bin'
 import { THEME_LABEL } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
-export type Pane = 'appearance' | 'sidebar' | 'scanning' | 'menubar' | 'moved' | 'alone' | 'machines'
+export type Pane = 'appearance' | 'sidebar' | 'scanning' | 'menubar' | 'moved' | 'alone' | 'claude' | 'machines'
 
 const PANES: { id: Pane; label: string; icon: LucideIcon }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
@@ -17,7 +17,8 @@ const PANES: { id: Pane; label: string; icon: LucideIcon }[] = [
   { id: 'scanning', label: 'Scanning', icon: RefreshCw },
   { id: 'menubar', label: 'Menu bar', icon: PanelTop },
   { id: 'moved', label: 'Recently moved', icon: Undo2 },
-  { id: 'alone', label: 'Left alone', icon: Lock }
+  { id: 'alone', label: 'Left alone', icon: Lock },
+  { id: 'claude', label: 'Claude', icon: MessageSquareText }
 ]
 
 // Only in builds with Machines on (VITE_STOW_REMOTE=1).
@@ -51,6 +52,7 @@ export function SettingsDialog({
   menuBar,
   moved,
   leftAlone,
+  claude,
   machines,
   startPane
 }: {
@@ -71,6 +73,8 @@ export function SettingsDialog({
   // Settings › Recently moved and Settings › Left alone.
   moved: ReactNode
   leftAlone: ReactNode
+  // Settings › Claude: the local MCP server and how to add Stow to Claude.
+  claude: ReactNode
   // Settings › Machines, only in builds with Machines on.
   machines?: ReactNode
   // The pane to show when the dialog opens, such as Machines from the machine switcher.
@@ -155,6 +159,7 @@ export function SettingsDialog({
                   {pane === 'menubar' && 'Free space at a glance, and a note before the disk is full.'}
                   {pane === 'moved' && `What Stow moved to the ${BIN}. Put something back while it is still there.`}
                   {pane === 'alone' && `Folders Stow never offers for the ${BIN}, with everything inside them.`}
+                  {pane === 'claude' && 'Ask Claude about your disk. You still confirm every move.'}
                   {pane === 'machines' && 'Pair other computers to scan and clean them from here.'}
                 </p>
               </div>
@@ -237,6 +242,8 @@ export function SettingsDialog({
               {pane === 'moved' && moved}
 
               {pane === 'alone' && leftAlone}
+
+              {pane === 'claude' && claude}
 
               {pane === 'machines' && machines}
             </div>

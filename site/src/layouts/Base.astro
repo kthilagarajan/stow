@@ -1,6 +1,6 @@
 ---
 import '../styles/global.css'
-import { PLUS_LIVE } from '../lib/plus'
+import { PLUS_LIVE, PLUS_TEST } from '../lib/plus'
 
 interface Props {
   title: string
@@ -40,7 +40,7 @@ const jsonLd = {
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    {hidden && <meta name="robots" content="noindex" />}
+    {(hidden || PLUS_TEST) && <meta name="robots" content="noindex" />}
     <link rel="icon" type="image/png" href={`${base}icon.png`} />
     <link rel="apple-touch-icon" href={`${base}icon.png`} />
     <link rel="sitemap" href={`${base}sitemap-index.xml`} />
@@ -59,6 +59,13 @@ const jsonLd = {
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   </head>
   <body class="min-h-screen font-sans antialiased">
+    {
+      PLUS_TEST && (
+        <p class="bg-amber px-5 py-2 text-center text-sm font-medium text-ink">
+          Test site. Purchases here use Dodo Payments' test mode and charge nothing; their licence keys only work with a Stow test build.
+        </p>
+      )
+    }
     <header class="sticky top-0 z-20 border-b border-line bg-fog/80 backdrop-blur">
       <nav class="mx-auto flex h-14 max-w-6xl items-center gap-6 px-5" aria-label="Main">
         <a href={base} class="flex items-center gap-2.5 font-semibold tracking-tight">

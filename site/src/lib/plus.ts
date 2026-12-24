@@ -11,3 +11,6 @@ export const PRICE_YEARLY = '$19'
 export const PRICE_ONCE = '$49'
 export const MACHINES = 5
 export const TRIAL_DAYS = 14
+
+// The test site (stow-test.manymagic.com): Dodo's test checkout, so nothing is charged.
+export const PLUS_TEST = import.meta.env.PUBLIC_STOW_TEST === '1'

@@ -62,3 +62,50 @@ simple = { limit = 10, period = 60 }
 name = "LICENCE_TRIES"
 namespace_id = "1002"
 simple = { limit = 5, period = 60 }
+
+# A test copy for trying Stow Plus without a real charge: its own Worker (stow-relay-test) and
+# storage, on stow-test.manymagic.com, checking keys with Dodo's test mode. A test key does
+# nothing on the live relay, which asks Dodo's live API. Deploy with `wrangler deploy --env test`.
+[env.test]
+name = "stow-relay-test"
+routes = [{ pattern = "stow-test.manymagic.com", custom_domain = true }]
+workers_dev = false
+preview_urls = false
+# No installers here: test builds come from GitHub Actions.
+r2_buckets = []
+
+[env.test.assets]
+directory = "../site/dist-test"
+binding = "ASSETS"
+not_found_handling = "404-page"
+html_handling = "auto-trailing-slash"
+run_worker_first = ["/v1/*", "/download", "/download/*"]
+
+[[env.test.durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Account"
+
+[[env.test.durable_objects.bindings]]
+name = "CODES"
+class_name = "PairingCode"
+
+[[env.test.durable_objects.bindings]]
+name = "SEATS"
+class_name = "LicenceSeat"
+
+# Test-mode Dodo ids (public, like the live ones): the same business, the test-mode Stow brand.
+[env.test.vars]
+BILLING = "dodo"
+DODO_API = "https://test.dodopayments.com"
+DODO_BUSINESS_ID = "bus_82GPunl3pBeLzhJCvz5Mv"
+DODO_PRODUCT_IDS = "pdt_0Numu1eqFQnVzkJyqBpOB,pdt_0NumuL2sh1CkdqFcqKHEE"
+
+[[env.test.ratelimits]]
+name = "CLAIMS"
+namespace_id = "1003"
+simple = { limit = 10, period = 60 }
+
+[[env.test.ratelimits]]
+name = "LICENCE_TRIES"
+namespace_id = "1004"
+simple = { limit = 5, period = 60 }

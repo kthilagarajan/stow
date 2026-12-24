@@ -30,6 +30,12 @@ Licences (`src/billing.ts`): the app sends the key over its socket. The relay as
 
 Set up the products in Dodo with licence keys on: the yearly subscription and the one-time purchase, each with an activation limit of at least 1 (the relay uses one activation per key, whichever Mac holds it) and, for the one-time purchase, no expiry. A cancelled or lapsed subscription disables its key, and the next check ends it here.
 
+## Test copy (stow-test.manymagic.com)
+
+`wrangler deploy --env test` (run by the Website and relay workflow) deploys a second Worker, `stow-relay-test`, with its own storage, on stow-test.manymagic.com. It checks keys with Dodo's test mode (`DODO_API`) and the test-mode product ids, so a test purchase charges nothing, and a test key means nothing to the live relay, which only asks Dodo's live API. The site there is built with `PUBLIC_STOW_TEST=1`: a banner says it is a test, search engines are told to skip it, and its Buy buttons open Dodo's test checkout.
+
+A Stow app for it comes from a manual run of the Release workflow with relay set to `test`: the build talks to the test relay, opens the test site's Stow Plus page and says it is a test build. It is uploaded as the `Stow-mac-test` artifact of that run and never published.
+
 ## Run it locally
 
 ```bash

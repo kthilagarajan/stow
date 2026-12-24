@@ -83,7 +83,11 @@ pub fn open_help() {
 }
 
 // Stow Plus: the page with prices and checkout. The window can only ask for this fixed address.
-const PLUS_URL: &str = "https://stow.manymagic.com/plus/";
+// A test build (STOW_PLUS_URL set at build time) opens the test site, whose checkout charges nothing.
+const PLUS_URL: &str = match option_env!("STOW_PLUS_URL") {
+    Some(url) if !url.is_empty() => url,
+    _ => "https://stow.manymagic.com/plus/",
+};
 
 pub fn open_plus() {
     let _ = std::process::Command::new("open").arg(PLUS_URL).spawn();

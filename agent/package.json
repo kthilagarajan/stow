@@ -30,6 +30,6 @@
     "url": "git+https://github.com/kthilagarajan/stow.git",
     "directory": "agent"
   },
-  "homepage": "https://kthilagarajan.github.io/stow/",
+  "homepage": "https://stow.manymagic.com/",
   "license": "MIT"
 }

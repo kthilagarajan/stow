@@ -1,5 +1,7 @@
 # Stow relay
 
+Deployed as the one Worker behind https://stow.manymagic.com: the relay answers `/v1/`, `src/downloads.ts` serves the installers from the `stow-releases` R2 bucket under `/download/`, and the built website (`site/dist`) is served for everything else. `npm run deploy` builds the site first.
+
 A Cloudflare Worker with two Durable Objects that lets the Stow app reach the agents on paired machines. It routes messages and tracks which machines are online. It does not decide what is deleted; each agent checks every request against its own last scan (`src/shared/remote/guard.ts`).
 
 ## How it works
@@ -23,7 +25,7 @@ Licences (`src/billing.ts`): the app sends the key over its socket. The relay as
 | --- | --- |
 | `BILLING` | `dodo` (default), `test` for `wrangler dev` (put `BILLING=test` in `.dev.vars`; `STOW-TEST-OK-…` keys are good), or `off` for a relay you host yourself, where every account has Stow Plus |
 | `DODO_BUSINESS_ID` | The Dodo Payments business that sells Stow Plus. A key from any other business is refused and its activation given back |
-| `DODO_PRODUCT_IDS` | Comma-separated Stow Plus product ids (yearly and once). Empty accepts any product of the business |
+| `DODO_PRODUCT_IDS` | Comma-separated Stow Plus product ids (yearly and once), required. The business also sells other apps, so a key for any other product is refused and its activation given back |
 | `DODO_API` | Optional, `https://test.dodopayments.com` to try purchases in Dodo's test mode |
 
 Set up the products in Dodo with licence keys on: the yearly subscription and the one-time purchase, each with an activation limit of at least 1 (the relay uses one activation per key, whichever Mac holds it) and, for the one-time purchase, no expiry. A cancelled or lapsed subscription disables its key, and the next check ends it here.

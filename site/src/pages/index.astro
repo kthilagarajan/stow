@@ -3,6 +3,7 @@ import Shot from '../components/Shot.astro'
 import Base from '../layouts/Base.astro'
 
 const repo = 'https://github.com/kthilagarajan/stow'
+const base = import.meta.env.BASE_URL
 const description =
   'Stow is a free, open-source macOS app that measures what fills your disk — caches, package stores, Xcode leftovers, simulators, old downloads — and sorts each folder by what you can safely do with it. Everything stays on your Mac.'
 
@@ -37,7 +38,7 @@ const features = [
         Clear caches with confidence, and leave your own files where they are.
       </p>
       <div class="mt-9 flex flex-wrap justify-center gap-3">
-        <a class="rounded-xl bg-primary px-5 py-2.5 font-medium text-white shadow-lg shadow-primary/20 hover:opacity-90" href={`${repo}/releases/latest`}
+        <a class="rounded-xl bg-primary px-5 py-2.5 font-medium text-white shadow-lg shadow-primary/20 hover:opacity-90" href={`${base}download/`}
           >Download for Mac</a
         >
         <a class="rounded-xl border border-line bg-sheet px-5 py-2.5 font-medium hover:bg-raised" href={repo}>View on GitHub</a>
@@ -125,7 +126,7 @@ const features = [
         For accurate sizes everywhere, give Stow Full Disk Access in System Settings → Privacy &amp; Security. It works
         without it, too. After that, Stow offers new versions itself.
       </p>
-      <a class="mt-8 inline-block rounded-xl bg-primary px-5 py-2.5 font-medium text-white hover:opacity-90" href={`${repo}/releases/latest`}
+      <a class="mt-8 inline-block rounded-xl bg-primary px-5 py-2.5 font-medium text-white hover:opacity-90" href={`${base}download/`}
         >Download the latest release</a
       >
     </section>

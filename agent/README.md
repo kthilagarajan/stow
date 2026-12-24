@@ -1,6 +1,6 @@
 # stow-agent
 
-Lets [Stow](https://kthilagarajan.github.io/stow/) on your Mac scan and clean this machine. Works on Windows, Linux and macOS, with Node.js 22.4 or later.
+Lets [Stow](https://stow.manymagic.com/) on your Mac scan and clean this machine. Works on Windows, Linux and macOS, with Node.js 22.4 or later.
 
 ```bash
 npx stow-agent pair 7KQ-M4X --key … --relay https://…   # the command Stow shows in Settings › Machines › Pair a machine

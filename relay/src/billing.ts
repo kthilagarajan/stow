@@ -9,7 +9,7 @@
 export interface BillingEnv {
   BILLING?: string
   DODO_BUSINESS_ID?: string
-  // Comma-separated product ids whose licence keys count as Stow Plus. Empty means any product of the business.
+  // Comma-separated product ids whose licence keys count as Stow Plus. Required: other apps sell from the same business.
   DODO_PRODUCT_IDS?: string
   DODO_API?: string
 }
@@ -56,7 +56,7 @@ const NOT_OURS = 'That is not a Stow Plus licence key. Copy it from your Stow Pl
 // gives the activation straight back when the key is someone else's.
 function dodo(base: string, business: string, products: string[]): Provider {
   async function post(path: string, body: Record<string, unknown>): Promise<Response> {
-    if (!business) throw new Error('Billing is not set up on this relay.')
+    if (!business || products.length === 0) throw new Error('Billing is not set up on this relay.')
     return fetch(new URL(path, base), {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -79,7 +79,7 @@ function dodo(base: string, business: string, products: string[]): Provider {
         const body = (await response.json()) as { id?: unknown; business_id?: unknown; product?: { product_id?: unknown } | null }
         if (typeof body.id !== 'string') throw new Error('The billing provider gave no activation.')
         const product = typeof body.product?.product_id === 'string' ? body.product.product_id : ''
-        if (body.business_id !== business || (products.length > 0 && !products.includes(product))) {
+        if (body.business_id !== business || !products.includes(product)) {
           await post('/licenses/deactivate', { license_key: key, license_key_instance_id: body.id }).catch(() => undefined)
           return { error: NOT_OURS }
         }

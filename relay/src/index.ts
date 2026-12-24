@@ -23,8 +23,11 @@ import {
 import { PROOF, PUBLIC_KEY, SEALED } from '../../src/shared/remote/seal'
 import { TRIAL_MS, canClean, planFor, refusal, type LicenceFacts, type Plan } from '../../src/shared/remote/plan'
 import { billingOn, provider, type BillingEnv } from './billing'
+import { downloads, type DownloadsEnv } from './downloads'
 
-interface Env extends BillingEnv {
+interface Env extends BillingEnv, DownloadsEnv {
+  // The website (site/dist), served for every path the relay and downloads do not answer.
+  ASSETS?: Fetcher
   ACCOUNTS: DurableObjectNamespace<Account>
   CODES: DurableObjectNamespace<PairingCode>
   SEATS: DurableObjectNamespace<LicenceSeat>
@@ -82,7 +85,12 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     try {
-      if (url.pathname === '/') return new Response('Stow relay\n', { headers: { 'content-type': 'text/plain' } })
+      if (url.pathname === '/download' || url.pathname.startsWith('/download/')) return await downloads(request, env, url.pathname)
+      if (!url.pathname.startsWith('/v1/')) {
+        if (env.ASSETS) return await env.ASSETS.fetch(request)
+        if (url.pathname === '/') return new Response('Stow relay\n', { headers: { 'content-type': 'text/plain' } })
+        return json({ error: 'Not found.' }, 404)
+      }
       if (url.pathname === '/v1/app') return await appSocket(request, env)
       if (url.pathname === '/v1/agent' && request.method === 'DELETE') return await leave(request, env)
       if (url.pathname === '/v1/agent') return await agentSocket(request, env)

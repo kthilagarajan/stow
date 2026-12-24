@@ -42,15 +42,9 @@ jobs:
         working-directory: site
         env:
           PUBLIC_STOW_PLUS: '1'
-          PUBLIC_PLUS_CHECKOUT_YEARLY: ${{ vars.PLUS_CHECKOUT_YEARLY }}
-          PUBLIC_PLUS_CHECKOUT_ONCE: ${{ vars.PLUS_CHECKOUT_ONCE }}
       - run: npm run typecheck && npm run test:unit
         working-directory: relay
-      # Billing ids live in repository variables, not in the repository.
-      - run: >-
-          npx wrangler deploy
-          --var "DODO_BUSINESS_ID:${{ vars.DODO_BUSINESS_ID }}"
-          --var "DODO_PRODUCT_IDS:${{ vars.DODO_PRODUCT_IDS }}"
+      - run: npx wrangler deploy
         working-directory: relay
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

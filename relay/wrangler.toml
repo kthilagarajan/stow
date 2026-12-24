@@ -39,13 +39,14 @@ new_sqlite_classes = ["Account", "PairingCode"]
 tag = "v2"
 new_sqlite_classes = ["LicenceSeat"]
 
-# Stow Plus licences (see src/billing.ts). DODO_BUSINESS_ID and DODO_PRODUCT_IDS come from the repository's
-# variables at deploy (.github/workflows/site.yml); they are left empty here.
+# Stow Plus licences (see src/billing.ts). These ids are public (they are in every checkout link) and the
+# relay needs no Dodo secret: its licence endpoints are made for apps. Only Stow's two products count.
 # For `wrangler dev`, put BILLING=test in .dev.vars; a relay you host yourself can set BILLING=off.
 [vars]
 BILLING = "dodo"
-DODO_BUSINESS_ID = ""
-DODO_PRODUCT_IDS = ""
+DODO_BUSINESS_ID = "bus_82GPunl3pBeLzhJCvz5Mv"
+# Stow Plus (yearly), Stow Plus (once), in the Stow brand.
+DODO_PRODUCT_IDS = "pdt_0NumhKREb52g99S49NiGB,pdt_0Numheun4xJF8an64BGd5"
 
 # Guessing pairing codes is the obvious attack; this caps claims per address.
 [[ratelimits]]

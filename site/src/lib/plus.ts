@@ -3,9 +3,9 @@
 // Machines out. Set these when building the site for launch.
 export const PLUS_LIVE = import.meta.env.PUBLIC_STOW_PLUS === '1'
 
-// Checkout links from the billing provider. Without them the buy buttons say the plan is not on sale yet.
-export const CHECKOUT_YEARLY: string = import.meta.env.PUBLIC_PLUS_CHECKOUT_YEARLY ?? ''
-export const CHECKOUT_ONCE: string = import.meta.env.PUBLIC_PLUS_CHECKOUT_ONCE ?? ''
+// Dodo Payments checkout links for the two Stow Plus products. Set the variables to empty to show "Not on sale yet".
+export const CHECKOUT_YEARLY: string = import.meta.env.PUBLIC_PLUS_CHECKOUT_YEARLY ?? 'https://checkout.dodopayments.com/buy/pdt_0NumhKREb52g99S49NiGB?quantity=1'
+export const CHECKOUT_ONCE: string = import.meta.env.PUBLIC_PLUS_CHECKOUT_ONCE ?? 'https://checkout.dodopayments.com/buy/pdt_0Numheun4xJF8an64BGd5?quantity=1'
 
 export const PRICE_YEARLY = '$19'
 export const PRICE_ONCE = '$49'

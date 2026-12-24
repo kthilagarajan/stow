@@ -51,6 +51,7 @@ Click **Not sorted** on the storage bar to see the parts of System Data macOS le
 - **Leave alone** in the details pane (or Settings › Left alone) keeps a folder, and everything inside it, out of every Move to Bin.
 - **Settings** (the gear in the header, or ⌘,) switches between **light, dark, and matching macOS**, between a roomy and a **compact** layout, and can **scan automatically** when Stow opens, daily, or weekly. Compact tightens the whole window: the storage bar, sidebar, lists and details pane.
 
+- **Claude** in Settings lets Claude on this Mac use Stow through a local MCP server: ask what is filling the disk, and Claude answers from Stow's scan. Claude can ask to move things to the Bin, but Stow shows its own Move to Bin dialog and nothing moves until you confirm. **Add to Claude** sets up Claude's desktop app; Claude Code gets a command to copy.
 - **Menu bar** in Settings shows free space in the menu bar, and Stow sends one notification when free space drops under 10 GB (or 20 or 50, or never).
 
 Moving to the Bin is always the way out. After a move, **Put back** returns it from Stow; Settings › Recently moved lists the last 30 days. Finder's Put Back works too. **Empty Bin** is the only permanent step, and Stow asks first.
@@ -73,7 +74,7 @@ Stow checks GitHub for a newer release a few seconds after it opens, and every s
 
 ### Privacy
 
-Scanning, sizes and file details stay on your Mac. The only network requests Stow makes are reading public release information from GitHub, and downloading an update when you ask for one.
+Scanning, sizes and file details stay on your Mac. Claude, when you turn it on, talks to Stow on your Mac through a socket only your account can open. The only network requests Stow makes are reading public release information from GitHub, and downloading an update when you ask for one.
 
 ## Develop
 

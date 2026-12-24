@@ -76,8 +76,15 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// The help page on Stow's website. Fixed here, so the window can only ask for this one page.
-const HELP_URL: &str = "https://kthilagarajan.github.io/stow/help/";
+const HELP_URL: &str = "https://stow.manymagic.com/help/";
 
 pub fn open_help() {
     let _ = std::process::Command::new("open").arg(HELP_URL).spawn();
+}
+
+// Stow Plus: the page with prices and checkout. The window can only ask for this fixed address.
+const PLUS_URL: &str = "https://stow.manymagic.com/plus/";
+
+pub fn open_plus() {
+    let _ = std::process::Command::new("open").arg(PLUS_URL).spawn();
 }

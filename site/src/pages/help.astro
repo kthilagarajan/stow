@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro'
+import { MACHINES, PLUS_LIVE, TRIAL_DAYS } from '../lib/plus'
 
 const repo = 'https://github.com/kthilagarajan/stow'
 const description =
@@ -18,6 +19,7 @@ const topics = [
   ['menubar', 'Menu bar and low space'],
   ['tools', 'Developer tools'],
   ['worktrees', 'Git worktrees'],
+  ...(PLUS_LIVE ? [['machines', 'Other machines'], ['plus', 'Stow Plus']] : []),
   ['settings', 'Settings'],
   ['shortcuts', 'Keyboard shortcuts'],
   ['questions', 'Questions']
@@ -40,6 +42,8 @@ const shortcuts = [
   ['Arrow on a row', 'Open that folder and see what fills it']
 ]
 
+const base = import.meta.env.BASE_URL
+
 const questions = [
   {
     q: 'Does Stow delete anything by itself?',
@@ -55,7 +59,9 @@ const questions = [
   },
   {
     q: 'Does Stow send anything about my Mac anywhere?',
-    a: 'No. There is no account, no analytics and no server. The only network request reads public release information from GitHub to tell you about new versions.'
+    a: PLUS_LIVE
+      ? 'No. There is no account and no analytics. Stow reads public release information from GitHub to tell you about new versions. If you pair other machines, Stow also talks to its relay about those machines, never about this Mac; see What leaves your machines on the Stow Plus page.'
+      : 'No. There is no account, no analytics and no server. The only network request reads public release information from GitHub to tell you about new versions.'
   },
   {
     q: 'Does it run on Intel Macs?',
@@ -99,7 +105,7 @@ const questions = [
       <section id="start" aria-labelledby="start-title">
         <h2 id="start-title">Getting started</h2>
         <p>
-          Stow runs on Macs with <strong>Apple silicon</strong>. Download the <code>.dmg</code> from the <a href={`${repo}/releases/latest`}>latest release</a>,
+          Stow runs on Macs with <strong>Apple silicon</strong>. Download the <code>.dmg</code> from the <a href={`${base}download/`}>download page</a>,
           open it, and drag Stow to Applications. Every release
           is signed and notarized by Apple, so it opens without warnings.
         </p>
@@ -139,8 +145,8 @@ const questions = [
           }
         </div>
         <p>
-          <strong>Everything</strong> lists all shelves together, largest first in each group. <strong>Large files</strong>
-          shows files over 500 MB wherever they are. They already sit inside the folders above, so that shelf does not add
+          <strong>Everything</strong> lists all shelves together, largest first in each group. <strong>Large files</strong> shows
+          files over 500 MB wherever they are. They already sit inside the folders above, so that shelf does not add
           to the storage bar.
         </p>
         <p>
@@ -154,8 +160,8 @@ const questions = [
       <section id="ready" aria-labelledby="ready-title">
         <h2 id="ready-title">Ready to free</h2>
         <p>
-          After a scan, a line under the storage bar says how much is safe to delete, and how much more is optional.
-          <strong>Review</strong> opens one list of all of it. Safe rows start ticked, because apps rebuild them. Optional
+          After a scan, a line under the storage bar says how much is safe to delete, and how much more is optional. <strong>Review</strong>
+          opens one list of all of it. Safe rows start ticked, because apps rebuild them. Optional
           rows are listed but never ticked for you. Things that need care, and anything you asked Stow to leave alone, are
           left out. Everything you tick goes to the Bin.
         </p>
@@ -286,6 +292,62 @@ const questions = [
         </p>
       </section>
 
+      {
+        PLUS_LIVE && (
+          <section id="machines" aria-labelledby="machines-title">
+            <h2 id="machines-title">Other machines</h2>
+            <p>
+              With <a href={`${base}plus/`}>Stow Plus</a>, Stow also looks after up to {MACHINES} other computers: Windows, Linux or other Macs. In
+              Settings → Machines, choose <strong>Pair a machine</strong>. Stow shows a command; run the whole command in a terminal on the other
+              machine. It needs Node.js 22 or later. The command works once, for ten minutes.
+            </p>
+            <p>
+              The other machine then runs a small agent that starts at login. Pick the machine from the switcher at the top right, where the disk
+              name usually is, and the whole window shows that machine: its storage bar, its places and their details. Scan it, look inside, and move
+              things to <strong>its own</strong> Bin, Recycle Bin or Trash, where they can be put back.
+            </p>
+            <p>
+              The agent decides what can go, the way Stow does on your Mac. It only scans a fixed list of caches, temporary files, package caches and
+              Downloads, refuses keys, passwords and system folders, and asks you to confirm anything critical such as databases or git history.
+            </p>
+            <h3>Scheduled cleanup</h3>
+            <p>
+              In a machine's details pane, set <strong>Scheduled cleanup</strong> to run every week, when free space drops under a level, or both.
+              Stow shows what it would move right now before you save. It runs on that machine even while your Mac is asleep, takes only what is safe
+              to delete (never Downloads), and the last runs show in the same place.
+            </p>
+            <h3>All machines and low space</h3>
+            <p>
+              Choose <strong>All machines…</strong> in the switcher to see every machine's free space, what is safe to free and which clean
+              themselves. Stow sends one notification when a machine drops under the level in Settings → Machines (10 GB to start), and again only
+              after it recovers.
+            </p>
+            <h3>Forgetting a machine</h3>
+            <p>
+              <strong>Forget</strong> in Settings → Machines stops the agent and removes it from login on that machine. On the machine itself,{' '}
+              <code>npx stow-agent unpair</code> does the same.
+            </p>
+          </section>
+        )
+      }
+
+      {
+        PLUS_LIVE && (
+          <section id="plus" aria-labelledby="plus-title">
+            <h2 id="plus-title">Stow Plus</h2>
+            <p>
+              Stow on one Mac is free. Pairing and cleaning other machines is Stow Plus. Start a {TRIAL_DAYS}-day free trial in Settings → Machines,
+              with no card and no account. After buying, paste the licence key from your receipt under <strong>Add licence key</strong>. Adding it on
+              a new Mac moves it there.
+            </p>
+            <p>
+              When Stow Plus ends, you can still scan your machines for {TRIAL_DAYS} days but not clean them, and scheduled cleanups pause. Then
+              Stow stops reaching them until you renew. See <a href={`${base}plus/#data`}>what leaves your machines</a>.
+            </p>
+          </section>
+        )
+      }
+
       <section id="settings" aria-labelledby="settings-title">
         <h2 id="settings-title">Settings</h2>
         <p>Open Settings from the button at the foot of the sidebar, or press <kbd>⌘,</kbd>.</p>
@@ -296,6 +358,7 @@ const questions = [
           <li><strong>Menu bar</strong>: free space in the menu bar, and when to tell you space is running low.</li>
           <li><strong>Recently moved</strong>: what Stow moved to the Bin, with Put back.</li>
           <li><strong>Left alone</strong>: folders Stow never offers for the Bin.</li>
+          {PLUS_LIVE && <li><strong>Machines</strong>: Stow Plus, pairing and forgetting other machines, and when to tell you one is low on space.</li>}
         </ul>
       </section>
 

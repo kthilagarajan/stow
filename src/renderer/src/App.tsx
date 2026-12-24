@@ -20,6 +20,7 @@ import { ReadyNote } from '@/components/ready/ReadyNote'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ShelfNav } from '@/components/layout/ShelfNav'
 import { StorageWall } from '@/components/layout/StorageWall'
+import { FleetDialog } from '@/components/remote/FleetDialog'
 import { MachineDetails } from '@/components/remote/MachineDetails'
 import { MachinePane, RemoteNav, remoteTotals } from '@/components/remote/MachinesView'
 import { MachinesSettings } from '@/components/remote/MachinesSettings'
@@ -29,7 +30,8 @@ import { PairDialog } from '@/components/remote/PairDialog'
 import { RemoteTrashDialog } from '@/components/remote/RemoteTrashDialog'
 import { LeftAloneSettings } from '@/components/settings/LeftAloneSettings'
 import { MenuBarSettings } from '@/components/settings/MenuBarSettings'
-import { SettingsDialog } from '@/components/settings/SettingsDialog'
+import { SettingsDialog, type Pane } from '@/components/settings/SettingsDialog'
+import { canPair } from '@shared/remote/plan'
 import { SystemDataView } from '@/components/system/SystemDataView'
 import { SystemPartDetails } from '@/components/system/SystemPartDetails'
 import { DevToolDetails } from '@/components/tools/DevToolDetails'
@@ -43,6 +45,7 @@ import { useAutoScan } from '@/hooks/useAutoScan'
 import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
 import { useLeftAlone } from '@/hooks/useLeftAlone'
+import { useMachineAlerts } from '@/hooks/useMachineAlerts'
 import { useMenuBar } from '@/hooks/useMenuBar'
 import { useMoved } from '@/hooks/useMoved'
 import { usePlaces } from '@/hooks/usePlaces'
@@ -87,8 +90,10 @@ export function App() {
   // With Machines on, the header switcher picks the machine the window shows; no machine means this Mac.
   const [remoteFocus, setRemoteFocus] = useState<RemoteFocus>(NO_FOCUS)
   const [pairOpen, setPairOpen] = useState(false)
+  const [fleetOpen, setFleetOpen] = useState(false)
   const [remoteTrash, setRemoteTrash] = useState<RemoteTarget | null>(null)
   const remote = useRemote(REMOTE_ENABLED)
+  useMachineAlerts(remote)
   const machine = (REMOTE_ENABLED && remote.machines?.find((entry) => entry.id === remoteFocus.machineId)) || null
   const machineView = remote.view(machine?.id ?? null)
   const [worktreePath, setWorktreePath] = useState<string | null>(null)
@@ -96,6 +101,7 @@ export function App() {
   const [compact, setCompact] = useCompact()
   const sidebar = useSidebarSections()
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsPane, setSettingsPane] = useState<Pane | undefined>(undefined)
   const { theme, choose: chooseTheme } = useTheme()
   const [autoScan, setAutoScan] = useAutoScan({ loaded: state.loaded, scanning: state.scanning, scannedAt: state.scannedAt, scan: rescan })
   const activeShelf = shelves.find((entry) => entry.id === shelf) ?? shelves[0]
@@ -115,7 +121,7 @@ export function App() {
   }, [panel, sidebar.shown.tools, sidebar.shown.worktrees])
 
   // The app menu's Settings… item, which also owns ⌘,.
-  useEffect(() => window.stow?.onSettingsRequested(() => setSettingsOpen(true)), [])
+  useEffect(() => window.stow?.onSettingsRequested(() => openSettings()), [])
 
   // A machine forgotten while it shows sends the window back to this Mac.
   useEffect(() => {
@@ -207,7 +213,22 @@ export function App() {
     if (target?.online && !view.scan && !view.scanning) remote.scan(machineId)
   }
 
+  function openSettings(pane?: Pane): void {
+    setSettingsPane(pane)
+    setSettingsOpen(true)
+  }
+
+  function openMachinesSettings(): void {
+    openSettings('machines')
+  }
+
+  // Without Stow Plus room for another machine, pairing starts in Settings › Machines, where the plan is.
   function openPairing(): void {
+    const paired = (remote.machines?.length ?? 0) + remote.unverified.length
+    if (!remote.plan || !canPair(remote.plan, paired)) {
+      if (!settingsOpen) openMachinesSettings()
+      return
+    }
     setPairOpen(true)
     remote.pair()
   }
@@ -253,7 +274,8 @@ export function App() {
                 selected={machine}
                 onSelect={switchMachine}
                 onPair={openPairing}
-                onManage={() => setSettingsOpen(true)}
+                onManage={openMachinesSettings}
+                onOverview={() => setFleetOpen(true)}
               />
             ) : undefined
           }
@@ -286,7 +308,7 @@ export function App() {
 
         <div className="grid min-h-0 flex-1 grid-cols-[244px_minmax(0,1fr)_332px] grid-rows-[minmax(0,1fr)] gap-3 px-3 pb-3 compact:grid-cols-[228px_minmax(0,1fr)_300px] compact:gap-2 compact:px-2 compact:pb-2">
           {machine ? (
-            <RemoteNav remote={remote} machine={machine} focus={remoteFocus} onFocus={setRemoteFocus} onManage={() => setSettingsOpen(true)} />
+            <RemoteNav remote={remote} machine={machine} focus={remoteFocus} onFocus={setRemoteFocus} onManage={openMachinesSettings} />
           ) : (
             <ShelfNav
               active={shelf}
@@ -316,7 +338,7 @@ export function App() {
               onHideSuggestion={hideSuggestion}
               onHideSuggested={() => sidebar.show('suggested', false)}
               onEmptyTrash={() => setConfirmEmpty(true)}
-              onSettings={() => setSettingsOpen(true)}
+              onSettings={() => openSettings()}
             />
           )}
           <main className="bg-sheet relative flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
@@ -397,7 +419,7 @@ export function App() {
             <ScrollArea className="h-full">
               {machine ? (
                 <div key={`${remoteFocus.machineId}:${remoteFocus.picked}`} className="fade-in h-full">
-                  <MachineDetails remote={remote} focus={remoteFocus} onManage={() => setSettingsOpen(true)} onTrash={setRemoteTrash} />
+                  <MachineDetails remote={remote} focus={remoteFocus} onManage={openMachinesSettings} onTrash={setRemoteTrash} />
                 </div>
               ) : showTools ? (
                 <div key={tool?.id ?? 'none'} className="fade-in h-full">
@@ -442,6 +464,7 @@ export function App() {
       <UpdateDialog update={update} current={state.version} />
       <SettingsDialog
         open={settingsOpen}
+        startPane={settingsPane}
         onClose={() => setSettingsOpen(false)}
         theme={theme}
         onTheme={chooseTheme}
@@ -468,6 +491,14 @@ export function App() {
               setPairOpen(false)
               remote.closePairing()
             }}
+          />
+          <FleetDialog
+            open={fleetOpen}
+            remote={remote}
+            volume={state.volume}
+            readyBytes={state.done ? plan.safeBytes : null}
+            onPick={switchMachine}
+            onClose={() => setFleetOpen(false)}
           />
           <RemoteTrashDialog
             target={remoteTrash}

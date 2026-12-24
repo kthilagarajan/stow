@@ -1,13 +1,16 @@
-name: Website
+name: Website and relay
 
-# Builds site/ (Astro) and publishes it with GitHub Pages at
-# https://kthilagarajan.github.io/stow/. Runs when the site, the screenshots or
-# the icon change on main. Needs Settings → Pages → Source: GitHub Actions.
+# Builds site/ (Astro) and deploys it with the relay in relay/ as one Cloudflare Worker on
+# https://stow.manymagic.com: the relay under /v1/, installers under /download/ (R2), the site for
+# the rest. Needs the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets. The old GitHub Pages
+# address only redirects there.
 on:
   push:
     branches: [main]
     paths:
       - site/**
+      - relay/**
+      - src/shared/remote/**
       - docs/screenshots/**
       - build/icon.png
       - .github/workflows/site.yml
@@ -19,13 +22,11 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: website
+  cancel-in-progress: false
 
 jobs:
-  build:
-    # GitHub Pages needs a public repository on the free plan; skip quietly until then.
-    if: ${{ !github.event.repository.private }}
+  cloudflare:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,21 +34,35 @@ jobs:
         with:
           # Astro needs a newer Node 22 than the runner's cached one; 24 is current LTS.
           node-version: 24
-          cache: npm
-          cache-dependency-path: site/package-lock.json
       - run: npm ci
         working-directory: site
+      - run: npm ci
+        working-directory: relay
       - run: npm run build
         working-directory: site
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site/dist
-  deploy:
-    needs: build
+        env:
+          PUBLIC_STOW_PLUS: '1'
+      - run: npm run typecheck && npm run test:unit
+        working-directory: relay
+      - run: npx wrangler deploy
+        working-directory: relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  pages:
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: site/scripts
+      - run: node site/scripts/redirects.mjs redirect-dist
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: redirect-dist
       - id: deployment
         uses: actions/deploy-pages@v4

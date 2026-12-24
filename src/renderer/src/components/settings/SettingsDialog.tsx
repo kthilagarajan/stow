@@ -9,7 +9,7 @@ import { BIN } from '@/lib/bin'
 import { THEME_LABEL } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
-type Pane = 'appearance' | 'sidebar' | 'scanning' | 'menubar' | 'moved' | 'alone' | 'machines'
+export type Pane = 'appearance' | 'sidebar' | 'scanning' | 'menubar' | 'moved' | 'alone' | 'machines'
 
 const PANES: { id: Pane; label: string; icon: LucideIcon }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
@@ -51,7 +51,8 @@ export function SettingsDialog({
   menuBar,
   moved,
   leftAlone,
-  machines
+  machines,
+  startPane
 }: {
   open: boolean
   onClose: () => void
@@ -72,6 +73,8 @@ export function SettingsDialog({
   leftAlone: ReactNode
   // Settings › Machines, only in builds with Machines on.
   machines?: ReactNode
+  // The pane to show when the dialog opens, such as Machines from the machine switcher.
+  startPane?: Pane
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [pane, setPane] = useState<Pane>('appearance')
@@ -80,6 +83,7 @@ export function SettingsDialog({
   useEffect(() => {
     const dialog = ref.current
     if (!dialog || !open || dialog.open) return
+    if (startPane) setPane(startPane)
     dialog.setAttribute('closedby', 'any')
     dialog.showModal()
     dialog.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus()

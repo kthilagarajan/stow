@@ -295,6 +295,12 @@ pub async fn open_help() -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command(rename = "openPlus")]
+pub async fn open_plus() -> Result<(), String> {
+    crate::menu::open_plus();
+    Ok(())
+}
+
 #[tauri::command(rename = "fileIcons")]
 pub async fn file_icons(state: State<'_, AppState>, paths: Option<serde_json::Value>) -> Result<std::collections::HashMap<String, crate::model::FileIconSet>, String> {
     let Some(list) = paths.as_ref().and_then(|value| value.as_array()) else {
@@ -420,4 +426,24 @@ pub async fn system_data(state: State<'_, AppState>) -> Result<Vec<crate::system
     }
     let _busy = state.activity.begin("system-data", None);
     off_main(crate::systemdata::report).await
+}
+
+// Machines: a paired machine is low on space (the window decides when; Rust words the note).
+#[tauri::command(rename = "notifyMachineLow")]
+pub async fn notify_machine_low(name: Option<serde_json::Value>, free_bytes: Option<serde_json::Value>) -> Result<(), String> {
+    let Some(name) = string_arg(name.as_ref()).map(str::to_string) else { return Ok(()) };
+    let Some(free) = free_bytes.as_ref().and_then(|value| value.as_u64()) else { return Ok(()) };
+    off_main(move || crate::menubar::notify_machine_low(&name, free)).await
+}
+
+// Machines: the window's relay keys, kept in the Keychain (see vault.rs).
+#[tauri::command(rename = "remoteVault")]
+pub async fn remote_vault() -> Result<Option<String>, String> {
+    off_main(crate::vault::read).await?
+}
+
+#[tauri::command(rename = "setRemoteVault")]
+pub async fn set_remote_vault(value: Option<serde_json::Value>) -> Result<(), String> {
+    let Some(value) = string_arg(value.as_ref()).map(str::to_string) else { return Err("Nothing to save.".into()) };
+    off_main(move || crate::vault::write(&value)).await?
 }

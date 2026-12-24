@@ -2,7 +2,7 @@
 
 See what your Mac is holding, and what it can let go.
 
-**[Website](https://kthilagarajan.github.io/stow/)** · **[Download](https://github.com/kthilagarajan/stow/releases/latest)** · MIT licensed
+**[Website](https://stow.manymagic.com/)** · **[Download](https://stow.manymagic.com/download/)** · MIT licensed
 
 Stow is a macOS storage analyzer. It measures the places that quietly fill a disk (caches, package stores, Xcode leftovers, simulators, old downloads) and sorts each one by what you can safely do with it. Everything happens on your Mac. Nothing is uploaded.
 
@@ -63,7 +63,7 @@ macOS hides some folders, the Bin among them, unless an app has Full Disk Access
 
 ## Install
 
-Stow runs on Macs with Apple silicon. Download the `.dmg` from the [latest release](https://github.com/kthilagarajan/stow/releases/latest), open it, and drag Stow to Applications.
+Stow runs on Macs with Apple silicon. Download the `.dmg` from [stow.manymagic.com](https://stow.manymagic.com/download/), open it, and drag Stow to Applications.
 
 Stow is signed with a Developer ID and notarized by Apple, so it opens like any other app.
 
@@ -108,7 +108,7 @@ Installed copies of Stow find the release on their next update check.
 
 ### Website
 
-The website in `site/` is an Astro page published to GitHub Pages by `.github/workflows/site.yml` whenever the site, the screenshots or the icon change on `main`. Preview it locally with `npm --prefix site install` and `npm --prefix site run dev`.
+The website in `site/` is an Astro page served at https://stow.manymagic.com, together with the relay and the downloads, by the Cloudflare Worker in `relay/`. `.github/workflows/site.yml` deploys it whenever the site, the relay, the screenshots or the icon change on `main`. Preview it locally with `npm --prefix site install` and `npm --prefix site run dev`.
 
 ### License
 

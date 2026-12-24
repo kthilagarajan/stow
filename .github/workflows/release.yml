@@ -39,11 +39,16 @@ jobs:
           npm run build --prefix agent
           npm ci --prefix relay
           npm run typecheck --prefix relay
+          npm run test:unit --prefix relay
 
   build:
     if: github.event_name == 'workflow_dispatch' || (github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
     needs: check
     runs-on: macos-latest
+    # Machines and Stow Plus are on in builds people download, talking to the relay at stow.manymagic.com.
+    env:
+      VITE_STOW_REMOTE: '1'
+      VITE_STOW_RELAY_URL: https://stow.manymagic.com
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -169,3 +174,25 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Stow $GITHUB_REF_NAME" --generate-notes
           fi
+      # The website's Download button reads the stow-releases bucket: each version under v<version>/,
+      # then latest.json, which /download/ follows. Existing installs keep updating from the GitHub release.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Upload the installers to stow.manymagic.com
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare secrets are missing; the installers were not uploaded to stow.manymagic.com."
+            exit 0
+          fi
+          version="${GITHUB_REF_NAME#v}"
+          dmg=$(cd release && ls *.dmg | head -1)
+          zip=$(cd release && ls *.app.zip | head -1)
+          put() { npx --yes wrangler@4 r2 object put "stow-releases/$1" --file "$2" --content-type "$3" --remote; }
+          put "v$version/$dmg" "release/$dmg" application/x-apple-diskimage
+          put "v$version/$zip" "release/$zip" application/zip
+          printf '{"version":"%s","dmg":"v%s/%s","zip":"v%s/%s","publishedAt":"%s"}\n' "$version" "$version" "$dmg" "$version" "$zip" "$(date -u +%FT%TZ)" > latest.json
+          put latest.json latest.json application/json

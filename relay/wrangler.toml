@@ -39,7 +39,8 @@ new_sqlite_classes = ["Account", "PairingCode"]
 tag = "v2"
 new_sqlite_classes = ["LicenceSeat"]
 
-# Stow Plus licences (see src/billing.ts). Set DODO_BUSINESS_ID (and DODO_PRODUCT_IDS) before deploying with billing on.
+# Stow Plus licences (see src/billing.ts). DODO_BUSINESS_ID and DODO_PRODUCT_IDS come from the repository's
+# variables at deploy (.github/workflows/site.yml); they are left empty here.
 # For `wrangler dev`, put BILLING=test in .dev.vars; a relay you host yourself can set BILLING=off.
 [vars]
 BILLING = "dodo"

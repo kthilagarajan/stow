@@ -10,6 +10,12 @@ on:
   pull_request:
     branches: [main, tauri]
   workflow_dispatch:
+    inputs:
+      relay:
+        description: 'Which Stow Plus to build against: production, or test (Dodo test mode, stow-test.manymagic.com)'
+        type: choice
+        options: [production, test]
+        default: production
 
 permissions:
   contents: read
@@ -46,9 +52,12 @@ jobs:
     needs: check
     runs-on: macos-latest
     # Machines and Stow Plus are on in builds people download, talking to the relay at stow.manymagic.com.
+    # A manual run with relay=test builds against the test relay instead; it is never published.
     env:
       VITE_STOW_REMOTE: '1'
-      VITE_STOW_RELAY_URL: https://stow.manymagic.com
+      VITE_STOW_RELAY_URL: ${{ inputs.relay == 'test' && 'https://stow-test.manymagic.com' || 'https://stow.manymagic.com' }}
+      VITE_STOW_TEST: ${{ inputs.relay == 'test' && '1' || '' }}
+      STOW_PLUS_URL: ${{ inputs.relay == 'test' && 'https://stow-test.manymagic.com/plus/' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -140,7 +149,7 @@ jobs:
           ditto -c -k --keepParent src-tauri/target/release/bundle/macos/Stow.app "src-tauri/target/release/bundle/dmg/Stow_${version}_${arch}.app.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: Stow-mac
+          name: ${{ inputs.relay == 'test' && 'Stow-mac-test' || 'Stow-mac' }}
           path: |
             src-tauri/target/release/bundle/dmg/*.dmg
             src-tauri/target/release/bundle/dmg/*.app.zip

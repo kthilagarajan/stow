@@ -7,6 +7,8 @@ import type { Remote } from '@/hooks/useRemote'
 import { cn } from '@/lib/utils'
 
 const DAY_MS = 24 * 60 * 60 * 1000
+// Built against the test relay (stow-test.manymagic.com), whose licences come from Dodo's test mode.
+const TEST_BUILD = import.meta.env.VITE_STOW_TEST === '1'
 
 function day(ms: number): string {
   return new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric' }).format(new Date(ms))
@@ -57,6 +59,9 @@ export function PlusPanel({ remote }: { remote: Remote }) {
         {words.title}
       </h3>
       <p className="text-mist mt-1 text-xs leading-relaxed">{words.line}</p>
+      {TEST_BUILD && (
+        <p className="text-amber mt-1 text-xs leading-relaxed">Test build: purchases use Dodo Payments’ test mode and charge nothing.</p>
+      )}
       {plan.tier === 'free' && (
         <ul className="text-mist mt-2 list-disc space-y-0.5 pl-5 text-xs leading-relaxed">
           <li>Every machine’s free space and what is safe to delete, in one place</li>

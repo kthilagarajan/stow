@@ -1,6 +1,6 @@
 // Copy what the site shows from the app's repository, so the icon and screenshots
 // on the web are always the ones in the code.
-import { copyFileSync, mkdirSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -17,3 +17,5 @@ for (const [from, to] of copies) {
   mkdirSync(dirname(join(site, to)), { recursive: true })
   copyFileSync(join(repo, from), join(site, to))
 }
+// The landing page's screenshots and crops, light and dark.
+cpSync(join(repo, 'docs/screenshots/site'), join(site, 'public/screenshots/site'), { recursive: true })

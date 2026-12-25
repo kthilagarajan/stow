@@ -1,146 +1,907 @@
 ---
-import Shot from '../components/Shot.astro'
+import Frame from '../components/Frame.astro'
 import Base from '../layouts/Base.astro'
+import { MACHINES, PLUS_LIVE, PRICE_YEARLY, TRIAL_DAYS } from '../lib/plus'
 
 const repo = 'https://github.com/kthilagarajan/stow'
 const base = import.meta.env.BASE_URL
+const download = `${base}download/`
 const description =
-  'Stow is a free, open-source macOS app that measures what fills your disk — caches, package stores, Xcode leftovers, simulators, old downloads — and sorts each folder by what you can safely do with it. Everything stays on your Mac.'
+  'Stow is a free, open-source Mac app that finds what fills your disk (caches, package stores, Xcode leftovers, simulators, old git worktrees, old downloads) and sorts every folder by what you can safely do with it. Everything goes to the Bin, and nothing about your Mac leaves it.'
+
+// The storage bar from the screenshot, in GB.
+const bar = [
+  { id: 'clear', name: 'Safe to delete', gb: 22.4, color: 'bg-coral' },
+  { id: 'optional', name: 'Optional', gb: 63.7, color: 'bg-amber' },
+  { id: 'keep', name: 'Not mandatory', gb: 183.7, color: 'bg-kelp' },
+  { id: 'mandatory', name: 'Mandatory', gb: 3, color: 'bg-navy' },
+  { id: 'unsorted', name: 'Not sorted', gb: 110.2, color: 'bg-slate' },
+  { id: 'free', name: 'Free', gb: 114.4, color: 'bar-free' }
+]
+const total = bar.reduce((sum, part) => sum + part.gb, 0)
 
 const shelves = [
-  { name: 'Safe to delete', color: 'bg-coral', body: 'Caches, logs and build leftovers. Apps rebuild them, so Stow can move them to the Bin.' },
-  { name: 'Optional', color: 'bg-amber', body: 'Package stores, SDKs, simulators and installers. Useful, often replaceable. Look first, then clear.' },
-  { name: 'Not mandatory', color: 'bg-kelp', body: 'Your files and apps. The Mac runs without them, so Stow shows the size and leaves them alone.' },
-  { name: 'Mandatory', color: 'bg-navy', body: 'What your account needs: keychains, preferences, mail. Nothing here can be moved.' }
+  { id: 'clear', name: 'Safe to delete', color: 'bg-coral', ring: 'shelf-coral', body: 'Caches, logs and build leftovers. Apps rebuild them, so Stow can move them to the Bin.', eg: 'Caches · .npm · Logs' },
+  { id: 'optional', name: 'Optional', color: 'bg-amber', ring: 'shelf-amber', body: 'Package stores, SDKs, simulators and installers. Useful, often replaceable. Look first, then clear.', eg: 'Docker · pnpm · Simulators' },
+  { id: 'keep', name: 'Not mandatory', color: 'bg-kelp', ring: 'shelf-kelp', body: 'Your files and apps. The Mac runs without them, so Stow shows the size and leaves them alone.', eg: 'Movies · Documents · Apps' },
+  { id: 'mandatory', name: 'Mandatory', color: 'bg-navy', ring: 'shelf-navy', body: 'What your account needs: keychains, preferences, mail. Nothing here can be moved.', eg: 'Keychains · Settings · Mail' }
 ]
 
-const features = [
-  { title: 'The Bin, never delete', body: 'Everything Stow removes goes to the Bin, so you can put it back from Finder. Emptying the Bin is the only permanent step, and Stow asks first.' },
-  { title: 'Real names, real sizes', body: 'Folders appear exactly as they are on disk, hidden ones and all, with when they were modified, created and last opened.' },
-  { title: 'Look inside anything', body: 'Open a folder with its arrow to see what fills it, or press ⇧⌘G to go to any path, just like Finder.' },
-  { title: 'Pick several at once', body: '⌘-click the folders you are done with and move them to the Bin together. ⌘A selects everything that can go.' },
-  { title: 'Ask before you delete', body: 'Not sure about a folder? Stow writes the question for you and opens it in ChatGPT, Claude, Cursor or Codex.' },
-  { title: 'Feels at home on a Mac', body: 'Light and dark mode, a compact view for long lists, and updates offered straight from GitHub releases.' }
+const places = [
+  'Xcode DerivedData', 'iOS Simulators', 'Docker', 'Colima', 'node_modules', 'npm', 'pnpm', 'Yarn', 'Homebrew', 'CocoaPods',
+  'Rust toolchains', 'Go modules', 'Android SDK', 'pip', 'Git worktrees', 'Browser caches', 'iPhone backups', 'Old installers',
+  'Logs', 'Leftovers from removed apps'
 ]
+
+const careful = [
+  { title: 'The Bin, never delete', body: 'Stow moves things through Finder, so Put Back works. Emptying the Bin is the only permanent step, and Stow asks first.' },
+  { title: 'Unknown means keep', body: 'Folders Stow does not recognise start as keep. It only offers the Bin for things it knows apps rebuild.' },
+  { title: 'Warns before the risky stuff', body: 'Virtual disks, databases, git repositories and keychains get a red warning, and Move to Bin stays off until you confirm.' },
+  { title: 'Leave alone wins', body: 'Mark a folder and Stow will never move it, or anything inside it. The check happens in the app’s core, not just the window.' },
+  { title: 'Real names, real sizes', body: 'Folders appear exactly as they are on disk, hidden ones and all, measured the way du counts them.' }
+]
+
+const questions = [
+  { q: 'Is Stow really free?', a: 'Yes. Stow on your Mac is free and open source under the MIT licence, with no account, no ads and no trial. Every feature for a single Mac stays free.' },
+  { q: 'Will it delete my files?', a: 'No. Stow never deletes anything outright. What you pick goes to the Bin through Finder, so you can put it back, and your own files are never offered at all.' },
+  { q: 'Why does it ask for Full Disk Access?', a: 'macOS hides the size of some folders, like Mail and Safari data, from apps without it. Stow works without it too; you just see a few sizes as limited.' },
+  { q: 'Which Macs does it run on?', a: 'Macs with Apple silicon (M1 and later) on macOS 11 Big Sur or newer.' },
+  { q: 'Does anything leave my Mac?', a: 'No. Scanning, sizes and file details stay on your Mac. Stow’s only request checks GitHub for a new version, and downloading it is up to you.' }
+]
+
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: questions.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } }))
+}
 ---
 
 <Base title="Stow" description={description}>
-  <main>
-    <section class="rise mx-auto max-w-6xl px-5 pt-20 pb-14 text-center">
-      <p class="mb-5 inline-block rounded-full border border-line bg-sheet px-3 py-1 text-xs text-mist">
-        Free and open source · macOS · Apple silicon
-      </p>
-      <h1 class="mx-auto max-w-4xl text-4xl font-semibold tracking-tight sm:text-6xl">
-        See what your Mac is holding, and what it can let go
-      </h1>
-      <p class="mx-auto mt-6 max-w-2xl text-lg text-mist">
-        Stow measures the places that quietly fill a disk and sorts every folder by what you can safely do with it.
-        Clear caches with confidence, and leave your own files where they are.
-      </p>
-      <div class="mt-9 flex flex-wrap justify-center gap-3">
-        <a class="rounded-xl bg-primary px-5 py-2.5 font-medium text-white shadow-lg shadow-primary/20 hover:opacity-90" href={`${base}download/`}
-          >Download for Mac</a
+  <script type="application/ld+json" set:html={JSON.stringify(faqLd)} slot="head" />
+  <main class="overflow-x-clip">
+    <!-- Hero -->
+    <section class="hero relative isolate">
+      <div class="aurora" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="grid-lines" aria-hidden="true"></div>
+      <div class="mx-auto max-w-6xl px-5 pt-16 text-center sm:pt-24">
+        <a
+          href="#new"
+          class="rise group inline-flex items-center gap-2 rounded-full border border-line bg-sheet/70 py-1 pr-3 pl-1 text-xs text-mist backdrop-blur hover:text-ink"
         >
-        <a class="rounded-xl border border-line bg-sheet px-5 py-2.5 font-medium hover:bg-raised" href={repo}>View on GitHub</a>
+          <span class="rounded-full bg-primary px-2 py-0.5 font-medium whitespace-nowrap text-white">New in 1.4</span>
+          <span class="hidden sm:inline">Put back, Ready to free, a menu bar item and more</span>
+          <span class="sm:hidden">See what’s new</span>
+          <span class="transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
+        </a>
+        <h1 class="rise mx-auto mt-7 max-w-4xl text-[2.6rem] leading-[1.05] font-semibold tracking-tighter text-balance sm:text-7xl" style="animation-delay: 60ms">
+          See what your Mac is holding, <span class="ink-gradient">and what it can let go</span>
+        </h1>
+        <p class="rise mx-auto mt-6 max-w-2xl text-lg text-pretty text-mist sm:text-xl" style="animation-delay: 120ms">
+          One scan, and every folder gets a plain verdict. Clear caches, build leftovers and stale worktrees with confidence,
+          and leave your own files where they are.
+        </p>
+        <div class="rise mt-9 flex flex-wrap items-center justify-center gap-3" style="animation-delay: 180ms">
+          <a class="btn-primary" href={download}>
+            <svg viewBox="0 0 20 20" class="size-4" fill="currentColor" aria-hidden="true"><path d="M10 2.5a.9.9 0 0 1 .9.9v8.4l2.8-2.8a.9.9 0 1 1 1.3 1.3l-4.4 4.3a.9.9 0 0 1-1.2 0L5 10.3a.9.9 0 1 1 1.3-1.3l2.8 2.8V3.4a.9.9 0 0 1 .9-.9ZM3.5 15.6a.9.9 0 0 0 0 1.8h13a.9.9 0 0 0 0-1.8h-13Z" /></svg>
+            Download for Mac
+          </a>
+          <a class="btn-quiet" href={repo}>
+            <svg viewBox="0 0 16 16" class="size-4" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>
+            Star on GitHub
+          </a>
+        </div>
+        <p class="rise mt-5 text-xs text-mist" style="animation-delay: 220ms">Free and open source · Apple silicon · macOS 11 or later</p>
+      </div>
+
+      <div class="hero-shot mx-auto mt-14 max-w-6xl px-3 sm:mt-20 sm:px-5">
+        <div class="tilt relative">
+          <div class="window">
+            <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+            <Frame
+              name="hero"
+              width={2880}
+              height={1800}
+              eager
+              alt="Stow with its storage bar split into Safe to delete, Optional, Not mandatory, Not sorted and Free, a note that 19.8 GB is safe to delete, the list of folders and the details for the npm cache"
+            />
+          </div>
+          <div class="chip chip-left float hidden md:flex" aria-hidden="true">
+            <span class="dot bg-coral"></span>
+            <span><b class="font-mono" data-count="19.8">19.8</b> GB ready to free</span>
+          </div>
+          <div class="chip chip-right float hidden md:flex" aria-hidden="true" style="animation-delay: -3s">
+            <svg viewBox="0 0 20 20" class="size-4 text-kelp" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 10.5 3 3 7-7" /></svg>
+            <span>Moved to the Bin</span>
+            <span class="rounded-md bg-raised px-2 py-0.5 text-[11px] font-medium text-ink ring-1 ring-line">Put back</span>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="rise mx-auto max-w-6xl px-5" aria-label="Screenshot" style="animation-delay: 120ms">
-      <Shot
-        light="overview-light.png"
-        dark="overview-dark.png"
-        eager
-        alt="Stow showing a storage bar split into Safe to delete, Optional, Not mandatory and Mandatory, a list of folders such as Caches and .npm, and the details for the npm cache"
-      />
+    <!-- Where space hides -->
+    <section class="mt-20 sm:mt-28" aria-labelledby="places-title">
+      <h2 id="places-title" class="text-center text-xs font-medium tracking-[0.2em] text-mist uppercase">Finds the space that hides in</h2>
+      <div class="marquee mt-6" role="list">
+        <div class="marquee-track">
+          {
+            [0, 1].map((copy) =>
+              places.map((place) => (
+                <span class="marquee-item" role={copy ? undefined : 'listitem'} aria-hidden={copy ? 'true' : undefined}>
+                  {place}
+                </span>
+              ))
+            )
+          }
+        </div>
+      </div>
     </section>
 
-    <section id="shelves" class="mx-auto max-w-6xl scroll-mt-20 px-5 pt-24" aria-labelledby="shelves-title">
-      <h2 id="shelves-title" class="text-3xl font-semibold tracking-tight">Every folder gets a verdict</h2>
-      <p class="mt-3 max-w-2xl text-mist">
-        Stow knows where macOS and your tools keep their caches. It puts each place on a shelf, so the question is never
-        “what is this?” but “do I still need it?”
-      </p>
-      <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {
-          shelves.map((shelf) => (
-            <div class="rounded-2xl border border-line bg-sheet p-6">
-              <span class:list={['block h-1.5 w-10 rounded-full', shelf.color]} />
-              <h3 class="mt-4 font-medium">{shelf.name}</h3>
-              <p class="mt-2 text-sm leading-6 text-mist">{shelf.body}</p>
+    <!-- Shelves -->
+    <section id="shelves" class="mx-auto max-w-6xl scroll-mt-20 px-5 pt-24 sm:pt-28" aria-labelledby="shelves-title">
+      <div class="reveal max-w-2xl">
+        <p class="eyebrow">How it sorts</p>
+        <h2 id="shelves-title" class="section-title">Every folder gets a verdict</h2>
+        <p class="mt-4 text-lg text-mist">
+          Stow knows where macOS and your tools keep their caches. It puts each place on a shelf, so the question is never
+          “what is this?” but “do I still need it?”
+        </p>
+      </div>
+
+      <div class="reveal mt-12 rounded-3xl border border-line bg-sheet/80 p-3 shadow-xl shadow-black/5 sm:p-4">
+        <div class="storage flex h-20 gap-1.5 sm:h-24" role="img" aria-label="A storage bar: 22.4 GB safe to delete, 63.7 GB optional, 183.7 GB not mandatory, 50 MB mandatory, 110.2 GB not sorted and 114.4 GB free">
+          {
+            bar.map((part, i) => (
+              <div
+                class:list={['segment', part.color]}
+                data-shelf={part.id}
+                style={`--w: ${((part.gb / total) * 100).toFixed(2)}%; --i: ${i}`}
+              >
+                {part.gb > 50 && (
+                  <span class="hidden flex-col justify-end p-3 text-left sm:flex">
+                    <span class="text-xs font-medium">{part.name}</span>
+                    <span class="font-mono text-base">{part.gb} GB</span>
+                  </span>
+                )}
+              </div>
+            ))
+          }
+        </div>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {
+            shelves.map((shelf) => (
+              <div class:list={['shelf-card rounded-2xl border border-line bg-fog/60 p-5', shelf.ring]} data-for={shelf.id} tabindex="0">
+                <span class:list={['block h-1.5 w-10 rounded-full', shelf.color]} />
+                <h3 class="mt-4 font-medium">{shelf.name}</h3>
+                <p class="mt-2 text-sm leading-6 text-mist">{shelf.body}</p>
+                <p class="mt-3 font-mono text-xs text-mist/80">{shelf.eg}</p>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- What's new: bento -->
+    <section id="new" class="mx-auto max-w-6xl scroll-mt-20 px-5 pt-28 sm:pt-36" aria-labelledby="new-title">
+      <div class="reveal max-w-2xl">
+        <p class="eyebrow">New in 1.4</p>
+        <h2 id="new-title" class="section-title">Free up space in one go, and take it back if you change your mind</h2>
+      </div>
+
+      <div class="mt-12 grid gap-4 lg:grid-cols-12">
+        <!-- Ready to free -->
+        <article class="card reveal overflow-hidden lg:col-span-7 lg:row-span-2">
+          <div class="p-7 sm:p-8">
+            <h3 class="card-title">Ready to free</h3>
+            <p class="card-body">
+              A line under the storage bar adds up what is safe to delete. Review opens one list with the safe items already
+              ticked and the optional ones waiting for you.
+            </p>
+          </div>
+          <div class="relative px-7 sm:px-12">
+            <div class="mx-auto mb-8 max-w-md overflow-hidden rounded-2xl border border-line shadow-2xl shadow-black/20 sm:mb-10">
+              <Frame name="ready" width={1040} height={1280} alt="The Ready to free list: Caches, .npm and Logs ticked as safe to delete, with Docker, pnpm, Downloads and Simulators below as optional, and a Move to Bin button for 19.8 GB" />
             </div>
+          </div>
+        </article>
+
+        <!-- Put back -->
+        <article class="card reveal p-7 sm:p-8 lg:col-span-5">
+          <h3 class="card-title">Put back</h3>
+          <p class="card-body">Stow moves things through Finder, so Put Back works. Settings keeps 30 days of what moved, and where to.</p>
+          <div class="putback mt-7" aria-hidden="true">
+            <div class="toast">
+              <svg viewBox="0 0 20 20" class="size-4 shrink-0 text-kelp" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 10.5 3 3 7-7" /></svg>
+              <span class="truncate">Moved <b class="font-medium">Caches</b> to the Bin</span>
+              <span class="ml-auto hidden font-mono text-xs text-mist sm:inline">13.4 GB</span>
+              <span class="undo">Put back</span>
+            </div>
+            <ul class="mt-3 space-y-1.5 text-sm">
+              <li class="moved-row"><span>.npm</span><span class="text-mist">Today, 9:41</span><span class="font-mono text-xs">6.2 GB</span></li>
+              <li class="moved-row"><span>DerivedData</span><span class="text-mist">Yesterday</span><span class="font-mono text-xs">11.8 GB</span></li>
+              <li class="moved-row opacity-60"><span>ubuntu-24.04.iso</span><span class="text-mist">Tue</span><span class="font-mono text-xs">3.1 GB</span></li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- Menu bar -->
+        <article class="card reveal p-7 sm:p-8 lg:col-span-5">
+          <h3 class="card-title">In your menu bar</h3>
+          <p class="card-body">Optional, and off until you turn it on. Free space at a glance, and one note when space runs low.</p>
+          <div class="menubar mt-7" aria-hidden="true">
+            <div class="menubar-strip">
+              <span class="ml-auto flex items-center gap-1.5 rounded px-1.5 py-0.5 ring-1 ring-ink/10">
+                <svg viewBox="0 0 16 16" class="size-3.5" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="12" height="8" rx="2" /><path d="M5 9.5h3" /></svg>
+                114 GB
+              </span>
+              <span class="opacity-60">Thu 25 Dec 9:41</span>
+            </div>
+            <div class="menubar-menu">
+              <p class="font-medium">Macintosh HD</p>
+              <p class="text-mist"><span class="font-mono">114.4 GB</span> free of 494.4 GB</p>
+              <div class="my-2 h-1.5 overflow-hidden rounded-full bg-line"><div class="h-full w-[77%] rounded-full bg-primary"></div></div>
+              <p><span class="font-mono text-coral">19.8 GB</span> ready to free</p>
+              <hr class="my-2 border-line" />
+              <p>Open Stow</p>
+              <p>Scan again</p>
+            </div>
+          </div>
+        </article>
+
+        <!-- System data -->
+        <article class="card reveal overflow-hidden lg:col-span-4">
+          <div class="p-7 pb-0 sm:p-8 sm:pb-0">
+            <h3 class="card-title">System Data, explained</h3>
+            <p class="card-body">Click Not sorted to see snapshots, swap, the sleep image and system caches, each in plain words.</p>
+          </div>
+          <div class="crop mt-6 ml-7 h-56 overflow-hidden rounded-tl-xl border-t border-l border-line sm:ml-8">
+            <Frame name="system" width={1632} height={1320} class="w-[210%] max-w-none" alt="Not sorted, explained: Time Machine snapshots 18.2 GB, swap 4 GB, sleep image 1 GB and temporary files" />
+          </div>
+        </article>
+
+        <!-- Leave alone -->
+        <article class="card reveal p-7 sm:p-8 lg:col-span-4">
+          <h3 class="card-title">Leave alone</h3>
+          <p class="card-body">Mark a folder in the details pane and Stow will never move it, or anything inside it.</p>
+          <div class="mt-7 rounded-xl border border-line bg-fog/70 p-4" aria-hidden="true">
+            <div class="flex items-center gap-3">
+              <span class="grid size-9 place-items-center rounded-lg bg-kelp/15 text-kelp">
+                <svg viewBox="0 0 20 20" class="size-5" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 2.5 4 5v4.5c0 4 2.6 6.9 6 8 3.4-1.1 6-4 6-8V5l-6-2.5Z" /><path d="m7.5 10 1.8 1.8 3.4-3.6" /></svg>
+              </span>
+              <div class="min-w-0 text-sm">
+                <p class="font-medium">client-project</p>
+                <p class="truncate font-mono text-xs text-mist">~/Developer/client-project</p>
+              </div>
+              <span class="toggle ml-auto" data-on></span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Leftovers -->
+        <article class="card reveal p-7 sm:p-8 lg:col-span-4">
+          <h3 class="card-title">Leftovers from removed apps</h3>
+          <p class="card-body">Library folders that apps you deleted left behind, on their own Optional shelf.</p>
+          <ul class="mt-6 space-y-1.5 font-mono text-xs" aria-hidden="true">
+            <li class="leftover"><span>com.example.recorder</span><span>1.2 GB</span></li>
+            <li class="leftover"><span>com.example.vpn</span><span>340 MB</span></li>
+            <li class="leftover"><span>com.example.notes</span><span>86 MB</span></li>
+          </ul>
+        </article>
+
+        <!-- Ask AI -->
+        <article class="card reveal p-7 sm:p-8 lg:col-span-6">
+          <h3 class="card-title">Not sure? Ask AI</h3>
+          <p class="card-body">Stow writes the question for you, with the path, size and what it knows, and opens it in the assistant you use. Nothing is sent on its own.</p>
+          <div class="mt-6 rounded-xl border border-line bg-fog/70 p-4 text-sm" aria-hidden="true">
+            <p class="text-mist">Is it safe to delete <span class="font-mono text-ink">~/Library/Caches/Google</span> (3.1 GB) on my Mac?</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              {['ChatGPT', 'Claude', 'Cursor', 'Codex'].map((app) => <span class="rounded-lg bg-raised px-2.5 py-1 text-xs ring-1 ring-line">{app}</span>)}
+            </div>
+          </div>
+        </article>
+
+        <!-- Pick several -->
+        <article class="card reveal p-7 sm:p-8 lg:col-span-6">
+          <h3 class="card-title">Pick several, move once</h3>
+          <p class="card-body">⌘-click the folders you are done with and move them together. Look inside any folder first, largest first, or press ⇧⌘G to go to any path.</p>
+          <div class="mt-6 flex flex-wrap gap-2 font-mono text-xs" aria-hidden="true">
+            <span class="kbd">⌘ click</span><span class="kbd">⌘ A</span><span class="kbd">⇧ ⌘ G</span><span class="kbd">⌘ ,</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Developers -->
+    <section id="developers" class="mx-auto max-w-6xl scroll-mt-20 px-5 pt-28 sm:pt-36" aria-labelledby="dev-title">
+      <div class="grid items-center gap-12 lg:grid-cols-[1fr_1.35fr]">
+        <div class="reveal">
+          <p class="eyebrow">For people who build things</p>
+          <h2 id="dev-title" class="section-title">Coding agents leave copies behind. Stow cleans up after them.</h2>
+          <p class="mt-5 text-lg text-mist">
+            Claude Code, Cursor and Codex work in git worktrees, and each one holds a full copy of the project with its own
+            dependencies. Stow finds them, groups them by repository and asks git about each one.
+          </p>
+          <ul class="mt-7 space-y-4 text-sm">
+            <li class="tick">Only clean worktrees whose work is merged are offered. Uncommitted, unpushed or locked work is marked Keep.</li>
+            <li class="tick">npm, pnpm, Yarn, Homebrew, pip, Go, Docker and old simulators are cleaned with each tool’s own command.</li>
+            <li class="tick"><code class="font-mono">node_modules</code>, DerivedData, package stores and SDKs are found wherever they pile up.</li>
+          </ul>
+          <div class="tabs mt-9 inline-flex rounded-xl border border-line bg-sheet p-1 text-sm" role="tablist" aria-label="Developer views">
+            <button role="tab" class="tab" aria-selected="true" aria-controls="tab-worktrees" id="t-worktrees">Git worktrees</button>
+            <button role="tab" class="tab" aria-selected="false" aria-controls="tab-tools" id="t-tools" tabindex="-1">Developer tools</button>
+          </div>
+        </div>
+        <div class="reveal relative">
+          <div class="glow" aria-hidden="true"></div>
+          <div class="relative overflow-hidden rounded-2xl border border-line shadow-2xl shadow-black/20">
+            <div id="tab-worktrees" role="tabpanel" aria-labelledby="t-worktrees" class="tab-panel">
+              <Frame name="worktrees" width={1632} height={1320} alt="Git worktrees grouped by repository: three clean, merged worktrees hold 3.7 GB, one has uncommitted changes and one has unpushed commits" />
+            </div>
+            <div id="tab-tools" role="tabpanel" aria-labelledby="t-tools" class="tab-panel" hidden>
+              <Frame name="tools" width={1632} height={1320} alt="Developer tools: Docker 14.2 GB, npm 6.2 GB, pnpm 4.8 GB, unavailable simulators 3.6 GB, Homebrew 2.9 GB, Go, Yarn and pip" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Careful by design -->
+    <section id="safety" class="mx-auto max-w-6xl scroll-mt-20 px-5 pt-28 sm:pt-36" aria-labelledby="safety-title">
+      <div class="reveal safety rounded-[2rem] border border-line p-8 sm:p-14">
+        <div class="grid gap-12 lg:grid-cols-[1fr_1.3fr]">
+          <div>
+            <p class="eyebrow">Careful by design</p>
+            <h2 id="safety-title" class="section-title">Built so you can’t lose what matters</h2>
+            <p class="mt-5 text-mist">
+              Stow can move your files, so the rules that keep that safe live in its core, not in the window you click.
+            </p>
+            <div class="mt-10 rounded-2xl border border-line bg-sheet p-6">
+              <div class="flex items-center gap-3">
+                <span class="grid size-10 place-items-center rounded-xl bg-primary/15 text-harbor">
+                  <svg viewBox="0 0 20 20" class="size-5" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="8.5" width="12" height="8.5" rx="2" /><path d="M7 8.5V6a3 3 0 0 1 6 0v2.5" /></svg>
+                </span>
+                <h3 class="font-medium">Nothing about your Mac leaves it</h3>
+              </div>
+              <p class="mt-3 text-sm leading-6 text-mist">
+                No account, no analytics, no tracking. Scanning, sizes and file details stay on your Mac. The only request Stow
+                makes reads public release information from GitHub.
+              </p>
+            </div>
+          </div>
+          <ol class="space-y-2">
+            {
+              careful.map((rule, i) => (
+                <li class="rule">
+                  <span class="font-mono text-sm text-mist">{String(i + 1).padStart(2, '0')}</span>
+                  <div>
+                    <h3 class="font-medium">{rule.title}</h3>
+                    <p class="mt-1 text-sm leading-6 text-mist">{rule.body}</p>
+                  </div>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    {
+      PLUS_LIVE && (
+        <section class="mx-auto max-w-6xl px-5 pt-28 sm:pt-36" aria-labelledby="plus-title">
+          <div class="reveal plus-card grid items-center gap-8 rounded-[2rem] p-8 sm:p-12 lg:grid-cols-[1.3fr_1fr]">
+            <div>
+              <p class="eyebrow">Stow Plus</p>
+              <h2 id="plus-title" class="section-title">More than one computer?</h2>
+              <p class="mt-4 text-mist">
+                Pair up to {MACHINES} Windows, Linux or Mac machines and clean them from the same window, with scheduled cleanups
+                and low-space notes. Sealed end to end. Stow on your own Mac stays free.
+              </p>
+            </div>
+            <div class="flex flex-col items-start gap-3 lg:items-end">
+              <p class="text-sm text-mist">
+                From <span class="text-2xl font-semibold text-ink">{PRICE_YEARLY}</span> a year · {TRIAL_DAYS}-day free trial
+              </p>
+              <a class="btn-quiet" href={`${base}plus/`}>
+                See Stow Plus <span aria-hidden="true">→</span>
+              </a>
+            </div>
+          </div>
+        </section>
+      )
+    }
+
+    <!-- FAQ -->
+    <section id="faq" class="mx-auto max-w-3xl scroll-mt-20 px-5 pt-28 sm:pt-36" aria-labelledby="faq-title">
+      <h2 id="faq-title" class="reveal section-title text-center">Questions</h2>
+      <div class="reveal mt-10 divide-y divide-line rounded-2xl border border-line bg-sheet">
+        {
+          questions.map(({ q, a }) => (
+            <details class="faq group px-6">
+              <summary class="flex items-center justify-between gap-4 py-5 font-medium">
+                {q}
+                <span class="plus-icon" aria-hidden="true" />
+              </summary>
+              <p class="-mt-1 pb-5 text-sm leading-6 text-mist">{a}</p>
+            </details>
           ))
         }
       </div>
     </section>
 
-    <section class="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-28 lg:grid-cols-[1fr_1.4fr]" aria-labelledby="inside">
-      <div>
-        <h2 id="inside" class="text-3xl font-semibold tracking-tight">Look inside before you let go</h2>
-        <p class="mt-4 text-mist">
-          Open any folder to see what fills it, largest first. Each row says whether it can go and why, and the details
-          pane shows when it was last touched.
+    <!-- Install -->
+    <section id="install" class="mx-auto max-w-6xl scroll-mt-20 px-5 pt-28 sm:pt-36" aria-labelledby="install-title">
+      <div class="reveal final relative isolate overflow-hidden rounded-[2rem] border border-line px-6 py-16 text-center sm:py-20">
+        <div class="aurora aurora-soft" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <img src={`${base}icon.png`} alt="" width="88" height="88" class="icon-float mx-auto size-20 drop-shadow-2xl sm:size-22" loading="lazy" />
+        <h2 id="install-title" class="section-title mt-8">Give your Mac some room</h2>
+        <p class="mx-auto mt-4 max-w-xl text-mist">
+          Download the disk image, open it and drag Stow to Applications. It’s notarized by Apple, so it opens like any other
+          app, and it offers new versions itself.
         </p>
-        <p class="mt-4 text-mist">
-          Folders outside the usual places start as “keep”. Stow only offers the Bin for things it recognises, like
-          caches, <code class="font-mono text-sm text-ink">node_modules</code> and old installers.
-        </p>
-      </div>
-      <Shot dark="folder-dark.png" alt="Inside the Caches folder: Google, Spotify, pnpm and CocoaPods caches with their sizes, and Google's details" />
-    </section>
-
-    <section class="mx-auto max-w-6xl px-5 pt-28" aria-labelledby="features">
-      <h2 id="features" class="text-3xl font-semibold tracking-tight">Careful by design</h2>
-      <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {
-          features.map((feature) => (
-            <div class="rounded-2xl border border-line bg-sheet p-6">
-              <h3 class="font-medium">{feature.title}</h3>
-              <p class="mt-2 text-sm leading-6 text-mist">{feature.body}</p>
-            </div>
-          ))
-        }
-      </div>
-    </section>
-
-    <section class="mx-auto grid max-w-6xl items-center gap-12 px-5 pt-28 lg:grid-cols-[1.4fr_1fr]" aria-labelledby="privacy">
-      <Shot light="multi-select-light.png" alt="Three optional folders selected with ⌘-click and a bar offering to move all three to the Bin" />
-      <div>
-        <h2 id="privacy" class="text-3xl font-semibold tracking-tight">Nothing about your Mac leaves it</h2>
-        <p class="mt-4 text-mist">
-          Scanning, sizes and file details stay on your Mac. Stow has no account, no analytics and no server.
-        </p>
-        <p class="mt-4 text-mist">
-          Its only network request reads public release information from GitHub, so it can tell you when a new version is
-          out. Downloading it is up to you.
+        <ol class="mx-auto mt-10 grid max-w-3xl gap-3 text-left text-sm sm:grid-cols-3">
+          <li class="step"><span>1</span>Download the <code class="font-mono">.dmg</code></li>
+          <li class="step"><span>2</span>Drag Stow to Applications</li>
+          <li class="step"><span>3</span>Open it and press Scan</li>
+        </ol>
+        <div class="mt-10 flex flex-wrap justify-center gap-3">
+          <a class="btn-primary" href={download}>Download for Mac</a>
+          <a class="btn-quiet" href={`${repo}/releases`}>Release notes</a>
+        </div>
+        <p class="mt-6 text-xs text-mist">
+          For accurate sizes everywhere, give Stow Full Disk Access in System Settings › Privacy &amp; Security. It works without
+          it, too.
         </p>
       </div>
-    </section>
-
-    <section id="install" class="mx-auto max-w-3xl scroll-mt-20 px-5 pt-28 text-center" aria-labelledby="install-title">
-      <h2 id="install-title" class="text-3xl font-semibold tracking-tight">Install</h2>
-      <p class="mt-4 text-mist">
-        Stow runs on Macs with Apple silicon. Download the <code class="font-mono text-sm text-ink">.dmg</code>,
-        open it, and drag Stow to Applications. It's notarized by Apple, so it opens like any other app.
-      </p>
-      <p class="mt-6 text-sm text-mist">
-        For accurate sizes everywhere, give Stow Full Disk Access in System Settings → Privacy &amp; Security. It works
-        without it, too. After that, Stow offers new versions itself.
-      </p>
-      <a class="mt-8 inline-block rounded-xl bg-primary px-5 py-2.5 font-medium text-white hover:opacity-90" href={`${base}download/`}
-        >Download the latest release</a
-      >
     </section>
   </main>
 </Base>
 
+<style>
+  /* Hero light: four soft blobs in the shelf colours. */
+  .aurora {
+    position: absolute;
+    inset: -10% 0 auto;
+    height: 760px;
+    z-index: -1;
+    filter: blur(70px);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+  .aurora span {
+    position: absolute;
+    border-radius: 9999px;
+    width: 38vw;
+    max-width: 520px;
+    aspect-ratio: 1;
+    animation: drift 18s ease-in-out infinite alternate;
+  }
+  .aurora span:nth-child(1) { background: #3b6db0; left: 8%; top: 8%; }
+  .aurora span:nth-child(2) { background: #0e6b58; right: 6%; top: 2%; animation-delay: -6s; }
+  .aurora span:nth-child(3) { background: #e8a317; left: 38%; top: 36%; opacity: 0.55; animation-delay: -12s; }
+  .aurora span:nth-child(4) { background: #c83b32; right: 24%; top: 44%; opacity: 0.4; animation-delay: -3s; }
+  .aurora-soft { inset: 0; height: auto; opacity: 0.35; }
+  @media (prefers-color-scheme: dark) {
+    .aurora { opacity: 0.4; }
+    .aurora-soft { opacity: 0.28; }
+  }
+  @keyframes drift {
+    to { transform: translate3d(6%, 8%, 0) scale(1.12); }
+  }
+
+  .grid-lines {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 720px;
+    z-index: -1;
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--ink) 6%, transparent) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 20%, black, transparent 75%);
+  }
+
+  .ink-gradient {
+    background: linear-gradient(100deg, var(--harbor) 10%, #0e6b58 45%, #e8a317 75%, #c83b32);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  @media (prefers-color-scheme: dark) {
+    .ink-gradient { background-image: linear-gradient(100deg, #8fb6ea 10%, #4fc7a6 45%, #f2bd4e 75%, #f07a6e); }
+  }
+
+  /* The hero window: traffic lights sit where the app leaves room for them. */
+  .window {
+    position: relative;
+    overflow: hidden;
+    border-radius: clamp(10px, 1.6vw, 18px);
+    border: 1px solid var(--line);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--ink) 4%, transparent),
+      0 50px 120px -30px rgb(10 20 40 / 0.45),
+      0 30px 60px -40px rgb(10 20 40 / 0.5);
+  }
+  .lights {
+    position: absolute;
+    left: 1.25%;
+    top: 2.45%;
+    display: flex;
+    gap: clamp(3px, 0.55%, 8px);
+    z-index: 1;
+  }
+  .lights i {
+    width: clamp(6px, 0.85vw, 12px);
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    background: #ff5f57;
+  }
+  .lights i:nth-child(2) { background: #febc2e; }
+  .lights i:nth-child(3) { background: #28c840; }
+
+  .tilt { transform-origin: 50% 0; perspective: 2000px; }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .tilt .window {
+        animation: untilt linear both;
+        animation-timeline: view();
+        animation-range: entry 0% cover 40%;
+      }
+    }
+  }
+  @keyframes untilt {
+    from { transform: perspective(2000px) rotateX(14deg) scale(0.94); }
+    to { transform: none; }
+  }
+
+  .chip {
+    position: absolute;
+    align-items: center;
+    gap: 0.6rem;
+    border-radius: 9999px;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--sheet) 85%, transparent);
+    backdrop-filter: blur(12px);
+    padding: 0.55rem 0.9rem;
+    font-size: 0.85rem;
+    box-shadow: 0 20px 40px -20px rgb(10 20 40 / 0.45);
+    z-index: 2;
+  }
+  .chip .dot { width: 8px; height: 8px; border-radius: 9999px; }
+  .chip-left { left: 4%; bottom: -1.4rem; }
+  .chip-right { right: 4%; bottom: -1.4rem; }
+  .float { animation: float 6s ease-in-out infinite; }
+  @keyframes float {
+    50% { transform: translateY(-8px); }
+  }
+
+  /* Marquee */
+  .marquee {
+    overflow: hidden;
+    mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+  }
+  .marquee-track {
+    display: flex;
+    width: max-content;
+    gap: 0.75rem;
+    animation: marquee 60s linear infinite;
+  }
+  .marquee:hover .marquee-track { animation-play-state: paused; }
+  .marquee-item {
+    white-space: nowrap;
+    border-radius: 9999px;
+    border: 1px solid var(--line);
+    background: var(--sheet);
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    color: var(--mist);
+  }
+  @keyframes marquee {
+    to { transform: translateX(calc(-50% - 0.375rem)); }
+  }
+
+  /* Storage bar */
+  .segment {
+    position: relative;
+    display: flex;
+    min-width: 6px;
+    border-radius: 0.9rem;
+    color: white;
+    flex: 0 0 calc(var(--w) - 0.4rem);
+    transform-origin: left;
+    transition: opacity 200ms, transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 200ms;
+  }
+  .segment.bg-amber { color: #152033; }
+  .segment.bg-slate { background: #9aa7ba; color: #152033; }
+  .bar-free {
+    background: repeating-linear-gradient(135deg, var(--raised) 0 8px, var(--fog) 8px 16px);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .storage[data-focus] .segment:not([data-on]) { opacity: 0.25; filter: saturate(0.4); }
+  .storage[data-focus] .segment[data-on] { transform: scaleY(1.06); }
+  .reveal:not(.in) .segment { transform: scaleX(0); opacity: 0; }
+  .segment { transition-delay: calc(var(--i) * 90ms); }
+  .shelf-card { transition: border-color 200ms, transform 200ms, background-color 200ms; outline: none; }
+  .shelf-card:hover, .shelf-card:focus-visible, .shelf-card[data-on] { transform: translateY(-2px); background: var(--sheet); }
+  .shelf-coral:hover, .shelf-coral:focus-visible { border-color: #c83b32; }
+  .shelf-amber:hover, .shelf-amber:focus-visible { border-color: #e8a317; }
+  .shelf-kelp:hover, .shelf-kelp:focus-visible { border-color: #0e6b58; }
+  .shelf-navy:hover, .shelf-navy:focus-visible { border-color: #3b6db0; }
+
+  /* Cards */
+  .card {
+    position: relative;
+    border-radius: 1.5rem;
+    border: 1px solid var(--line);
+    background: var(--sheet);
+    transition: border-color 250ms, transform 250ms;
+  }
+  .card:hover { border-color: color-mix(in srgb, var(--harbor) 45%, var(--line)); }
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(500px circle at var(--mx, 50%) var(--my, -20%), color-mix(in srgb, var(--harbor) 10%, transparent), transparent 45%);
+    opacity: 0;
+    transition: opacity 300ms;
+  }
+  .card:hover::before { opacity: 1; }
+  .card-title { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.015em; }
+  .card-body { margin-top: 0.5rem; color: var(--mist); line-height: 1.6; font-size: 0.95rem; }
+
+  .toast {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    border-radius: 0.9rem;
+    border: 1px solid var(--line);
+    background: var(--raised);
+    padding: 0.7rem 0.8rem;
+    font-size: 0.875rem;
+    box-shadow: 0 16px 30px -18px rgb(10 20 40 / 0.4);
+  }
+  .undo {
+    border-radius: 0.5rem;
+    background: var(--primary);
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 500;
+    padding: 0.3rem 0.6rem;
+    animation: nudge 3.2s ease-in-out infinite;
+  }
+  @keyframes nudge {
+    0%, 70%, 100% { transform: none; box-shadow: none; }
+    80% { transform: scale(1.06); box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 25%, transparent); }
+  }
+  .moved-row {
+    display: grid;
+    grid-template-columns: 1fr auto 4.5rem;
+    gap: 1rem;
+    border-radius: 0.6rem;
+    padding: 0.45rem 0.8rem;
+    background: color-mix(in srgb, var(--fog) 70%, transparent);
+  }
+  .moved-row span:last-child { text-align: right; }
+
+  .menubar { border-radius: 0.9rem; overflow: hidden; border: 1px solid var(--line); background: var(--fog); }
+  .menubar-strip {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.75rem;
+    background: color-mix(in srgb, var(--raised) 70%, transparent);
+    border-bottom: 1px solid var(--line);
+  }
+  .menubar-menu {
+    margin: 0.5rem 0.6rem 0.9rem auto;
+    width: min(16rem, 90%);
+    border-radius: 0.7rem;
+    border: 1px solid var(--line);
+    background: var(--raised);
+    padding: 0.75rem 0.9rem;
+    font-size: 0.8rem;
+    line-height: 1.7;
+    box-shadow: 0 20px 40px -20px rgb(10 20 40 / 0.45);
+  }
+
+  .toggle {
+    position: relative;
+    width: 2.4rem;
+    height: 1.4rem;
+    border-radius: 9999px;
+    background: #0e6b58;
+  }
+  .toggle::after {
+    content: '';
+    position: absolute;
+    right: 3px;
+    top: 3px;
+    width: calc(1.4rem - 6px);
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    background: white;
+  }
+  .leftover {
+    display: flex;
+    justify-content: space-between;
+    border-radius: 0.6rem;
+    border-left: 3px solid #e8a317;
+    background: color-mix(in srgb, var(--fog) 70%, transparent);
+    padding: 0.55rem 0.8rem;
+  }
+  .kbd {
+    border-radius: 0.5rem;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    background: var(--raised);
+    padding: 0.35rem 0.6rem;
+  }
+
+  .tick { position: relative; padding-left: 1.9rem; color: var(--mist); line-height: 1.6; }
+  .tick::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.15rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 9999px;
+    background: color-mix(in srgb, #0e6b58 18%, transparent)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2321a07f' stroke-width='2.4'%3E%3Cpath d='m5.5 10.5 3 3 6-6.5'/%3E%3C/svg%3E")
+      center / 0.8rem no-repeat;
+  }
+  .tab { border-radius: 0.6rem; padding: 0.4rem 0.9rem; color: var(--mist); }
+  .tab[aria-selected='true'] { background: var(--raised); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 0 0 1px var(--line); }
+  .tab-panel:not([hidden]) { animation: fade 400ms ease both; }
+  @keyframes fade { from { opacity: 0; } }
+  .glow {
+    position: absolute;
+    inset: 8% 4%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--harbor) 45%, transparent), transparent);
+    filter: blur(40px);
+    opacity: 0.6;
+  }
+
+  .safety {
+    background:
+      radial-gradient(800px circle at 0% 0%, color-mix(in srgb, var(--harbor) 10%, transparent), transparent 60%),
+      var(--fog);
+  }
+  @media (prefers-color-scheme: light) {
+    .safety { background-color: color-mix(in srgb, var(--sheet) 55%, var(--fog)); }
+  }
+  .rule {
+    display: grid;
+    grid-template-columns: 2.5rem 1fr;
+    gap: 0.5rem;
+    border-radius: 1rem;
+    padding: 1.1rem 1.2rem;
+    transition: background-color 200ms;
+  }
+  .rule:hover { background: var(--sheet); }
+
+  .plus-card {
+    position: relative;
+    border: 1px solid transparent;
+    background:
+      linear-gradient(var(--sheet), var(--sheet)) padding-box,
+      linear-gradient(120deg, #3b6db0, #0e6b58 40%, #e8a317 70%, #c83b32) border-box;
+  }
+
+  .faq summary { cursor: pointer; list-style: none; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .plus-icon { position: relative; width: 0.8rem; height: 0.8rem; flex: none; }
+  .plus-icon::before, .plus-icon::after {
+    content: '';
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 1.5px;
+    background: var(--mist);
+    transition: transform 250ms;
+  }
+  .plus-icon::after { transform: rotate(90deg); }
+  .faq[open] .plus-icon::after { transform: rotate(0deg); }
+  .faq::details-content { transition: block-size 300ms, content-visibility 300ms allow-discrete; block-size: 0; overflow: hidden; }
+  .faq[open]::details-content { block-size: auto; }
+  :global(html) { interpolate-size: allow-keywords; }
+
+  .final { background: var(--sheet); }
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    border-radius: 1rem;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--fog) 70%, transparent);
+    padding: 0.9rem 1rem;
+  }
+  .step span {
+    display: grid;
+    place-items: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    flex: none;
+    border-radius: 9999px;
+    background: var(--primary);
+    color: white;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .icon-float { animation: float 6s ease-in-out infinite; }
+
+  /* Scroll reveal, set up by the script so the page reads fine without it. */
+  :global(.js) .reveal { opacity: 0; transform: translateY(24px); transition: opacity 700ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 700ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :global(.js) .reveal.in { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .aurora span, .float, .icon-float, .marquee-track, .undo { animation: none; }
+    .marquee-track { flex-wrap: wrap; justify-content: center; width: auto; padding: 0 1.25rem; }
+    .marquee-item[aria-hidden='true'] { display: none; }
+    .marquee { mask-image: none; }
+    :global(.js) .reveal { opacity: 1; transform: none; transition: none; }
+    .reveal:not(.in) .segment { transform: none; opacity: 1; }
+  }
+</style>
+
 <script>
-  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
-    button.addEventListener('click', async () => {
-      const text = document.getElementById(button.dataset.copy!)?.textContent ?? ''
-      await navigator.clipboard.writeText(text.trim())
-      const label = button.textContent
-      button.textContent = 'Copied'
-      setTimeout(() => (button.textContent = label), 1500)
+  document.documentElement.classList.add('js')
+
+  // Reveal sections as they scroll in.
+  const reveal = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        entry.target.classList.add('in')
+        reveal.unobserve(entry.target)
+      }
+    },
+    { rootMargin: '0px 0px -10% 0px', threshold: 0.12 }
+  )
+  for (const el of document.querySelectorAll('.reveal')) reveal.observe(el)
+
+  // Pointing at a shelf lights up its part of the storage bar.
+  const storage = document.querySelector<HTMLElement>('.storage')
+  for (const card of document.querySelectorAll<HTMLElement>('.shelf-card')) {
+    const on = () => {
+      storage?.setAttribute('data-focus', '')
+      for (const seg of document.querySelectorAll<HTMLElement>('.segment')) seg.toggleAttribute('data-on', seg.dataset.shelf === card.dataset.for)
+    }
+    const off = () => storage?.removeAttribute('data-focus')
+    card.addEventListener('pointerenter', on)
+    card.addEventListener('focus', on)
+    card.addEventListener('pointerleave', off)
+    card.addEventListener('blur', off)
+  }
+
+  // Cards follow the pointer with a soft light.
+  for (const card of document.querySelectorAll<HTMLElement>('.card')) {
+    card.addEventListener('pointermove', (event) => {
+      const box = card.getBoundingClientRect()
+      card.style.setProperty('--mx', `${event.clientX - box.left}px`)
+      card.style.setProperty('--my', `${event.clientY - box.top}px`)
+    })
+  }
+
+  // Developer views
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+  const select = (tab: HTMLButtonElement) => {
+    for (const other of tabs) {
+      const on = other === tab
+      other.setAttribute('aria-selected', String(on))
+      other.tabIndex = on ? 0 : -1
+      document.getElementById(other.getAttribute('aria-controls')!)!.hidden = !on
+    }
+  }
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => select(tab))
+    tab.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+      const next = tabs[(tabs.indexOf(tab) + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]
+      next.focus()
+      select(next)
     })
   }
 </script>

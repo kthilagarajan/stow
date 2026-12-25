@@ -57,6 +57,7 @@ const jsonLd = {
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={imageUrl} />
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <slot name="head" />
   </head>
   <body class="min-h-screen font-sans antialiased">
     {
@@ -73,9 +74,10 @@ const jsonLd = {
           Stow
         </a>
         <div class="ml-auto flex items-center gap-5 text-sm text-mist">
-          <a class="hidden hover:text-ink sm:inline" href={`${base}#shelves`}>How it sorts</a>
-          <a class="hidden hover:text-ink sm:inline" href={`${base}#install`}>Install</a>
-          {PLUS_LIVE && <a class="hidden hover:text-ink sm:inline" href={`${base}plus/`}>Stow Plus</a>}
+          <a class="hidden hover:text-ink md:inline" href={`${base}#shelves`}>How it sorts</a>
+          <a class="hidden hover:text-ink md:inline" href={`${base}#new`}>What’s new</a>
+          <a class="hidden hover:text-ink md:inline" href={`${base}#developers`}>Developers</a>
+          {PLUS_LIVE && <a class="hidden hover:text-ink md:inline" href={`${base}plus/`}>Stow Plus</a>}
           <a class="hover:text-ink" href={`${base}help/`}>Help</a>
           <a class="hover:text-ink" href={repo}>GitHub</a>
           <a class="rounded-lg bg-primary px-3 py-1.5 font-medium text-white hover:opacity-90" href={`${base}download/`}

@@ -1,7 +1,7 @@
-// stow-agent: lets Stow on another computer scan and clean this one.
+// spaera-agent: lets Spaera on another computer scan and clean this one.
 //
-//   npx stow-agent pair 7KQ-M4X --key … --relay https://…   pair with the command Stow shows; starts now and at every login
-//   npx stow-agent start | stop | status | unpair
+//   npx spaera-agent pair 7KQ-M4X --key … --relay https://…   pair with the command Spaera shows; starts now and at every login
+//   npx spaera-agent start | stop | status | unpair
 
 import { spawn } from 'node:child_process'
 import { appendFileSync, openSync, statSync, truncateSync } from 'node:fs'
@@ -15,17 +15,17 @@ import { configDir, paths, readConfig, writeConfig, type AgentConfig } from './c
 import { bundlePath, installBundle, loginItem, serviceProgram } from './login'
 import { AGENT_VERSION } from './version'
 
-const HELP = `stow-agent ${AGENT_VERSION}: lets Stow scan and clean this machine from another computer.
+const HELP = `spaera-agent ${AGENT_VERSION}: lets Spaera scan and clean this machine from another computer.
 
-  stow-agent pair <code> --key <key> --relay <url> [--name <name>] [--no-login]
-                                       Pair with the command Stow shows, then run now and at every login
-  stow-agent start [--foreground]      Run in the background (or in this terminal)
-  stow-agent stop                      Stop the background agent until you start it or log in again
-  stow-agent status                    Show whether it is paired and running
-  stow-agent unpair                    Stop, remove it from login, and forget the pairing on both sides
+  spaera-agent pair <code> --key <key> --relay <url> [--name <name>] [--no-login]
+                                       Pair with the command Spaera shows, then run now and at every login
+  spaera-agent start [--foreground]      Run in the background (or in this terminal)
+  spaera-agent stop                      Stop the background agent until you start it or log in again
+  spaera-agent status                    Show whether it is paired and running
+  spaera-agent unpair                    Stop, remove it from login, and forget the pairing on both sides
 
-Nothing is deleted from here on its own. Stow asks before anything moves, and it goes to this
-machine's Bin, where you can put it back. What Stow and this agent say to each other is sealed,
+Nothing is deleted from here on its own. Spaera asks before anything moves, and it goes to this
+machine's Bin, where you can put it back. What Spaera and this agent say to each other is sealed,
 so the relay in between cannot read it.`
 
 function flag(args: string[], name: string): string | undefined {
@@ -50,11 +50,11 @@ async function runningPid(): Promise<number | null> {
 }
 
 async function pair(args: string[]): Promise<void> {
-  const os = currentOs(process.platform) ?? fail('Stow agent runs on macOS, Windows and Linux.')
-  const code = normalizePairingCode(args[0] ?? '') ?? fail('Give the six-character code Stow shows, like 7KQ-M4X.')
-  const pairingKey = flag(args, 'key') ?? fail('Give the pairing key with --key. Copy the whole command Stow shows.')
-  if (!PAIRING_KEY.test(pairingKey)) fail('The pairing key is not complete. Copy the whole command Stow shows.')
-  const relay = flag(args, 'relay') ?? process.env.STOW_RELAY ?? fail('Give the relay address with --relay. Stow shows the full command.')
+  const os = currentOs(process.platform) ?? fail('Spaera agent runs on macOS, Windows and Linux.')
+  const code = normalizePairingCode(args[0] ?? '') ?? fail('Give the six-character code Spaera shows, like 7KQ-M4X.')
+  const pairingKey = flag(args, 'key') ?? fail('Give the pairing key with --key. Copy the whole command Spaera shows.')
+  if (!PAIRING_KEY.test(pairingKey)) fail('The pairing key is not complete. Copy the whole command Spaera shows.')
+  const relay = flag(args, 'relay') ?? process.env.SPAERA_RELAY ?? fail('Give the relay address with --relay. Spaera shows the full command.')
   let relayUrl: URL
   try {
     relayUrl = new URL(relay)
@@ -74,17 +74,17 @@ async function pair(args: string[]): Promise<void> {
   }).catch((error: Error) => fail(`Could not reach the relay: ${error.message}`))
   const body = (await response.json().catch(() => ({}))) as Partial<ClaimResponse> & { error?: string }
   if (!response.ok || !body.token || !body.machineId) fail(body.error ?? `The relay said no (${response.status}).`)
-  // The app's key must carry a proof made with the same pairing key, or someone other than your Stow answered.
+  // The app's key must carry a proof made with the same pairing key, or someone other than your Spaera answered.
   const appKey = typeof body.appKey === 'string' && PUBLIC_KEY.test(body.appKey) ? body.appKey : ''
   const appProof = typeof body.appProof === 'string' && PROOF.test(body.appProof) ? body.appProof : ''
   if (!(await checkProof(pairingKey, 'app', appKey, appProof))) {
     await leave(relayUrl.origin, body.token)
-    fail('The relay’s answer did not come from your Stow, so this machine was not paired. Make a new code in Stow and try again.')
+    fail('The relay’s answer did not come from your Spaera, so this machine was not paired. Make a new code in Spaera and try again.')
   }
   await stop(true)
   const config: AgentConfig = { relay: relayUrl.origin, machineId: body.machineId, token: body.token, name, privateKey: keys.privateKey, publicKey: keys.publicKey, appKey }
   await writeConfig(config)
-  console.log(`Paired “${name}” with code ${formatPairingCode(code)}. Pick it from the machine switcher at the top right of Stow.`)
+  console.log(`Paired “${name}” with code ${formatPairingCode(code)}. Pick it from the machine switcher at the top right of Spaera.`)
   if (args.includes('--foreground')) return start(true, false)
   if (!args.includes('--no-login')) await addLoginItem()
   await start(false, false)
@@ -94,7 +94,7 @@ async function pair(args: string[]): Promise<void> {
 async function addLoginItem(): Promise<void> {
   const item = loginItem()
   if (!item) {
-    console.log('This system has no per-user login service Stow agent can use, so start it again after a restart: npx stow-agent start')
+    console.log('This system has no per-user login service Spaera agent can use, so start it again after a restart: npx spaera-agent start')
     return
   }
   const bundle = await installBundle(process.argv[1])
@@ -109,7 +109,7 @@ async function addLoginItem(): Promise<void> {
       console.log('On a server nobody logs in to, also run: loginctl enable-linger $USER')
     }
   } catch (error) {
-    console.log(`Could not add it to login (${(error as Error).message}). Start it again after a restart: npx stow-agent start`)
+    console.log(`Could not add it to login (${(error as Error).message}). Start it again after a restart: npx spaera-agent start`)
   }
 }
 
@@ -128,8 +128,8 @@ function serviceLog(line: string): void {
 }
 
 async function start(foreground: boolean, service: boolean): Promise<void> {
-  const config = (await readConfig()) ?? fail('This machine is not paired. In Stow, open Settings › Machines and pick Pair a machine.')
-  const os = currentOs(process.platform) ?? fail('Stow agent runs on macOS, Windows and Linux.')
+  const config = (await readConfig()) ?? fail('This machine is not paired. In Spaera, open Settings › Machines and pick Pair a machine.')
+  const os = currentOs(process.platform) ?? fail('Spaera agent runs on macOS, Windows and Linux.')
   if (foreground || service) {
     await mkdir(configDir(), { recursive: true })
     await writeFile(paths.pid(), String(process.pid), { mode: 0o600 })
@@ -139,7 +139,7 @@ async function start(foreground: boolean, service: boolean): Promise<void> {
       os,
       log,
       onForgotten: async () => {
-        log('Stow forgot this machine, so the pairing is removed here too.')
+        log('Spaera forgot this machine, so the pairing is removed here too.')
         await loginItem()?.forgetSelf()
         await rm(configDir(), { recursive: true, force: true })
         process.exit(0)
@@ -181,7 +181,7 @@ async function status(): Promise<void> {
   const pid = await runningPid()
   if (!config) return console.log('Not paired.')
   console.log(`Paired as “${config.name}” with ${new URL(config.relay).host}.`)
-  console.log(pid ? `Running (process ${pid}).` : 'Not running. Start it with: npx stow-agent start')
+  console.log(pid ? `Running (process ${pid}).` : 'Not running. Start it with: npx spaera-agent start')
   const item = loginItem()
   console.log(item?.installed() ? `Starts at login (${item.path}).` : 'Does not start at login.')
 }
@@ -197,7 +197,7 @@ async function unpair(): Promise<void> {
   if (config) await leave(config.relay, config.token)
   // Everything the agent kept goes: the pairing, its copy of itself, the log and the cleanup history.
   await rm(configDir(), { recursive: true, force: true })
-  console.log(config ? 'Unpaired. Stow no longer lists this machine, and it no longer starts at login.' : 'Not paired.')
+  console.log(config ? 'Unpaired. Spaera no longer lists this machine, and it no longer starts at login.' : 'Not paired.')
 }
 
 const [command = 'start', ...rest] = process.argv.slice(2)

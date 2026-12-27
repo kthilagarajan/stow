@@ -2,7 +2,7 @@ import sitemap from '@astrojs/sitemap'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
 
-// The Stow Plus page stays out of the sitemap until PUBLIC_STOW_PLUS=1 (see src/lib/plus.ts).
+// The Spaera Plus page stays out of the sitemap until PUBLIC_STOW_PLUS=1 (see src/lib/plus.ts).
 const plusLive = process.env.PUBLIC_STOW_PLUS === '1'
 
 // Served at https://stow.manymagic.com by the Worker in relay/ (Cloudflare).

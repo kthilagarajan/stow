@@ -29,7 +29,7 @@ fn download_copy(name: &str) -> &'static str {
 
 pub fn describe_child(spec_id: &str, name: &str) -> String {
     if name.ends_with(".photoslibrary") {
-        return "Your photo library. The Mac starts without it, and Stow will not move it.".to_string();
+        return "Your photo library. The Mac starts without it, and Spaera will not move it.".to_string();
     }
     if spec_id == "caches" {
         if let Some(known) = known_cache(name) {
@@ -53,22 +53,22 @@ pub fn describe_child(spec_id: &str, name: &str) -> String {
         return "Already in the Trash. Empty Trash on the left when you are sure. That step is permanent.".to_string();
     }
     if spec_id == "applications" || spec_id == "user-apps" {
-        return "An installed app. Stow will not uninstall it. Move it to the Trash from Finder if you no longer use it.".to_string();
+        return "An installed app. Spaera will not uninstall it. Move it to the Trash from Finder if you no longer use it.".to_string();
     }
     if spec_id == "app-support" {
         return format!("Files {name} stored. Open it to see each folder, then decide what can go.");
     }
     if spec_id == "pictures" {
-        return "Something in Pictures. Stow will not move your photos.".to_string();
+        return "Something in Pictures. Spaera will not move your photos.".to_string();
     }
     if spec_id == "documents" || spec_id == "desktop" || spec_id == "movies" || spec_id == "music" {
-        return "Your files. The Mac does not need them, and Stow will not move them.".to_string();
+        return "Your files. The Mac does not need them, and Spaera will not move them.".to_string();
     }
     if spec_id == "cargo" {
         if name == "registry" || name == "git" {
             return "Downloaded Rust crates. The next build fetches them again. The cargo command stays.".to_string();
         }
-        return "Part of the Rust toolchain. Stow leaves it in place.".to_string();
+        return "Part of the Rust toolchain. Spaera leaves it in place.".to_string();
     }
     if let Some(_rest) = spec_id.strip_prefix("xcode:") {
         let lower = name.to_lowercase();

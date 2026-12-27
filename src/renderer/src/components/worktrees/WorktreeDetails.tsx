@@ -21,18 +21,18 @@ function baseName(filePath: string): string {
 export function removalLine(worktree: Worktree): string {
   const repo = worktree.repo ? baseName(worktree.repo) : 'its repository'
   if (worktree.state === 'missing')
-    return `Only git’s note is left. Stow runs git worktree prune in ${repo}, which also clears any other missing ones there. Nothing on disk changes.`
+    return `Only git’s note is left. Spaera runs git worktree prune in ${repo}, which also clears any other missing ones there. Nothing on disk changes.`
   if (worktree.state === 'orphan')
-    return `Its repository is gone, so git cannot check it for unsaved work. Stow moves the folder to the ${BIN}, so you can put it back.`
+    return `Its repository is gone, so git cannot check it for unsaved work. Spaera moves the folder to the ${BIN}, so you can put it back.`
   const branch = worktree.branch ? `The branch ${worktree.branch} and its commits stay` : 'Its commits stay'
-  return `Stow moves the folder to the ${BIN}, then runs git worktree prune in ${repo} so git forgets it. ${branch} in the repository.`
+  return `Spaera moves the folder to the ${BIN}, then runs git worktree prune in ${repo} so git forgets it. ${branch} in the repository.`
 }
 
 function keepLine(worktree: Worktree): string {
   if (worktree.locked !== null) return 'Someone locked it, often a coding agent that is still using it. Unlock it with git worktree unlock, then check again.'
-  if (worktree.changes > 0) return 'Commit or stash the changes, then check again. Stow never removes work git cannot find anywhere else.'
+  if (worktree.changes > 0) return 'Commit or stash the changes, then check again. Spaera never removes work git cannot find anywhere else.'
   if (worktree.onlyHere) return 'Its commits are on no branch, so removing it would lose them. Make a branch for them, then check again.'
-  return 'Stow leaves it where it is.'
+  return 'Spaera leaves it where it is.'
 }
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -65,7 +65,7 @@ export function WorktreeDetails({
           <h2 className="font-display text-lg tracking-tight">Details</h2>
         </CardHeader>
         <CardContent>
-          <p className="text-mist text-sm leading-relaxed">Select a worktree to read what git says about it, and what Stow will do with it.</p>
+          <p className="text-mist text-sm leading-relaxed">Select a worktree to read what git says about it, and what Spaera will do with it.</p>
         </CardContent>
       </Card>
     )

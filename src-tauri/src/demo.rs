@@ -124,9 +124,9 @@ fn items() -> Vec<StorageItem> {
         roots.push(item);
     }
     let large = [
-        ("Movies/Holiday 2025.mov", bytes(6.4 * GB), Verdict::Keep, false, "A video of yours. Stow will not move it."),
+        ("Movies/Holiday 2025.mov", bytes(6.4 * GB), Verdict::Keep, false, "A video of yours. Spaera will not move it."),
         ("Downloads/ubuntu-24.04-desktop-arm64.iso", bytes(3.1 * GB), Verdict::Optional, true, "A disk image. If it is installed, this is usually safe to clear."),
-        ("Documents/Archive/photos-backup.zip", bytes(2.0 * GB), Verdict::Keep, false, "An archive of your files. Stow will not move it."),
+        ("Documents/Archive/photos-backup.zip", bytes(2.0 * GB), Verdict::Keep, false, "An archive of your files. Spaera will not move it."),
     ];
     for (relative, bytes, verdict, trashable, summary) in large {
         let file_path = paths::join(&[HOME, relative]);
@@ -307,7 +307,7 @@ pub fn expand_demo_home(file_path: &str) -> String {
     }
 }
 
-// A few things Stow moved earlier, for Settings › Recently moved.
+// A few things Spaera moved earlier, for Settings › Recently moved.
 pub fn demo_moved() -> Vec<crate::bin::MovedItem> {
     let now = crate::model::now_ms();
     let hour = 60 * 60 * 1000;

@@ -73,7 +73,7 @@ function AskDialog({ subject, open, onClose }: { subject: PromptSubject; open: b
             Ask whether this is safe
           </h2>
           <p className="text-mist mt-3 text-sm leading-relaxed">
-            This prompt includes the name, size, path, and Stow’s label for {subject.title}. Stow does not send it. It opens the desktop app.
+            This prompt includes the name, size, path, and Spaera’s label for {subject.title}. Spaera does not send it. It opens the desktop app.
           </p>
           <textarea
             readOnly

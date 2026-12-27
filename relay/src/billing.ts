@@ -1,15 +1,15 @@
-// Stow Plus licences. The relay checks a licence key with the billing provider (a merchant of record,
+// Spaera Plus licences. The relay checks a licence key with the billing provider (a merchant of record,
 // so the provider handles payment, tax and receipts) and remembers which Mac's account holds it. The
 // app never talks to the provider; it only sends the key over its own connection to the relay.
 //
 //   BILLING=dodo   keys are checked with Dodo Payments (DODO_BUSINESS_ID, DODO_PRODUCT_IDS, DODO_API for test mode)
 //   BILLING=test   only for `wrangler dev`: STOW-TEST-OK-… is a good key, anything else is unknown
-//   BILLING=off    a relay you host yourself: every account has Stow Plus
+//   BILLING=off    a relay you host yourself: every account has Spaera Plus
 
 export interface BillingEnv {
   BILLING?: string
   DODO_BUSINESS_ID?: string
-  // Comma-separated product ids whose licence keys count as Stow Plus. Required: other apps sell from the same business.
+  // Comma-separated product ids whose licence keys count as Spaera Plus. Required: other apps sell from the same business.
   DODO_PRODUCT_IDS?: string
   DODO_API?: string
 }
@@ -49,7 +49,7 @@ async function sha256(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-const NOT_OURS = 'That is not a Stow Plus licence key. Copy it from your Stow Plus receipt.'
+const NOT_OURS = 'That is not a Spaera Plus licence key. Copy it from your Spaera Plus receipt.'
 
 // Dodo Payments' licence endpoints need no secret: they are meant for apps. They do not say which
 // business a key belongs to until it is activated, so activation checks the business and product, and
@@ -74,7 +74,7 @@ function dodo(base: string, business: string, products: string[]): Provider {
       return { id: `dodo-${await sha256(key)}`, hint: hintOf(key) }
     },
     async activate(key) {
-      const response = await post('/licenses/activate', { license_key: key, name: 'Stow relay' })
+      const response = await post('/licenses/activate', { license_key: key, name: 'Spaera relay' })
       if (response.ok) {
         const body = (await response.json()) as { id?: unknown; business_id?: unknown; product?: { product_id?: unknown } | null }
         if (typeof body.id !== 'string') throw new Error('The billing provider gave no activation.')

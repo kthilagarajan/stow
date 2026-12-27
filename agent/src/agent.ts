@@ -1,4 +1,4 @@
-// Keeps one connection to the relay open, answers Stow's requests one at a time, and reconnects
+// Keeps one connection to the relay open, answers Spaera's requests one at a time, and reconnects
 // with backoff when the network drops. It only ever does two things: scan the catalog, and move
 // to the Bin what its own last scan offered and the guard allows.
 
@@ -38,7 +38,7 @@ export interface AgentOptions {
   config: AgentConfig
   os: RemoteOs
   log: (line: string) => void
-  // The relay said this machine was forgotten in Stow.
+  // The relay said this machine was forgotten in Spaera.
   onForgotten: () => Promise<void>
 }
 
@@ -50,7 +50,7 @@ export function relaySocketUrl(relay: string): string {
 
 export async function runAgent({ config, os, log, onForgotten }: AgentOptions): Promise<void> {
   const home = homedir()
-  // Only the Stow app this machine was paired with can seal a request that opens here.
+  // Only the Spaera app this machine was paired with can seal a request that opens here.
   const key = await sessionKey(config.privateKey, config.appKey, config.machineId)
   const replays = new ReplayGuard()
   let offers = new Map<string, Offer>()
@@ -84,7 +84,7 @@ export async function runAgent({ config, os, log, onForgotten }: AgentOptions): 
       // Try again at the next check; record a skip at most once a day so the list stays readable.
       if (!cleanup.runs[0]?.skipped || Date.now() - cleanup.runs[0].at > 24 * 60 * 60 * 1000) {
         const last = cleanup.lastRunAt
-        cleanup = await recordRun(cleanup, { at: Date.now(), reason, moved: 0, failed: 0, freedBytes: 0, skipped: 'Stow Plus was not active, or the relay could not be reached.' })
+        cleanup = await recordRun(cleanup, { at: Date.now(), reason, moved: 0, failed: 0, freedBytes: 0, skipped: 'Spaera Plus was not active, or the relay could not be reached.' })
         // A skip is not a run: keep the last real one, so the next check tries again.
         cleanup = { ...cleanup, lastRunAt: last }
         await writeCleanup(cleanup)
@@ -171,7 +171,7 @@ export async function runAgent({ config, os, log, onForgotten }: AgentOptions): 
         return
       }
       if (message.type === 'forgotten') {
-        log('This machine was forgotten in Stow.')
+        log('This machine was forgotten in Spaera.')
         return
       }
       if (message.type !== 'request' || typeof message.id !== 'string' || message.id.length > 64) return
@@ -180,7 +180,7 @@ export async function runAgent({ config, os, log, onForgotten }: AgentOptions): 
       queue = queue.then(async () => {
         const request = await unseal<SealedRequest>(key, 'request', id, sealed)
         // Anything that does not open with this pairing's key is dropped without an answer.
-        if (!request || !validOp(request.op)) return log('Ignored a request that was not sealed by the paired Stow.')
+        if (!request || !validOp(request.op)) return log('Ignored a request that was not sealed by the paired Spaera.')
         // The relay lets a lapsed plan scan but not clean, going by the kind it can see; it must match.
         if (request.op.op !== kind) return log('Ignored a request whose kind did not match what was sealed.')
         if (!replays.accept(id, request.at)) {

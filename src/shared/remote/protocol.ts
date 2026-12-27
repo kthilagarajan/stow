@@ -1,4 +1,4 @@
-// The messages that pass between the Stow app, the relay and a machine's agent.
+// The messages that pass between the Spaera app, the relay and a machine's agent.
 // The relay only routes them; the agent decides what may move to its Bin (see guard.ts).
 // Requests and answers are sealed end to end (see seal.ts), so the relay cannot read them.
 
@@ -122,7 +122,7 @@ export type AppMessage =
   // `kind` repeats the sealed op's name in the clear, so the relay can apply the plan (a lapsed plan
   // may still scan) without reading the request. The agent refuses a request whose kind does not match.
   | { type: 'request'; id: string; machineId: string; kind: RemoteOp['op']; sealed: string }
-  // Stow Plus: start the trial, add a licence key, or take the licence off this Mac.
+  // Spaera Plus: start the trial, add a licence key, or take the licence off this Mac.
   | { type: 'trial' }
   | { type: 'licence'; key: string }
   | { type: 'release' }
@@ -136,7 +136,7 @@ export type RelayToApp =
   // From the relay itself, such as when the machine is offline.
   | { type: 'response'; id: string; machineId: string; error: string }
   | { type: 'plan'; plan: Plan }
-  // `plan` marks a refusal because of the plan, so the app can point to Stow Plus.
+  // `plan` marks a refusal because of the plan, so the app can point to Spaera Plus.
   | { type: 'error'; error: string; code?: 'plan' | 'licence' }
 
 // Relay → agent
@@ -152,7 +152,7 @@ export type AgentMessage =
   | { type: 'response'; id: string; sealed: string }
   // Free space, sent in the clear a few times an hour so the app can show every machine and warn of low space.
   | { type: 'status'; freeBytes: number | null; totalBytes: number | null; scheduled: boolean }
-  // Asked before a scheduled cleanup, so it stops when Stow Plus has ended.
+  // Asked before a scheduled cleanup, so it stops when Spaera Plus has ended.
   | { type: 'may-clean'; id: string }
 
 // Pairing codes look like 7KQ-M4X: short enough to type, and only good for ten minutes and one machine.

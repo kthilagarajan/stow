@@ -50,7 +50,7 @@ fn from_df() -> Result<VolumeInfo, String> {
 
 pub fn read_volume() -> Result<VolumeInfo, String> {
     if !cfg!(target_os = "macos") {
-        return Err("Stow reads disks on macOS.".to_string());
+        return Err("Spaera reads disks on macOS.".to_string());
     }
     let (boot, data) = std::thread::scope(|scope| {
         let data = scope.spawn(|| diskutil("/System/Volumes/Data"));

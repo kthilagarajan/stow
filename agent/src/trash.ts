@@ -9,7 +9,7 @@ import type { RemoteOs } from '../../src/shared/remote/protocol'
 export async function moveToBin(path: string, os: RemoteOs, home: string): Promise<void> {
   const stats = await lstat(path)
   // A link could point anywhere; the scan never offers one, and nothing follows one here.
-  if (stats.isSymbolicLink()) throw new Error('That is a link. Stow leaves links alone.')
+  if (stats.isSymbolicLink()) throw new Error('That is a link. Spaera leaves links alone.')
   if (os === 'mac') return macTrash(path, home)
   if (os === 'linux') return linuxTrash(path, home)
   return windowsRecycle(path, stats.isDirectory())
@@ -64,7 +64,7 @@ async function linuxTrash(path: string, home: string): Promise<void> {
       return
     } catch (error) {
       await unlink(join(info, `${name}.trashinfo`)).catch(() => {})
-      if ((error as NodeJS.ErrnoException).code === 'EXDEV') throw new Error('That is on another disk than the Trash. Stow will not copy it.')
+      if ((error as NodeJS.ErrnoException).code === 'EXDEV') throw new Error('That is on another disk than the Trash. Spaera will not copy it.')
       throw error
     }
   }

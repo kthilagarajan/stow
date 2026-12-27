@@ -1,4 +1,4 @@
-// Things Stow can measure but that hurt to lose. The details pane shows the note under Move to Bin,
+// Things Spaera can measure but that hurt to lose. The details pane shows the note under Move to Bin,
 // and the Move to Bin dialog asks for a second yes when the level is critical.
 // Rust still decides what may be trashed (src-tauri/src/guard.rs); this only warns.
 

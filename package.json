@@ -1,5 +1,5 @@
 {
-  "name": "stow",
+  "name": "spaera",
   "version": "1.5.0",
   "private": true,
   "type": "module",
@@ -48,5 +48,5 @@
     "url": "https://github.com/kthilagarajan/stow.git"
   },
   "license": "MIT",
-  "homepage": "https://kthilagarajan.github.io/stow/"
+  "homepage": "https://stow.manymagic.com/"
 }

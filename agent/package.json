@@ -1,10 +1,10 @@
 {
-  "name": "stow-agent",
+  "name": "spaera-agent",
   "version": "0.1.0",
-  "description": "Lets Stow scan and clean this machine from another computer. Runs in the background and connects to your Stow relay.",
+  "description": "Lets Spaera scan and clean this machine from another computer. Runs in the background and connects to your Spaera relay.",
   "type": "module",
   "bin": {
-    "stow-agent": "dist/stow-agent.mjs"
+    "spaera-agent": "dist/spaera-agent.mjs"
   },
   "files": [
     "dist",
@@ -14,7 +14,7 @@
     "node": ">=22.4"
   },
   "scripts": {
-    "build": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/stow-agent.mjs --banner:js=\"#!/usr/bin/env node\"",
+    "build": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/spaera-agent.mjs --banner:js=\"#!/usr/bin/env node\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "tsx --test src/*.test.ts",
     "prepublishOnly": "npm run typecheck && npm run build"

@@ -66,7 +66,7 @@ pub async fn moved(state: State<'_, AppState>) -> Result<Vec<crate::bin::MovedIt
     off_main(move || db.read(|store| store.read_moved())).await
 }
 
-// Only ids cross over. Each must be in Stow's own list of what it moved, and is checked again before Finder moves it.
+// Only ids cross over. Each must be in Spaera's own list of what it moved, and is checked again before Finder moves it.
 #[tauri::command(rename = "putBack")]
 pub async fn put_back(state: State<'_, AppState>, ids: Option<serde_json::Value>) -> Result<crate::bin::PutBackResult, String> {
     let fail = |error: &str| crate::bin::PutBackResult { restored: Vec::new(), error: Some(error.to_string()) };
@@ -135,10 +135,10 @@ pub async fn trash(state: State<'_, AppState>, path: Option<serde_json::Value>) 
         return Ok(TrashResult::err("Demo mode does not move files."));
     }
     let Some(path) = string_arg(path.as_ref()) else {
-        return Ok(TrashResult::err("That path is not one Stow measured."));
+        return Ok(TrashResult::err("That path is not one Spaera measured."));
     };
     if path.is_empty() || path.len() > 4096 || path.contains('\0') {
-        return Ok(TrashResult::err("That path is not one Stow measured."));
+        return Ok(TrashResult::err("That path is not one Spaera measured."));
     }
     Ok(state.scanner.trash(path).await)
 }
@@ -164,7 +164,7 @@ pub async fn open_folder(state: State<'_, AppState>, path: Option<serde_json::Va
         return Ok(demo::demo_listing(path));
     }
     let Some(path) = string_arg(path.as_ref()) else {
-        return Ok(FolderResult::err("That path is not one Stow measured."));
+        return Ok(FolderResult::err("That path is not one Spaera measured."));
     };
     Ok(state.scanner.open_folder(path).await)
 }
@@ -191,7 +191,7 @@ pub async fn suggested_folders() -> Result<Vec<crate::model::SuggestedFolder>, S
     off_main(crate::suggest::suggested_folders).await
 }
 
-// The panel must run on the main thread, inside Stow, so macOS brings it to the front.
+// The panel must run on the main thread, inside Spaera, so macOS brings it to the front.
 #[tauri::command(rename = "pickFolder")]
 pub async fn pick_folder(app: AppHandle) -> Option<String> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
@@ -213,7 +213,7 @@ fn run_folder_panel() -> Option<String> {
     panel.setAllowsMultipleSelection(false);
     panel.setShowsHiddenFiles(true);
     panel.setPrompt(Some(&NSString::from_str("Go")));
-    panel.setMessage(Some(&NSString::from_str("Choose a folder for Stow to measure.")));
+    panel.setMessage(Some(&NSString::from_str("Choose a folder for Spaera to measure.")));
     panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&NSString::from_str(&crate::paths::home_dir()))));
     if panel.runModal() != NSModalResponseOK {
         return None;
@@ -349,7 +349,7 @@ pub async fn dev_tools(state: State<'_, AppState>) -> Result<Vec<crate::devtools
 pub async fn clean_dev_tool(state: State<'_, AppState>, id: Option<serde_json::Value>) -> Result<crate::devtools::DevCleanResult, String> {
     let fail = |error: &str| crate::devtools::DevCleanResult { ok: false, error: Some(error.to_string()), output: String::new(), tool: None };
     let Some(id) = string_arg(id.as_ref()).filter(|id| crate::devtools::DevTools::known(id)).map(str::to_string) else {
-        return Ok(fail("Stow does not know that tool."));
+        return Ok(fail("Spaera does not know that tool."));
     };
     if is_demo() {
         return Ok(fail("Demo mode does not change anything."));
@@ -374,7 +374,7 @@ pub async fn worktrees(state: State<'_, AppState>) -> Result<crate::worktrees::W
 pub async fn remove_worktree(state: State<'_, AppState>, path: Option<serde_json::Value>) -> Result<crate::worktrees::WorktreeResult, String> {
     let fail = |error: &str| crate::worktrees::WorktreeResult { ok: false, error: Some(error.to_string()), gone: Vec::new(), bytes: 0, moved: None };
     let Some(path) = string_arg(path.as_ref()).filter(|path| crate::guard::valid_path(path)).map(str::to_string) else {
-        return Ok(fail("Stow did not find that worktree. Check again."));
+        return Ok(fail("Spaera did not find that worktree. Check again."));
     };
     if is_demo() {
         return Ok(fail("Demo mode does not change anything."));

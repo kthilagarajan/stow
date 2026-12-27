@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Stow",
+  "productName": "Spaera",
   "version": "../package.json",
   "identifier": "com.webtkdev.stow",
   "build": {
@@ -15,7 +15,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Stow",
+        "title": "Spaera",
         "width": 1220,
         "height": 820,
         "minWidth": 1080,

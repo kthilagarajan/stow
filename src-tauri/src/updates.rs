@@ -22,7 +22,7 @@ const STOPPED: &str = "The download stopped. Check the connection and try again.
 pub struct Updates {
     latest: Option<UpdateInfo>,
     repo: Option<String>,
-    // The new Stow.app, unpacked and checked, waiting for a restart to take its place.
+    // The new Spaera.app, unpacked and checked, waiting for a restart to take its place.
     staged: Option<PathBuf>,
 }
 
@@ -58,7 +58,7 @@ impl Updates {
         let response = client
             .get(url)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", format!("Stow/{version}"))
+            .header("User-Agent", format!("Spaera/{version}"))
             .send()
             .await
             .ok()?;
@@ -87,15 +87,14 @@ impl Updates {
     }
 
     /// Downloads the release's zipped app for this chip, checks it, and unpacks it next to the download.
-    /// Returns the new Stow.app, ready for `install` to put in place of this one.
+    /// Returns the new Spaera.app, ready for `install` to put in place of this one.
     pub async fn download(repo: Option<String>, latest: Option<UpdateInfo>, app: &AppHandle) -> Result<PathBuf, String> {
         let nothing = || "There is no update to download.".to_string();
         let repo = repo.ok_or_else(nothing)?;
         let latest = latest.ok_or_else(nothing)?;
         let asset = latest.asset.clone().ok_or_else(nothing)?;
-        let prefix = format!("https://github.com/{repo}/releases/download/");
-        if !asset.url.starts_with(&prefix) {
-            return Err("That download is not from Stow’s releases.".into());
+        if !from_our_repo(&repo, &asset.url, "releases/download/") {
+            return Err("That download is not from Spaera’s releases.".into());
         }
         // Fail before downloading when this copy could not be replaced anyway.
         bundle_path()?;
@@ -115,14 +114,13 @@ impl Updates {
     pub fn open_page(&self) {
         let Some(repo) = &self.repo else { return };
         let Some(latest) = &self.latest else { return };
-        let prefix = format!("https://github.com/{repo}/releases/");
-        if latest.page_url.starts_with(&prefix) {
+        if from_our_repo(repo, &latest.page_url, "releases/") {
             let _ = std::process::Command::new("open").arg(&latest.page_url).spawn();
         }
     }
 }
 
-/// Hands the staged app to a small script that waits for Stow to quit, swaps the bundles, and opens the new one.
+/// Hands the staged app to a small script that waits for Spaera to quit, swaps the bundles, and opens the new one.
 /// The caller quits the app straight after.
 pub fn install(staged: &Path) -> Result<(), String> {
     let bundle = bundle_path()?;
@@ -130,7 +128,7 @@ pub fn install(staged: &Path) -> Result<(), String> {
         return Err("The downloaded update is gone. Download it again.".into());
     }
     let script = staged.parent().unwrap_or(staged).join("swap.sh");
-    std::fs::write(&script, swap_script(std::process::id(), &bundle, staged)).map_err(|_| "Stow could not start the update.".to_string())?;
+    std::fs::write(&script, swap_script(std::process::id(), &bundle, staged)).map_err(|_| "Spaera could not start the update.".to_string())?;
     Command::new("/bin/sh")
         .arg(&script)
         .stdin(Stdio::null())
@@ -138,28 +136,28 @@ pub fn install(staged: &Path) -> Result<(), String> {
         .stderr(Stdio::null())
         .process_group(0)
         .spawn()
-        .map_err(|_| "Stow could not start the update.".to_string())?;
+        .map_err(|_| "Spaera could not start the update.".to_string())?;
     Ok(())
 }
 
-/// The Stow.app this process runs from, provided it can be replaced in place.
+/// The Spaera.app this process runs from, provided it can be replaced in place.
 fn bundle_path() -> Result<PathBuf, String> {
-    let exe = std::env::current_exe().map_err(|_| "Stow could not find its own app.".to_string())?;
-    // .../Stow.app/Contents/MacOS/stow
+    let exe = std::env::current_exe().map_err(|_| "Spaera could not find its own app.".to_string())?;
+    // .../Spaera.app/Contents/MacOS/stow (still Stow.app when it was installed under the old name)
     let bundle = exe.ancestors().nth(3).map(Path::to_path_buf).unwrap_or_default();
     if bundle.extension().and_then(|ext| ext.to_str()) != Some("app") {
-        return Err("Updates install into the Stow app. This copy is not running from one.".into());
+        return Err("Updates install into the Spaera app. This copy is not running from one.".into());
     }
     let text = bundle.to_string_lossy();
     if text.starts_with("/Volumes/") || text.contains("/AppTranslocation/") {
-        return Err("Move Stow to the Applications folder first, then update.".into());
+        return Err("Move Spaera to the Applications folder first, then update.".into());
     }
-    let parent = bundle.parent().ok_or_else(|| "Stow could not find its own app.".to_string())?;
+    let parent = bundle.parent().ok_or_else(|| "Spaera could not find its own app.".to_string())?;
     let writable = std::ffi::CString::new(parent.as_os_str().as_encoded_bytes())
         .map(|path| unsafe { libc::access(path.as_ptr(), libc::W_OK) } == 0)
         .unwrap_or(false);
     if !writable {
-        return Err(format!("Stow does not have permission to replace itself in {}.", parent.display()));
+        return Err(format!("Spaera does not have permission to replace itself in {}.", parent.display()));
     }
     Ok(bundle)
 }
@@ -180,7 +178,7 @@ fn unpack(zip: &Path, work: &Path, identifier: &str, version: &str) -> Result<Pa
     let [staged] = apps.as_slice() else { return Err(fail()) };
     let plist = staged.join("Contents/Info.plist");
     if plist_value(&plist, "CFBundleIdentifier").as_deref() != Some(identifier) {
-        return Err("The download is not Stow.".into());
+        return Err("The download is not Spaera.".into());
     }
     if plist_value(&plist, "CFBundleShortVersionString").as_deref() != Some(version) {
         return Err("The download does not match the release.".into());
@@ -193,7 +191,7 @@ fn plist_value(plist: &Path, key: &str) -> Option<String> {
     output.status.success().then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
-/// Waits (up to 30s) for Stow to quit, moves the new app into place, and opens it. If the move fails the old app is put back.
+/// Waits (up to 30s) for Spaera to quit, moves the new app into place, and opens it. If the move fails the old app is put back.
 fn swap_script(pid: u32, current: &Path, next: &Path) -> String {
     let quote = |path: &Path| format!("'{}'", path.to_string_lossy().replace('\'', "'\\''"));
     format!(
@@ -224,7 +222,7 @@ async fn download_file(asset: &UpdateAsset, file: &Path, version: &str, app: &Ap
         .map_err(|_| STOPPED.to_string())?;
     let response = client
         .get(&asset.url)
-        .header("User-Agent", format!("Stow/{version}"))
+        .header("User-Agent", format!("Spaera/{version}"))
         .send()
         .await
         .map_err(|_| STOPPED.to_string())?;
@@ -292,6 +290,13 @@ fn github_repo(url: &str) -> Option<String> {
     }
     let ok = |value: &str| value.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '.' | '_'));
     if ok(owner) && ok(name) { Some(format!("{owner}/{name}")) } else { None }
+}
+
+/// Whether a link from the release points into this repository. GitHub answers for a renamed repository
+/// under its old name but links to the new one, so the same owner's `spaera` counts too.
+fn from_our_repo(repo: &str, url: &str, section: &str) -> bool {
+    let owner = repo.split('/').next().unwrap_or("");
+    [repo.to_string(), format!("{owner}/spaera")].iter().any(|name| url.starts_with(&format!("https://github.com/{name}/{section}")))
 }
 
 fn chip_token() -> &'static str {
@@ -405,6 +410,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn downloads_come_from_this_repository_under_either_name() {
+        let ours = |url: &str| from_our_repo("kthilagarajan/stow", url, "releases/download/");
+        assert!(ours("https://github.com/kthilagarajan/stow/releases/download/v2.0.0/a.app.zip"));
+        assert!(ours("https://github.com/kthilagarajan/spaera/releases/download/v2.0.0/a.app.zip"));
+        assert!(!ours("https://github.com/someone/spaera/releases/download/v2.0.0/a.app.zip"));
+        assert!(!ours("https://github.com/kthilagarajan/spaera-else/releases/download/v2.0.0/a.app.zip"));
+        assert!(!ours("https://example.com/kthilagarajan/stow/releases/download/v2.0.0/a.app.zip"));
+    }
+
+    #[test]
     fn reads_this_repository() {
         assert_eq!(github_repo("https://github.com/kthilagarajan/stow.git").as_deref(), Some("kthilagarajan/stow"));
     }
@@ -413,9 +428,9 @@ mod tests {
     fn picks_the_zipped_app_for_this_chip() {
         let assets: Vec<serde_json::Value> = serde_json::from_str(
             r#"[
-                {"name": "Stow_2.0.0_aarch64.dmg", "browser_download_url": "https://x/a.dmg", "size": 9},
-                {"name": "Stow_2.0.0_aarch64.app.zip", "browser_download_url": "https://x/a.zip", "size": 7, "digest": "sha256:ab12"},
-                {"name": "Stow_2.0.0_x86_64.app.zip", "browser_download_url": "https://x/b.zip", "size": 8}
+                {"name": "Spaera_2.0.0_aarch64.dmg", "browser_download_url": "https://x/a.dmg", "size": 9},
+                {"name": "Spaera_2.0.0_aarch64.app.zip", "browser_download_url": "https://x/a.zip", "size": 7, "digest": "sha256:ab12"},
+                {"name": "Spaera_2.0.0_x86_64.app.zip", "browser_download_url": "https://x/b.zip", "size": 8}
             ]"#,
         )
         .unwrap();
@@ -429,16 +444,16 @@ mod tests {
 
     #[test]
     fn swap_script_quotes_paths() {
-        let script = swap_script(42, Path::new("/Applications/Stow.app"), Path::new("/tmp/it's/Stow.app"));
-        assert!(script.contains("APP='/Applications/Stow.app'"));
-        assert!(script.contains(r"NEW='/tmp/it'\''s/Stow.app'"));
+        let script = swap_script(42, Path::new("/Applications/Spaera.app"), Path::new("/tmp/it's/Spaera.app"));
+        assert!(script.contains("APP='/Applications/Spaera.app'"));
+        assert!(script.contains(r"NEW='/tmp/it'\''s/Spaera.app'"));
         assert!(script.contains("kill -0 42"));
     }
 
     #[test]
     fn notes_become_plain_text() {
-        let notes = plain_notes("## Stow\n\n**Hello** [site](https://example.com)\n- one");
-        assert!(notes.contains("Stow"));
+        let notes = plain_notes("## Spaera\n\n**Hello** [site](https://example.com)\n- one");
+        assert!(notes.contains("Spaera"));
         assert!(notes.contains("Hello"));
         assert!(notes.contains("site"));
         assert!(!notes.contains("https://example.com"));

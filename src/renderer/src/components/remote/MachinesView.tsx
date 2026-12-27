@@ -91,10 +91,10 @@ export function MachinePane({
                 ? `${formatScannedAt(view.scan.scannedAt)}. Caches, downloads and build leftovers on ${machine.name}, largest first.`
                 : machine.online
                   ? `Scan ${machine.name} to see its caches, downloads and build leftovers.`
-                  : `${machine.name} is offline. Start the agent on it with npx stow-agent start.`}
+                  : `${machine.name} is offline. Start the agent on it with npx spaera-agent start.`}
           </p>
         )}
-        {remote.link === 'unreachable' && <p className="text-coral mt-2 text-sm">Stow cannot reach the relay. It keeps trying.</p>}
+        {remote.link === 'unreachable' && <p className="text-coral mt-2 text-sm">Spaera cannot reach the relay. It keeps trying.</p>}
         {place?.partial && <p className="text-mist mt-2 text-xs leading-relaxed">Measuring stopped early here, so this size may be low.</p>}
         {view.error && (
           <p role="alert" className="text-coral mt-2 text-sm leading-relaxed">

@@ -22,5 +22,5 @@ export function statusLine(machine: RemoteMachine): string {
 }
 
 export function pairCommand(code: string, key: string): string {
-  return `npx stow-agent pair ${code} --key ${key} --relay ${RELAY_URL}`
+  return `npx spaera-agent pair ${code} --key ${key} --relay ${RELAY_URL}`
 }

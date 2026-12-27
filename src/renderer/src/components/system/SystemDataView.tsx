@@ -8,7 +8,7 @@ import { formatBytes } from '@/lib/format'
 
 export const NOT_SORTED_COLOR = '#8EA0B5'
 
-// The middle pane for Not sorted: the parts of System Data that macOS lets Stow name and measure.
+// The middle pane for Not sorted: the parts of System Data that macOS lets Spaera name and measure.
 export function SystemDataView({
   parts,
   unsorted,
@@ -40,7 +40,7 @@ export function SystemDataView({
         </div>
         {!compact && (
           <p className="text-mist mt-2 text-sm leading-relaxed">
-            Mostly macOS itself and what System Settings calls System Data. Stow can’t move any of it, but it can say what some of it is.
+            Mostly macOS itself and what System Settings calls System Data. Spaera can’t move any of it, but it can say what some of it is.
           </p>
         )}
       </div>

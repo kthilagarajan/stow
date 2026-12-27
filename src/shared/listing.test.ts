@@ -9,7 +9,7 @@ function entry(name: string, bytes = 0, measured = false): FolderEntry {
     bytes,
     kind: name.includes('.') ? 'file' : 'folder',
     verdict: 'keep',
-    summary: 'Stow will not move this.',
+    summary: 'Spaera will not move this.',
     trashable: false,
     measured
   }

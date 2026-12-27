@@ -4,7 +4,7 @@ import { remoteCriticalNote } from './critical'
 const title = (path: string, os: 'mac' | 'windows' | 'linux') => remoteCriticalNote(path, os)?.title ?? null
 const level = (path: string, os: 'mac' | 'windows' | 'linux') => remoteCriticalNote(path, os)?.level ?? null
 
-// A Mac uses Stow's own rules unchanged.
+// A Mac uses Spaera's own rules unchanged.
 assert.equal(title('/Users/alex/.ssh', 'mac'), 'Keys and passwords')
 assert.equal(title('/Users/alex/Library/Caches/com.spotify.client', 'mac'), null)
 

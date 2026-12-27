@@ -25,7 +25,7 @@ function inside(filePath: string, root: string): boolean {
   return filePath === root || filePath.startsWith(`${root}/`)
 }
 
-// What one scan says can go: whole rows Stow may move, or the movable rows inside the ones it may not.
+// What one scan says can go: whole rows Spaera may move, or the movable rows inside the ones it may not.
 // Nothing left alone, nothing already in the Bin, nothing listed twice, and Large files (which sit inside the rest) are left out.
 export function readyToFree(items: StorageItem[], leftAlone: readonly string[] = []): ReadyPlan {
   const found: ReadyEntry[] = []

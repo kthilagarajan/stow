@@ -37,7 +37,7 @@ export function DevToolsView({
         </div>
         {!compact && (
           <p className="text-mist mt-2 text-sm leading-relaxed">
-            Package managers and Docker keep downloads and leftovers. Each one cleans up with its own command, which Stow runs for you after you confirm.
+            Package managers and Docker keep downloads and leftovers. Each one cleans up with its own command, which Spaera runs for you after you confirm.
           </p>
         )}
       </div>

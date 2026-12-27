@@ -34,7 +34,7 @@ test('relay socket url', () => {
 })
 
 test('measures a place and lists its largest children', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'stow-agent-'))
+  const root = await mkdtemp(join(tmpdir(), 'spaera-agent-'))
   await mkdir(join(root, 'big'))
   await writeFile(join(root, 'big', 'a.bin'), Buffer.alloc(200_000))
   await writeFile(join(root, 'small.txt'), 'hi')
@@ -67,16 +67,16 @@ test('moves to the freedesktop Trash with an info file', { skip: process.platfor
 
 test('login items quote the program for each system', async () => {
   const { launchdPlist, systemdUnit, startupScript } = await import('./login')
-  const program = ['/opt/node 22/bin/node', '/Users/alex/Library/Application Support/stow-agent/stow-agent.mjs', 'start', '--service']
+  const program = ['/opt/node 22/bin/node', '/Users/alex/Library/Application Support/spaera-agent/spaera-agent.mjs', 'start', '--service']
   const plist = launchdPlist(program)
   assert.match(plist, /<string>\/opt\/node 22\/bin\/node<\/string>/)
   assert.match(plist, /<key>SuccessfulExit<\/key>\s*<false\/>/)
   // Background jobs get starved on a busy Mac (a big build) and never connect.
   assert.equal(plist.includes('ProcessType'), false)
   assert.equal(launchdPlist(['a&<b>'])?.includes('<string>a&amp;&lt;b&gt;</string>'), true)
-  assert.match(systemdUnit(program), /^ExecStart="\/opt\/node 22\/bin\/node" "\/Users\/alex\/Library\/Application Support\/stow-agent\/stow-agent.mjs" "start" "--service"$/m)
-  const vbs = startupScript(['C:\\Program Files\\nodejs\\node.exe', 'C:\\Users\\alex\\AppData\\Roaming\\stow-agent\\stow-agent.mjs', 'start', '--service'])
-  assert.match(vbs, /Run """C:\\Program Files\\nodejs\\node\.exe"" ""C:\\Users\\alex\\AppData\\Roaming\\stow-agent\\stow-agent\.mjs"" ""start"" ""--service""", 0, False/)
+  assert.match(systemdUnit(program), /^ExecStart="\/opt\/node 22\/bin\/node" "\/Users\/alex\/Library\/Application Support\/spaera-agent\/spaera-agent.mjs" "start" "--service"$/m)
+  const vbs = startupScript(['C:\\Program Files\\nodejs\\node.exe', 'C:\\Users\\alex\\AppData\\Roaming\\spaera-agent\\spaera-agent.mjs', 'start', '--service'])
+  assert.match(vbs, /Run """C:\\Program Files\\nodejs\\node\.exe"" ""C:\\Users\\alex\\AppData\\Roaming\\spaera-agent\\spaera-agent\.mjs"" ""start"" ""--service""", 0, False/)
 })
 
 test('a scheduled cleanup moves only safe things to the Trash', { skip: process.platform !== 'linux' }, async () => {

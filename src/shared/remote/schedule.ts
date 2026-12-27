@@ -18,7 +18,7 @@ export interface CleanupRun {
   moved: number
   failed: number
   freedBytes: number
-  // Set when the run did not happen, such as when Stow Plus had ended.
+  // Set when the run did not happen, such as when Spaera Plus had ended.
   skipped?: string
 }
 

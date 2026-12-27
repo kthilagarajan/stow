@@ -122,7 +122,7 @@ export function ItemList({
             ? 'Measuring the usual places where caches and old downloads hide.'
             : scanned
               ? `Nothing in ${shelfMeta?.label ?? 'this shelf'} turned up on the last scan.`
-              : 'Nothing has been scanned yet. Use Scan when you want Stow to measure this Mac. The result is kept for the next time you open it.'}
+              : 'Nothing has been scanned yet. Use Scan when you want Spaera to measure this Mac. The result is kept for the next time you open it.'}
       </p>
     )
   }

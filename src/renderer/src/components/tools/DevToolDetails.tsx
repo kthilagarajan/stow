@@ -31,7 +31,7 @@ export function DevToolDetails({
           <h2 className="font-display text-lg tracking-tight">Details</h2>
         </CardHeader>
         <CardContent>
-          <p className="text-mist text-sm leading-relaxed">Select a tool to read what its cleanup removes, and the command Stow runs.</p>
+          <p className="text-mist text-sm leading-relaxed">Select a tool to read what its cleanup removes, and the command Spaera runs.</p>
         </CardContent>
       </Card>
     )

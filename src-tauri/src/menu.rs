@@ -10,7 +10,7 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
         app,
         None,
         Some(AboutMetadata {
-            name: Some("Stow".into()),
+            name: Some("Spaera".into()),
             version: Some(app_version()),
             copyright: Some("Scanning stays on this Mac.".into()),
             ..Default::default()
@@ -18,7 +18,7 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let app_menu = Submenu::with_items(
         app,
-        "Stow",
+        "Spaera",
         true,
         &[
             &about,
@@ -57,7 +57,7 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
             &PredefinedMenuItem::close_window(app, None)?,
         ],
     )?;
-    let help_item = MenuItem::with_id(app, "help", "Stow Help", true, Some("CmdOrCtrl+Shift+/"))?;
+    let help_item = MenuItem::with_id(app, "help", "Spaera Help", true, Some("CmdOrCtrl+Shift+/"))?;
     let help = Submenu::with_items(app, "Help", true, &[&help_item])?;
     let menu = Menu::with_items(app, &[&app_menu, &edit, &window, &help])?;
     app.set_menu(menu)?;
@@ -75,18 +75,18 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The help page on Stow's website. Fixed here, so the window can only ask for this one page.
-const HELP_URL: &str = "https://stow.manymagic.com/help/";
+/// The help page on Spaera's website. Fixed here, so the window can only ask for this one page.
+const HELP_URL: &str = "https://spaera.manymagic.com/help/";
 
 pub fn open_help() {
     let _ = std::process::Command::new("open").arg(HELP_URL).spawn();
 }
 
-// Stow Plus: the page with prices and checkout. The window can only ask for this fixed address.
+// Spaera Plus: the page with prices and checkout. The window can only ask for this fixed address.
 // A test build (STOW_PLUS_URL set at build time) opens the test site, whose checkout charges nothing.
 const PLUS_URL: &str = match option_env!("STOW_PLUS_URL") {
     Some(url) if !url.is_empty() => url,
-    _ => "https://stow.manymagic.com/plus/",
+    _ => "https://spaera.manymagic.com/plus/",
 };
 
 pub fn open_plus() {

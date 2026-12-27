@@ -81,7 +81,7 @@ function MachineCard({ machine, remote, onManage }: { machine: RemoteMachine; re
             ? 'Select a row to see what it is and move it to this machine’s Bin.'
             : machine.online
               ? 'Scan to see what this machine is holding.'
-              : 'Start the agent on this machine with npx stow-agent start.'}
+              : 'Start the agent on this machine with npx spaera-agent start.'}
         </p>
         <Separator />
         <ScheduleSection machine={machine} remote={remote} />
@@ -129,8 +129,8 @@ function TargetDetails({ target, moving, onTrash }: { target: RemoteTarget; movi
         ) : (
           <p className="text-mist text-sm leading-relaxed">
             {target.kind === 'place' && target.verdict !== 'keep'
-              ? 'Look inside and pick what to move. Stow does not move this whole folder.'
-              : 'Stow leaves this where it is.'}
+              ? 'Look inside and pick what to move. Spaera does not move this whole folder.'
+              : 'Spaera leaves this where it is.'}
           </p>
         )}
       </CardContent>

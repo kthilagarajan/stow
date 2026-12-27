@@ -5,7 +5,7 @@ const RECHECK_MS = 6 * 60 * 60 * 1000
 
 export type UpdatePhase = 'idle' | 'checking' | 'downloading' | 'ready' | 'installing' | 'error'
 
-// Watches GitHub releases for a newer Stow, downloads it on request, and restarts into it.
+// Watches GitHub releases for a newer Spaera, downloads it on request, and restarts into it.
 export function useUpdate() {
   const [info, setInfo] = useState<UpdateInfo | null>(null)
   const [phase, setPhase] = useState<UpdatePhase>('idle')
@@ -61,7 +61,7 @@ export function useUpdate() {
     if (!api) return
     setPhase('installing')
     setError(null)
-    // On success Stow quits here and the new version opens in its place.
+    // On success Spaera quits here and the new version opens in its place.
     const result = await api.installUpdate()
     if (!result.ok) {
       setPhase('ready')

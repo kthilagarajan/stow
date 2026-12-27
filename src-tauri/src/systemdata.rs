@@ -5,7 +5,7 @@ use serde::Serialize;
 
 use crate::exec::{self, Tracked};
 
-/// One part of what macOS calls System Data, measured where macOS lets an app look. Stow only explains these; it moves none of them.
+/// One part of what macOS calls System Data, measured where macOS lets an app look. Spaera only explains these; it moves none of them.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemPart {

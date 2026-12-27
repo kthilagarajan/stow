@@ -9,7 +9,7 @@
     "deploy": "npm run build --prefix ../site && wrangler deploy",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "tsx test/e2e.ts",
-    "test:unit": "tsx test/billing.test.ts"
+    "test:unit": "tsx test/billing.test.ts && tsx test/downloads.test.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261129.1",

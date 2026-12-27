@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import type { MovedItem, PutBackResult } from '@shared/types'
 
-// Stow's list of what it moved to the Bin, and putting things back from it.
+// Spaera's list of what it moved to the Bin, and putting things back from it.
 export function useMoved() {
   const [items, setItems] = useState<MovedItem[] | null>(null)
   const [putting, setPutting] = useState<number[]>([])
@@ -21,7 +21,7 @@ export function useMoved() {
     try {
       return await api.putBack(ids)
     } catch {
-      return { restored: [], error: 'Stow couldn’t put it back.' }
+      return { restored: [], error: 'Spaera couldn’t put it back.' }
     } finally {
       setPutting([])
       void refresh()

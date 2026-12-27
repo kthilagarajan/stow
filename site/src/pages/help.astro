@@ -1,9 +1,10 @@
 ---
 import Base from '../layouts/Base.astro'
+import { MACHINES, PLUS_LIVE, TRIAL_DAYS } from '../lib/plus'
 
 const repo = 'https://github.com/kthilagarajan/stow'
 const description =
-  'How to use Stow: scanning, what each shelf means, Ready to free, looking inside folders, warnings, the Bin and Put back, Leave alone, System Data, the menu bar, git worktrees, Settings, and keyboard shortcuts.'
+  'How to use Spaera: scanning, what each shelf means, Ready to free, looking inside folders, warnings, the Bin and Put back, Leave alone, System Data, the menu bar, git worktrees, Settings, and keyboard shortcuts.'
 
 const topics = [
   ['start', 'Getting started'],
@@ -18,44 +19,53 @@ const topics = [
   ['menubar', 'Menu bar and low space'],
   ['tools', 'Developer tools'],
   ['worktrees', 'Git worktrees'],
+  ...(PLUS_LIVE ? [['machines', 'Other machines'], ['plus', 'Spaera Plus']] : []),
   ['settings', 'Settings'],
   ['shortcuts', 'Keyboard shortcuts'],
   ['questions', 'Questions']
 ]
 
 const shelves = [
-  { name: 'Safe to delete', color: 'bg-coral', body: 'Caches, logs and build leftovers. The apps that made them rebuild them, so Stow can move them to the Bin.' },
+  { name: 'Safe to delete', color: 'bg-coral', body: 'Caches, logs and build leftovers. The apps that made them rebuild them, so Spaera can move them to the Bin.' },
   { name: 'Optional', color: 'bg-amber', body: 'Package stores, SDKs, simulators and installers. Useful and often replaceable. Open a row and read it before you clear it.' },
-  { name: 'Not mandatory', color: 'bg-kelp', body: 'Your files and your apps. The Mac runs without them, but they are yours, so Stow shows the size and leaves them alone.' },
+  { name: 'Not mandatory', color: 'bg-kelp', body: 'Your files and your apps. The Mac runs without them, but they are yours, so Spaera shows the size and leaves them alone.' },
   { name: 'Mandatory', color: 'bg-navy', body: 'What your account needs: keychains, preferences, mail. Nothing on this shelf can be moved.' }
 ]
 
 const shortcuts = [
   ['⇧⌘G', 'Go to folder: open any path, like Finder’s Go to Folder'],
   ['⌘,', 'Open Settings'],
-  ['⇧⌘/', 'Open this help page (also Help → Stow Help, or Help in Settings)'],
+  ['⇧⌘/', 'Open this help page (also Help → Spaera Help, or Help in Settings)'],
   ['⌘-click', 'Add a row to the selection, or take it out'],
   ['⌘A', 'Select every row on the shelf that can go to the Bin'],
   ['Click', 'Select a row and show its details. Click it again to clear.'],
   ['Arrow on a row', 'Open that folder and see what fills it']
 ]
 
+const base = import.meta.env.BASE_URL
+
 const questions = [
   {
-    q: 'Does Stow delete anything by itself?',
+    q: 'What happened to Stow?',
+    a: 'Stow is now called Spaera. It is the same app: update Stow as usual and your scans, settings and permissions carry over. An updated copy keeps the file name Stow in Applications. To change that, quit the app and rename it to Spaera in Finder.'
+  },
+  {
+    q: 'Does Spaera delete anything by itself?',
     a: 'No. Nothing moves until you choose Move to Bin, and even then it goes to the Bin, where Finder can put it back. Automatic scans only measure.'
   },
   {
     q: 'Why are some sizes lower than I expect?',
-    a: 'macOS hides some folders from apps without Full Disk Access, so Stow cannot measure them. A note under the storage bar says when this happened. Give Stow Full Disk Access in System Settings → Privacy & Security, then scan again.'
+    a: 'macOS hides some folders from apps without Full Disk Access, so Spaera cannot measure them. A note under the storage bar says when this happened. Give Spaera Full Disk Access in System Settings → Privacy & Security, then scan again.'
   },
   {
     q: 'Why does the Bin show no size?',
-    a: 'Without Full Disk Access, macOS does not let apps see what is in the Bin, so Stow shows nothing rather than a wrong number. Empty Bin still works.'
+    a: 'Without Full Disk Access, macOS does not let apps see what is in the Bin, so Spaera shows nothing rather than a wrong number. Empty Bin still works.'
   },
   {
-    q: 'Does Stow send anything about my Mac anywhere?',
-    a: 'No. There is no account, no analytics and no server. The only network request reads public release information from GitHub to tell you about new versions.'
+    q: 'Does Spaera send anything about my Mac anywhere?',
+    a: PLUS_LIVE
+      ? 'No. There is no account and no analytics. Spaera reads public release information from GitHub to tell you about new versions. If you pair other machines, Spaera also talks to its relay about those machines, never about this Mac; see What leaves your machines on the Spaera Plus page.'
+      : 'No. There is no account, no analytics and no server. The only network request reads public release information from GitHub to tell you about new versions.'
   },
   {
     q: 'Does it run on Intel Macs?',
@@ -63,11 +73,11 @@ const questions = [
   },
   {
     q: 'Is it safe to open?',
-    a: 'Yes. Every release is signed with a Developer ID and notarized by Apple, so it opens like any other app. Stow is also open source, so you can read exactly what it does.'
+    a: 'Yes. Every release is signed with a Developer ID and notarized by Apple, so it opens like any other app. Spaera is also open source, so you can read exactly what it does.'
   },
   {
     q: 'How do I update?',
-    a: 'Stow checks GitHub for new releases and shows an Update button in the header when one is out. You can also choose Check for Updates… in the Stow menu.'
+    a: 'Spaera checks GitHub for new releases and shows an Update button in the header when one is out. You can also choose Check for Updates… in the Spaera menu.'
   }
 ]
 ---
@@ -90,21 +100,21 @@ const questions = [
     </aside>
 
     <article class="help max-w-3xl">
-      <h1 class="text-4xl font-semibold tracking-tight">Stow Help</h1>
+      <h1 class="text-4xl font-semibold tracking-tight">Spaera Help</h1>
       <p class="mt-4 text-lg text-mist">
-        Stow measures what fills your Mac and sorts every folder by what you can safely do with it. This page covers
+        Spaera measures what fills your Mac and sorts every folder by what you can safely do with it. This page covers
         everything the app does. If something here does not answer your question, <a href={`${repo}/issues`}>open an issue on GitHub</a>.
       </p>
 
       <section id="start" aria-labelledby="start-title">
         <h2 id="start-title">Getting started</h2>
         <p>
-          Stow runs on Macs with <strong>Apple silicon</strong>. Download the <code>.dmg</code> from the <a href={`${repo}/releases/latest`}>latest release</a>,
-          open it, and drag Stow to Applications. Every release
+          Spaera runs on Macs with <strong>Apple silicon</strong>. Download the <code>.dmg</code> from the <a href={`${base}download/`}>download page</a>,
+          open it, and drag Spaera to Applications. Every release
           is signed and notarized by Apple, so it opens without warnings.
         </p>
         <p>
-          Stow works straight away. For accurate sizes everywhere, give it <strong>Full Disk Access</strong> in System
+          Spaera works straight away. For accurate sizes everywhere, give it <strong>Full Disk Access</strong> in System
           Settings → Privacy &amp; Security → Full Disk Access, then scan again. Without it, macOS hides some folders, and
           what is in the Bin, from every app.
         </p>
@@ -113,22 +123,22 @@ const questions = [
       <section id="scanning" aria-labelledby="scanning-title">
         <h2 id="scanning-title">Scanning</h2>
         <p>
-          Press <strong>Scan</strong> in the header. Stow measures the places that quietly fill a disk: caches, logs,
+          Press <strong>Scan</strong> in the header. Spaera measures the places that quietly fill a disk: caches, logs,
           package stores, Xcode and simulator data, old installers, your own folders, and more. Results stream in as each
           place is measured, and the storage bar at the top fills to show how the disk splits across the shelves.
         </p>
         <p>
-          Scanning only reads sizes. It never moves or changes anything, and the results stay on your Mac. Stow remembers
+          Scanning only reads sizes. It never moves or changes anything, and the results stay on your Mac. Spaera remembers
           the last scan, so the next launch opens with it. To scan on its own, turn on automatic
           scans in <a href="#settings">Settings</a>.
         </p>
-        <h3>What Stow looks for</h3>
+        <h3>What Spaera looks for</h3>
         <ul>
           <li><strong>Projects</strong>: <code>node_modules</code> and Python virtual environments, and build output such as Rust <code>target</code>, <code>.next</code>, <code>.turbo</code>, <code>.nuxt</code>, <code>.svelte-kit</code>, <code>.build</code> and <code>.gradle</code>, in project folders anywhere in your home folder.</li>
           <li><strong>AI models</strong> downloaded from Hugging Face, Ollama, LM Studio and PyTorch.</li>
           <li><strong>Package caches</strong> for npm, pnpm, Yarn, Bun, pip, uv, Cargo, Go, Gradle, Maven, Composer, Dart and Flutter, CocoaPods and Deno, and <strong>build caches</strong> for Bazel, ccache, sccache, JetBrains IDEs, VS Code and Cursor.</li>
           <li><strong>Test browsers</strong> that Playwright, Cypress and Puppeteer downloaded, and <strong>Android emulators</strong> that are not running.</li>
-          <li><strong>Old toolchains</strong>: Rust, Node and Python versions that are not your default or the newest, and extra copies of Xcode (listed only; Stow does not remove apps).</li>
+          <li><strong>Old toolchains</strong>: Rust, Node and Python versions that are not your default or the newest, and extra copies of Xcode (listed only; Spaera does not remove apps).</li>
           <li><strong>Replaced editor extensions</strong>: older copies VS Code, Cursor and similar editors left beside the version in use.</li>
           <li><strong>Old coding agent chats</strong>: Claude Code and Codex conversations untouched for 30 days.</li>
           <li><strong>Chat app media</strong> from WhatsApp and Telegram, with Full Disk Access.</li>
@@ -155,13 +165,13 @@ const questions = [
           }
         </div>
         <p>
-          <strong>Everything</strong> lists all shelves together, largest first in each group. <strong>Large files</strong>
-          shows files over 500 MB wherever they are. They already sit inside the folders above, so that shelf does not add
+          <strong>Everything</strong> lists all shelves together, largest first in each group. <strong>Large files</strong> shows
+          files over 500 MB wherever they are. They already sit inside the folders above, so that shelf does not add
           to the storage bar.
         </p>
         <p>
           <strong>Leftovers from removed apps</strong>, on the Optional shelf, lists Library folders named after apps that
-          are no longer on your Mac, such as an old app's data, caches and saved windows. Stow checks every app it can find,
+          are no longer on your Mac, such as an old app's data, caches and saved windows. Spaera checks every app it can find,
           and keeps anything from the same maker as an app you still have. If you run an app from somewhere Spotlight
           cannot see, keep its folder.
         </p>
@@ -170,9 +180,9 @@ const questions = [
       <section id="ready" aria-labelledby="ready-title">
         <h2 id="ready-title">Ready to free</h2>
         <p>
-          After a scan, a line under the storage bar says how much is safe to delete, and how much more is optional.
-          <strong>Review</strong> opens one list of all of it. Safe rows start ticked, because apps rebuild them. Optional
-          rows are listed but never ticked for you. Things that need care, and anything you asked Stow to leave alone, are
+          After a scan, a line under the storage bar says how much is safe to delete, and how much more is optional. <strong>Review</strong>
+          opens one list of all of it. Safe rows start ticked, because apps rebuild them. Optional
+          rows are listed but never ticked for you. Things that need care, and anything you asked Spaera to leave alone, are
           left out. Everything you tick goes to the Bin.
         </p>
       </section>
@@ -185,20 +195,20 @@ const questions = [
           inside says whether it can go and why.
         </p>
         <p>
-          Folders outside the usual places start as <em>keep</em>. Stow only offers the Bin for things it recognises,
+          Folders outside the usual places start as <em>keep</em>. Spaera only offers the Bin for things it recognises,
           like caches, <code>node_modules</code> and installers. Names always appear exactly as they are on disk, hidden
           dot-folders included.
         </p>
         <h3>The Folders list and suggested folders</h3>
         <p>
           Under <strong>Folders</strong> in the sidebar you can keep the folders you visit often. Press + to add one, or
-          hover a folder and press × to take it off the list (the folder itself is untouched). Below it, Stow suggests
+          hover a folder and press × to take it off the list (the folder itself is untouched). Below it, Spaera suggests
           common folders on your Mac, such as Downloads, Desktop and your screenshot folder. Click a suggestion to open it,
           press × to stop suggesting it, or hide suggestions altogether from the eye icon or in Settings.
         </p>
         <h3>Go to folder</h3>
         <p>
-          Press <kbd>⇧⌘G</kbd> to open any path, just like Finder. Inside a folder you open this way, Stow lets you move
+          Press <kbd>⇧⌘G</kbd> to open any path, just like Finder. Inside a folder you open this way, Spaera lets you move
           things it does not recognise to the Bin, with a stronger warning first. It still refuses your home folder,
           protected Library folders, apps and photo libraries.
         </p>
@@ -208,7 +218,7 @@ const questions = [
         <h2 id="warnings-title">Warnings on important files</h2>
         <p>
           Some things are easy to measure but hurt to lose. When you select one, the details pane shows a red warning
-          under Move to Bin, and the Move to Bin dialog asks you to confirm a second time. Stow warns about:
+          under Move to Bin, and the Move to Bin dialog asks you to confirm a second time. Spaera warns about:
         </p>
         <ul>
           <li><strong>Keys and passwords</strong>: keychains, <code>.ssh</code>, <code>.gnupg</code>, certificates and password managers.</li>
@@ -223,8 +233,8 @@ const questions = [
       <section id="bin" aria-labelledby="bin-title">
         <h2 id="bin-title">The Bin and the Trash</h2>
         <p>
-          Stow never deletes. <strong>Move to Bin</strong> moves things to the macOS Bin (called the Trash outside the UK
-          and Commonwealth; Stow uses the same word Finder does). You can put anything back from Finder until the Bin is
+          Spaera never deletes. <strong>Move to Bin</strong> moves things to the macOS Bin (called the Trash outside the UK
+          and Commonwealth; Spaera uses the same word Finder does). You can put anything back from Finder until the Bin is
           emptied.
         </p>
         <p>
@@ -233,12 +243,12 @@ const questions = [
         </p>
         <p>
           After a move, a note at the bottom of the window offers <strong>Put back</strong>. Settings → Recently moved
-          lists what Stow moved in the last 30 days, each with its own Put back. Stow puts things back with Finder, under
+          lists what Spaera moved in the last 30 days, each with its own Put back. Spaera puts things back with Finder, under
           their old name, as long as they are still in the Bin and nothing new has taken their place. Finder's own Put
           Back keeps working too.
         </p>
         <p>
-          <strong>Empty Bin</strong>, at the foot of the sidebar, is the only permanent step. Stow asks before it does it
+          <strong>Empty Bin</strong>, at the foot of the sidebar, is the only permanent step. Spaera asks before it does it
           and tells you there is no way back. After that, Recently moved starts empty.
         </p>
       </section>
@@ -247,7 +257,7 @@ const questions = [
         <h2 id="alone-title">Leave alone</h2>
         <p>
           Select a folder and press <strong>Leave alone</strong> in the details pane, or add folders in Settings → Left
-          alone. Stow still measures them, so the storage bar stays true, but it never offers them, anything inside them,
+          alone. Spaera still measures them, so the storage bar stays true, but it never offers them, anything inside them,
           or a folder that holds them for the Bin. A small lock marks them in lists. Press Stop to undo it.
         </p>
       </section>
@@ -255,9 +265,9 @@ const questions = [
       <section id="system" aria-labelledby="system-title">
         <h2 id="system-title">Not sorted and System Data</h2>
         <p>
-          Click <strong>Not sorted</strong> on the storage bar to see what macOS lets Stow name inside it: Time Machine
+          Click <strong>Not sorted</strong> on the storage bar to see what macOS lets Spaera name inside it: Time Machine
           snapshots, swap, the sleep image, and the temporary files and system caches macOS keeps for your account. Each
-          one says what it is and what clears it. macOS looks after these itself, so Stow explains them and moves none of
+          one says what it is and what clears it. macOS looks after these itself, so Spaera explains them and moves none of
           them. The rest of Not sorted is macOS, the apps it ships with, and space macOS marks as purgeable.
         </p>
       </section>
@@ -266,11 +276,11 @@ const questions = [
         <h2 id="menubar-title">Menu bar and low space</h2>
         <p>
           Turn on <strong>Show free space in the menu bar</strong> in Settings → Menu bar to see free space at a glance.
-          Its menu also shows what the last scan found safe to delete, and has Open Stow, Scan Again and Quit. With it on,
-          closing the window keeps Stow in the menu bar.
+          Its menu also shows what the last scan found safe to delete, and has Open Spaera, Scan Again and Quit. With it on,
+          closing the window keeps Spaera in the menu bar.
         </p>
         <p>
-          Stow also sends one notification when free space drops under 10 GB. You can pick 20 or 50 GB, or turn it off.
+          Spaera also sends one notification when free space drops under 10 GB. You can pick 20 or 50 GB, or turn it off.
           It comes again only after space recovers. The check runs on your Mac; nothing is sent anywhere.
         </p>
       </section>
@@ -282,7 +292,7 @@ const questions = [
           split four ways, so you can clear its build cache, unused images or stopped containers without touching volumes,
           which often hold database data. Simulator runtimes no simulator has used in 90 days can go too. The
           {" "}<strong>Developer tools</strong> view finds the ones installed on your Mac, shows how much each would free, and
-          runs that tool's own clean up when you press Clean up. Stow confirms first, because these commands do not go
+          runs that tool's own clean up when you press Clean up. Spaera confirms first, because these commands do not go
           through the Bin.
         </p>
       </section>
@@ -297,12 +307,68 @@ const questions = [
         <ul>
           <li><strong>Safe to delete</strong>: clean, and its branch is merged, or the folder is already gone.</li>
           <li><strong>Optional</strong>: clean, but its branch is not merged or not pushed. The commits stay in the repository either way.</li>
-          <li><strong>Keep</strong>: it has uncommitted changes, is locked, or holds commits that are on no branch. Stow will not remove these.</li>
+          <li><strong>Keep</strong>: it has uncommitted changes, is locked, or holds commits that are on no branch. Spaera will not remove these.</li>
         </ul>
         <p>
           Removing a worktree moves its folder to the Bin and tidies git's list of worktrees. Branches are never deleted.
         </p>
       </section>
+
+      {
+        PLUS_LIVE && (
+          <section id="machines" aria-labelledby="machines-title">
+            <h2 id="machines-title">Other machines</h2>
+            <p>
+              With <a href={`${base}plus/`}>Spaera Plus</a>, Spaera also looks after up to {MACHINES} other computers: Windows, Linux or other Macs. In
+              Settings → Machines, choose <strong>Pair a machine</strong>. Spaera shows a command; run the whole command in a terminal on the other
+              machine. It needs Node.js 22 or later. The command works once, for ten minutes.
+            </p>
+            <p>
+              The other machine then runs a small agent that starts at login. Pick the machine from the switcher at the top right, where the disk
+              name usually is, and the whole window shows that machine: its storage bar, its places and their details. Scan it, look inside, and move
+              things to <strong>its own</strong> Bin, Recycle Bin or Trash, where they can be put back.
+            </p>
+            <p>
+              The agent decides what can go, the way Spaera does on your Mac. It only scans a fixed list of caches, temporary files, package caches and
+              Downloads, refuses keys, passwords and system folders, and asks you to confirm anything critical such as databases or git history.
+            </p>
+            <h3>Scheduled cleanup</h3>
+            <p>
+              In a machine's details pane, set <strong>Scheduled cleanup</strong> to run every week, when free space drops under a level, or both.
+              Spaera shows what it would move right now before you save. It runs on that machine even while your Mac is asleep, takes only what is safe
+              to delete (never Downloads), and the last runs show in the same place.
+            </p>
+            <h3>All machines and low space</h3>
+            <p>
+              Choose <strong>All machines…</strong> in the switcher to see every machine's free space, what is safe to free and which clean
+              themselves. Spaera sends one notification when a machine drops under the level in Settings → Machines (10 GB to start), and again only
+              after it recovers.
+            </p>
+            <h3>Forgetting a machine</h3>
+            <p>
+              <strong>Forget</strong> in Settings → Machines stops the agent and removes it from login on that machine. On the machine itself,{' '}
+              <code>npx spaera-agent unpair</code> does the same.
+            </p>
+          </section>
+        )
+      }
+
+      {
+        PLUS_LIVE && (
+          <section id="plus" aria-labelledby="plus-title">
+            <h2 id="plus-title">Spaera Plus</h2>
+            <p>
+              Spaera on one Mac is free. Pairing and cleaning other machines is Spaera Plus. Start a {TRIAL_DAYS}-day free trial in Settings → Machines,
+              with no card and no account. After buying, paste the licence key from your receipt under <strong>Add licence key</strong>. Adding it on
+              a new Mac moves it there.
+            </p>
+            <p>
+              When Spaera Plus ends, you can still scan your machines for {TRIAL_DAYS} days but not clean them, and scheduled cleanups pause. Then
+              Spaera stops reaching them until you renew. See <a href={`${base}plus/#data`}>what leaves your machines</a>.
+            </p>
+          </section>
+        )
+      }
 
       <section id="settings" aria-labelledby="settings-title">
         <h2 id="settings-title">Settings</h2>
@@ -312,8 +378,9 @@ const questions = [
           <li><strong>Sidebar</strong>: show or hide Developer tools, Git worktrees and Suggested folders.</li>
           <li><strong>Scanning</strong>: scan automatically at launch, once a day or once a week, or leave every scan to you. Automatic scans only measure; nothing moves to the Bin.</li>
           <li><strong>Menu bar</strong>: free space in the menu bar, and when to tell you space is running low.</li>
-          <li><strong>Recently moved</strong>: what Stow moved to the Bin, with Put back.</li>
-          <li><strong>Left alone</strong>: folders Stow never offers for the Bin.</li>
+          <li><strong>Recently moved</strong>: what Spaera moved to the Bin, with Put back.</li>
+          <li><strong>Left alone</strong>: folders Spaera never offers for the Bin.</li>
+          {PLUS_LIVE && <li><strong>Machines</strong>: Spaera Plus, pairing and forgetting other machines, and when to tell you one is low on space.</li>}
         </ul>
       </section>
 

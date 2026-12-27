@@ -2,7 +2,30 @@ name = "stow-relay"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 
-# One Account object per Stow app (named by a hash of the app's secret key),
+# One Worker answers spaera.manymagic.com: the relay under /v1/, the installers under /download/
+# (from R2), and the website (site/dist, built first) for everything else.
+# The old address, stow.manymagic.com, redirects its pages and still answers /v1/ (see src/index.ts).
+routes = [
+  { pattern = "spaera.manymagic.com", custom_domain = true },
+  { pattern = "stow.manymagic.com", custom_domain = true }
+]
+# Only those addresses: no workers.dev or preview URLs.
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "../site/dist"
+binding = "ASSETS"
+not_found_handling = "404-page"
+html_handling = "auto-trailing-slash"
+# Every request, so pages on the old address can redirect.
+run_worker_first = true
+
+[[r2_buckets]]
+binding = "RELEASES"
+bucket_name = "stow-releases"
+
+# One Account object per Spaera app (named by a hash of the app's secret key),
 # and one short-lived PairingCode object per code.
 [[durable_objects.bindings]]
 name = "ACCOUNTS"
@@ -12,12 +35,82 @@ class_name = "Account"
 name = "CODES"
 class_name = "PairingCode"
 
+[[durable_objects.bindings]]
+name = "SEATS"
+class_name = "LicenceSeat"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Account", "PairingCode"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LicenceSeat"]
+
+# Spaera Plus licences (see src/billing.ts). These ids are public (they are in every checkout link) and the
+# relay needs no Dodo secret: its licence endpoints are made for apps. Only Spaera's two products count.
+# For `wrangler dev`, put BILLING=test in .dev.vars; a relay you host yourself can set BILLING=off.
+[vars]
+BILLING = "dodo"
+DODO_BUSINESS_ID = "bus_82GPunl3pBeLzhJCvz5Mv"
+# Spaera Plus (yearly), Spaera Plus (once), in the Stow brand.
+DODO_PRODUCT_IDS = "pdt_0NumhKREb52g99S49NiGB,pdt_0Numheun4xJF8an64BGd5"
 
 # Guessing pairing codes is the obvious attack; this caps claims per address.
 [[ratelimits]]
 name = "CLAIMS"
 namespace_id = "1001"
 simple = { limit = 10, period = 60 }
+
+# Guessing licence keys: a few tries a minute per account.
+[[ratelimits]]
+name = "LICENCE_TRIES"
+namespace_id = "1002"
+simple = { limit = 5, period = 60 }
+
+# A test copy for trying Spaera Plus without a real charge: its own Worker (stow-relay-test) and
+# storage, on stow-test.manymagic.com, checking keys with Dodo's test mode. A test key does
+# nothing on the live relay, which asks Dodo's live API. Deploy with `wrangler deploy --env test`.
+[env.test]
+name = "stow-relay-test"
+routes = [{ pattern = "stow-test.manymagic.com", custom_domain = true }]
+workers_dev = false
+preview_urls = false
+# No installers here: test builds come from GitHub Actions.
+r2_buckets = []
+
+[env.test.assets]
+directory = "../site/dist-test"
+binding = "ASSETS"
+not_found_handling = "404-page"
+html_handling = "auto-trailing-slash"
+run_worker_first = ["/v1/*", "/download", "/download/*"]
+
+[[env.test.durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Account"
+
+[[env.test.durable_objects.bindings]]
+name = "CODES"
+class_name = "PairingCode"
+
+[[env.test.durable_objects.bindings]]
+name = "SEATS"
+class_name = "LicenceSeat"
+
+# Test-mode Dodo ids (public, like the live ones): the same business, the test-mode Stow brand.
+[env.test.vars]
+BILLING = "dodo"
+DODO_API = "https://test.dodopayments.com"
+DODO_BUSINESS_ID = "bus_82GPunl3pBeLzhJCvz5Mv"
+DODO_PRODUCT_IDS = "pdt_0Numu1eqFQnVzkJyqBpOB,pdt_0NumuL2sh1CkdqFcqKHEE"
+
+[[env.test.ratelimits]]
+name = "CLAIMS"
+namespace_id = "1003"
+simple = { limit = 10, period = 60 }
+
+[[env.test.ratelimits]]
+name = "LICENCE_TRIES"
+namespace_id = "1004"
+simple = { limit = 5, period = 60 }

@@ -79,6 +79,7 @@ const api: StowApi = {
   installUpdate: () => invoke<UpdateResult>('installUpdate'),
   openReleasePage: () => invoke<void>('openReleasePage'),
   openHelp: () => invoke<void>('openHelp'),
+  openPlus: () => invoke<void>('openPlus'),
   onUpdateProgress,
   onUpdateRequested: (listener) => onUpdateRequested(() => listener()),
   onSettingsRequested: (listener) => onSettingsRequested(() => listener()),
@@ -99,7 +100,10 @@ const api: StowApi = {
   menuBar: () => invoke<MenuBarPrefs>('menuBar'),
   setMenuBar: (prefs) => invoke<MenuBarPrefs>('setMenuBar', { shown: prefs.shown, alertGb: prefs.alertGb }),
   setReadyBytes: (bytes) => invoke<void>('setReadyBytes', { bytes }),
-  systemData: () => invoke<SystemPart[]>('systemData')
+  systemData: () => invoke<SystemPart[]>('systemData'),
+  remoteVault: () => invoke<string | null>('remoteVault'),
+  notifyMachineLow: (name, freeBytes) => invoke<void>('notifyMachineLow', { name, freeBytes }),
+  setRemoteVault: (value) => invoke<void>('setRemoteVault', { value })
 }
 
 window.stow = api

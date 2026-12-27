@@ -152,15 +152,23 @@ impl MenuBar {
         }
         let ready = self.ready.load(Ordering::SeqCst);
         let body = if ready > 0 {
-            format!("Stow’s last scan found {} that is safe to delete.", format_bytes(ready))
+            format!("Spaera’s last scan found {} that is safe to delete.", format_bytes(ready))
         } else {
-            "Open Stow to see what is taking the space.".to_string()
+            "Open Spaera to see what is taking the space.".to_string()
         };
         notify(&format!("{} left on {}", format_bytes(free), name), &body);
     }
 }
 
-// A plain macOS notification under Stow's name. Nothing in it leaves the Mac.
+// Machines: a paired machine dropped under the level set in Settings › Machines. Rust words the note
+// so the window can only choose which machine, never what it says.
+pub fn notify_machine_low(name: &str, free: u64) {
+    let name: String = name.chars().filter(|c| !c.is_control()).take(64).collect();
+    let name = if name.trim().is_empty() { "A paired machine".to_string() } else { name };
+    notify(&format!("{} left on {}", format_bytes(free), name), "Open Spaera to see what can go, or set a scheduled cleanup for it.");
+}
+
+// A plain macOS notification under Spaera's name. Nothing in it leaves the Mac.
 fn notify(title: &str, body: &str) {
     let _ = mac_notification_sys::set_application("com.webtkdev.stow");
     let _ = mac_notification_sys::send_notification(title, None, body, None);
@@ -169,15 +177,15 @@ fn notify(title: &str, body: &str) {
 fn build_tray(app: &AppHandle) -> tauri::Result<Items> {
     let free = MenuItem::with_id(app, "tray-free", "Reading the disk…", false, None::<&str>)?;
     let ready = MenuItem::with_id(app, "tray-ready", "Nothing safe to delete on the last scan", false, None::<&str>)?;
-    let open = MenuItem::with_id(app, "tray-open", "Open Stow", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "tray-open", "Open Spaera", true, None::<&str>)?;
     let scan = MenuItem::with_id(app, "tray-scan", "Scan Again", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "tray-quit", "Quit Stow", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "tray-quit", "Quit Spaera", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[&free, &ready, &PredefinedMenuItem::separator(app)?, &open, &scan, &PredefinedMenuItem::separator(app)?, &quit],
     )?;
     TrayIconBuilder::with_id(TRAY_ID)
-        .title("Stow")
+        .title("Spaera")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id().as_ref() {

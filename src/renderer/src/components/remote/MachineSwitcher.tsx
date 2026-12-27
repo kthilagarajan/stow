@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Check, ChevronDown, HardDrive, Plus, Settings2 } from 'lucide-react'
+import { Check, ChevronDown, HardDrive, LayoutGrid, Plus, Settings2 } from 'lucide-react'
 import type { RemoteMachine } from '@shared/remote/protocol'
 import type { VolumeInfo } from '@shared/types'
 import { Skeleton } from '@/components/common/Skeletons'
@@ -16,7 +16,8 @@ export function MachineSwitcher({
   selected,
   onSelect,
   onPair,
-  onManage
+  onManage,
+  onOverview
 }: {
   remote: Remote
   volume: VolumeInfo | null
@@ -25,6 +26,7 @@ export function MachineSwitcher({
   onSelect: (machineId: string | null) => void
   onPair: () => void
   onManage: () => void
+  onOverview: () => void
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -105,7 +107,7 @@ export function MachineSwitcher({
           </MenuItem>
           <p className="text-mist px-2.5 pt-2.5 pb-1 text-[11px] font-semibold tracking-wide uppercase">Paired machines</p>
           {!remote.configured && <p className="text-coral px-2.5 pb-1 text-xs">This build has no relay address. Set VITE_STOW_RELAY_URL.</p>}
-          {remote.link === 'unreachable' && <p className="text-coral px-2.5 pb-1 text-xs">Stow cannot reach the relay. It keeps trying.</p>}
+          {remote.link === 'unreachable' && <p className="text-coral px-2.5 pb-1 text-xs">Spaera cannot reach the relay. It keeps trying.</p>}
           {!remote.machines ? (
             <div className="px-2.5 py-1.5">
               <Skeleton className="h-4 w-40" />
@@ -129,6 +131,12 @@ export function MachineSwitcher({
             ))
           )}
           <div className="border-line/70 mt-1.5 border-t pt-1.5">
+            {Boolean(remote.machines?.length) && (
+              <MenuAction onClick={() => pick(onOverview)}>
+                <LayoutGrid className="size-4" aria-hidden />
+                All machines…
+              </MenuAction>
+            )}
             <MenuAction onClick={() => pick(onPair)} disabled={remote.link !== 'connected'}>
               <Plus className="size-4" aria-hidden />
               Pair a machine…

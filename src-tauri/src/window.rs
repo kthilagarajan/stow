@@ -33,6 +33,7 @@ pub fn data_dir(_app: &tauri::AppHandle) -> PathBuf {
         std::env::temp_dir().join("stow-demo")
     } else {
         let home = crate::paths::home_dir();
+        // The folder keeps the app's first name, so earlier installs keep their scans and settings.
         PathBuf::from(home).join("Library/Application Support/Stow")
     }
 }

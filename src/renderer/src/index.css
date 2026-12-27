@@ -229,6 +229,10 @@ input[type='checkbox'] {
   width: min(520px, calc(100vw - 32px));
 }
 
+.fleet-dialog {
+  width: min(600px, calc(100vw - 32px));
+}
+
 .trash-dialog::backdrop {
   background: rgb(21 32 51 / 0.42);
 }

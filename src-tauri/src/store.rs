@@ -34,7 +34,7 @@ impl Db {
                     write(&mut store);
                 }
             })
-            .expect("Stow could not start its store thread");
+            .expect("Spaera could not start its store thread");
         Self { store, writes }
     }
 
@@ -263,7 +263,7 @@ impl Store {
     }
 }
 
-// What Stow moved to the Bin stays listed for 30 days, or until the Bin is emptied.
+// What Spaera moved to the Bin stays listed for 30 days, or until the Bin is emptied.
 const MOVED_FOR_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 const MOVED_KEPT: i64 = 200;
 

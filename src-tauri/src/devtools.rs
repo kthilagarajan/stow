@@ -182,7 +182,7 @@ impl DevTools {
 
     pub fn clean(&self, id: &str) -> DevCleanResult {
         let Some(tool) = TOOLS.iter().find(|tool| tool.id == id) else {
-            return DevCleanResult { ok: false, error: Some("Stow does not know that tool.".into()), output: String::new(), tool: None };
+            return DevCleanResult { ok: false, error: Some("Spaera does not know that tool.".into()), output: String::new(), tool: None };
         };
         if !self.cleaning.lock().unwrap_or_else(|poison| poison.into_inner()).insert(tool.id) {
             return DevCleanResult { ok: false, error: Some(format!("{} is already cleaning up.", tool.name)), output: String::new(), tool: None };
@@ -450,7 +450,7 @@ fn iso_days(text: &str) -> Option<i64> {
 }
 
 /// Runtimes `simctl runtime delete --notUsedSinceDays` would remove, and their size. A runtime with no last use
-/// is left out, since Stow cannot tell how old it is.
+/// is left out, since Spaera cannot tell how old it is.
 fn unused_runtimes(output: &str, today: i64, days: i64) -> (usize, u64) {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(output) else { return (0, 0) };
     let Some(runtimes) = value.as_object() else { return (0, 0) };

@@ -26,7 +26,7 @@ function describe(task: ActivityTask): { title: string; detail?: string } {
     case 'update':
       return { title: 'Checking for updates' }
     case 'download':
-      return { title: task.target ? `Downloading Stow ${task.target}` : 'Downloading the update' }
+      return { title: task.target ? `Downloading Spaera ${task.target}` : 'Downloading the update' }
     case 'tools':
       return { title: 'Checking developer tools' }
     case 'tool-clean':

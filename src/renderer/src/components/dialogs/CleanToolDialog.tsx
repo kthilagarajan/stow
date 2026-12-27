@@ -34,7 +34,7 @@ export function CleanToolDialog({ tool, onCancel, onConfirm }: { tool: DevTool |
             Clean up {tool.name}?
           </h2>
           <p className="text-mist mt-3 text-sm leading-relaxed">
-            Stow runs <code className="font-mono text-xs">{tool.command}</code>. {tool.summary}
+            Spaera runs <code className="font-mono text-xs">{tool.command}</code>. {tool.summary}
             {frees}
           </p>
           <p className="text-mist mt-2 text-sm leading-relaxed">{tool.name} deletes these itself. They do not go to the {BIN}, so there is no way back.</p>

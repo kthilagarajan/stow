@@ -41,7 +41,7 @@ export function UpdateDialog({ update, current }: { update: Update; current: str
           ) : !info ? (
             <>
               <h2 id="update-title" className="font-display text-[1.35rem] leading-tight tracking-tight">
-                Stow is up to date
+                Spaera is up to date
               </h2>
               <p className="text-mist mt-2 text-sm leading-relaxed">
                 {current ? `Version ${current} is the latest release.` : 'This is the latest release.'}
@@ -50,10 +50,10 @@ export function UpdateDialog({ update, current }: { update: Update; current: str
           ) : (
             <>
               <h2 id="update-title" className="font-display text-[1.35rem] leading-tight tracking-tight">
-                Stow {info.version} is available
+                Spaera {info.version} is available
               </h2>
               <p className="text-mist mt-2 text-sm leading-relaxed">
-                {current ? `You have ${current}. ` : ''}It downloads from GitHub, then Stow restarts to finish. Your last scan stays.
+                {current ? `You have ${current}. ` : ''}It downloads from GitHub, then Spaera restarts to finish. Your last scan stays.
               </p>
               {info.notes && (
                 <div className="border-line bg-fog/60 mt-4 max-h-44 overflow-auto rounded-xl border p-3 text-xs leading-relaxed whitespace-pre-wrap">
@@ -69,11 +69,11 @@ export function UpdateDialog({ update, current }: { update: Update; current: str
                 </div>
               )}
               {phase === 'ready' && !error && (
-                <p className="fade-in mt-4 text-sm leading-relaxed">The update is ready. Restart Stow to start using {info.version}.</p>
+                <p className="fade-in mt-4 text-sm leading-relaxed">The update is ready. Restart Spaera to start using {info.version}.</p>
               )}
               {phase === 'installing' && (
                 <p className="fade-in mt-4 text-sm leading-relaxed" role="status">
-                  Restarting Stow…
+                  Restarting Spaera…
                 </p>
               )}
               {error && <p className="text-coral mt-3 text-sm leading-relaxed">{error}</p>}

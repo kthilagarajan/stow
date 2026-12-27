@@ -1,4 +1,4 @@
-// The places the agent measures on each system. Like Stow's own catalog, each has a verdict and
+// The places the agent measures on each system. Like Spaera's own catalog, each has a verdict and
 // says whether the place itself, or only what is inside it, may go to the Bin.
 
 import type { Verdict } from '../../src/shared/types'

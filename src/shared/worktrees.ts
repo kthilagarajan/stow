@@ -28,7 +28,7 @@ export function groupWorktrees(worktrees: Worktree[]): WorktreeGroup[] {
   return [...groups.values()].sort((a, b) => Number(a.repo === null) - Number(b.repo === null) || b.bytes - a.bytes)
 }
 
-// What the clean, merged worktrees hold: the part Stow calls safe.
+// What the clean, merged worktrees hold: the part Spaera calls safe.
 export function safeWorktrees(worktrees: Worktree[]): { count: number; bytes: number } {
   const safe = worktrees.filter((worktree) => worktree.removable && worktree.verdict === 'clear')
   return { count: safe.length, bytes: safe.reduce((sum, worktree) => sum + worktree.bytes, 0) }

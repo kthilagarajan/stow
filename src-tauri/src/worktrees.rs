@@ -152,7 +152,7 @@ impl Worktrees {
     /// Removes one worktree the last report listed. Every check runs again first, because the folder may have changed since.
     pub fn remove(&self, path: &str) -> WorktreeResult {
         let Some(listed) = lock(&self.known).get(path).cloned() else {
-            return WorktreeResult::err("Stow did not find that worktree. Check again.");
+            return WorktreeResult::err("Spaera did not find that worktree. Check again.");
         };
         if !lock(&self.removing).insert(path.to_string()) {
             return WorktreeResult::err("That worktree is already being removed.");
@@ -186,11 +186,11 @@ impl Worktrees {
             }
             State::Linked => {
                 let Some(git) = git.as_deref() else { return WorktreeResult::err("Git is not installed.") };
-                let Some(repo) = listed.repo.as_deref() else { return WorktreeResult::err("Stow could not find its repository.") };
+                let Some(repo) = listed.repo.as_deref() else { return WorktreeResult::err("Spaera could not find its repository.") };
                 let fresh = self.repo_worktrees(git, repo).into_iter().find(|entry| key(&entry.path) == key(&listed.path));
                 let Some(fresh) = fresh else { return WorktreeResult::err("Git no longer lists that worktree. Check again.") };
                 if fresh.state != State::Linked || !fresh.removable {
-                    return WorktreeResult::err(format!("{} Stow leaves it where it is.", fresh.summary));
+                    return WorktreeResult::err(format!("{} Spaera leaves it where it is.", fresh.summary));
                 }
                 let moved = match move_to_bin(&fresh.path, &home) {
                     Ok(real) => real,
@@ -357,7 +357,7 @@ struct Facts {
     locked: Option<String>,
 }
 
-/// The verdict, the line the row shows, and whether Stow may remove it. Anything git cannot vouch for stays.
+/// The verdict, the line the row shows, and whether Spaera may remove it. Anything git cannot vouch for stays.
 fn judge(facts: &Facts) -> (&'static str, String, bool) {
     let branch = facts.branch.as_deref();
     match facts.state {
@@ -398,7 +398,7 @@ fn judge(facts: &Facts) -> (&'static str, String, bool) {
 
 fn build(path: &str, repo: Option<String>, head: Option<String>, committed: Option<i64>, facts: &Facts, home: &str) -> Worktree {
     let (verdict, summary, removable) = judge(facts);
-    // Removal moves the folder, so it must be one Stow may move at all.
+    // Removal moves the folder, so it must be one Spaera may move at all.
     let movable = facts.state == State::Missing || guard::may_move(path, home).is_ok();
     Worktree {
         path: path.to_string(),

@@ -2,7 +2,7 @@ function inside(filePath: string, root: string): boolean {
   return filePath === root || filePath.startsWith(root.endsWith('/') ? root : `${root}/`)
 }
 
-// Whether a path is, or sits inside, a folder the person asked Stow to leave alone.
+// Whether a path is, or sits inside, a folder the person asked Spaera to leave alone.
 export function isLeftAlone(filePath: string, leftAlone: readonly string[]): boolean {
   if (!filePath) return false
   return leftAlone.some((root) => inside(filePath, root))

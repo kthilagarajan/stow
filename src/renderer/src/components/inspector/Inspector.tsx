@@ -86,7 +86,7 @@ export function Inspector({
           <h2 className="font-display text-lg tracking-tight">Details</h2>
         </CardHeader>
         <CardContent>
-          <p className="text-mist text-sm leading-relaxed">Select a folder to read why it is on this shelf, and what Stow will do with it.</p>
+          <p className="text-mist text-sm leading-relaxed">Select a folder to read why it is on this shelf, and what Spaera will do with it.</p>
         </CardContent>
       </Card>
     )
@@ -331,13 +331,13 @@ function Actions({
       {holds && trashable && (
         <p className="text-mist bg-fog/80 flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs leading-relaxed">
           <Lock className="size-4 shrink-0" aria-hidden />
-          Something inside is left alone, so Stow won’t move this whole folder. Look inside to move the rest.
+          Something inside is left alone, so Spaera won’t move this whole folder. Look inside to move the rest.
         </p>
       )}
       {leftAlone ? (
         <div className="bg-fog/80 flex items-center gap-2.5 rounded-xl py-1.5 pr-1.5 pl-3">
           <Lock className="text-mist size-4 shrink-0" aria-hidden />
-          <p className="text-mist min-w-0 flex-1 text-xs leading-relaxed">You asked Stow to leave this alone. It won’t offer it, or anything inside, for the {BIN}.</p>
+          <p className="text-mist min-w-0 flex-1 text-xs leading-relaxed">You asked Spaera to leave this alone. It won’t offer it, or anything inside, for the {BIN}.</p>
           <Button variant="ghost" size="sm" onClick={() => alone.set(path, false)}>
             <LockOpen aria-hidden />
             Stop
@@ -346,7 +346,7 @@ function Actions({
       ) : (
         path &&
         (trashable || canOpen) && (
-          <Button variant="ghost" size="sm" className="text-mist hover:text-ink self-start" onClick={() => alone.set(path, true)} title={`Stow will never offer this, or anything inside it, for the ${BIN}`}>
+          <Button variant="ghost" size="sm" className="text-mist hover:text-ink self-start" onClick={() => alone.set(path, true)} title={`Spaera will never offer this, or anything inside it, for the ${BIN}`}>
             <Lock aria-hidden />
             Leave alone
           </Button>

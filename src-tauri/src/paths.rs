@@ -1,4 +1,4 @@
-/// POSIX path helpers matching Node's `path` for the cases Stow uses.
+/// POSIX path helpers matching Node's `path` for the cases Spaera uses.
 
 pub fn home_dir() -> String {
     std::env::var("HOME").unwrap_or_else(|_| "/Users/alex".to_string())

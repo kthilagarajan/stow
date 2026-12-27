@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { useLeftAlone } from '@/hooks/useLeftAlone'
 import { BIN } from '@/lib/bin'
 
-// Settings › Left alone: folders Stow never offers for the Bin.
+// Settings › Left alone: folders Spaera never offers for the Bin.
 export function LeftAloneSettings() {
   const alone = useLeftAlone()
 
@@ -38,7 +38,7 @@ export function LeftAloneSettings() {
         Add a folder…
       </Button>
       <p className="text-mist text-xs leading-relaxed">
-        Stow still measures these, so the storage bar stays true. It just never offers them, or anything inside them, for the {BIN}.
+        Spaera still measures these, so the storage bar stays true. It just never offers them, or anything inside them, for the {BIN}.
       </p>
     </div>
   )

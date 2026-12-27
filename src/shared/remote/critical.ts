@@ -1,4 +1,4 @@
-// Critical-file notes for a paired machine. A Mac uses Stow's own rules (../critical.ts) as they are.
+// Critical-file notes for a paired machine. A Mac uses Spaera's own rules (../critical.ts) as they are.
 // Windows and Linux check their own rules first, then the shared ones that are not about macOS,
 // such as keys, virtual machines, databases, backups and git history.
 

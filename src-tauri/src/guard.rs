@@ -8,7 +8,7 @@ pub struct TrashRecord {
     pub verdict: Verdict,
     pub trashable: bool,
     // Inside a folder the person opened with Go to folder that the scan never measured.
-    // Only these may go to the Bin while Stow still calls them keep.
+    // Only these may go to the Bin while Spaera still calls them keep.
     pub chosen: bool,
 }
 
@@ -91,10 +91,10 @@ pub fn lookup_record(registry: &HashMap<String, TrashRecord>, file_path: &str) -
 
 pub fn trash_decision(real_path: &str, home: &str, record: Option<TrashRecord>) -> Result<(), String> {
     let Some(record) = record else {
-        return Err("Stow did not measure that path.".to_string());
+        return Err("Spaera did not measure that path.".to_string());
     };
     if !record.trashable || record.verdict == Verdict::Mandatory || (record.verdict == Verdict::Keep && !record.chosen) {
-        return Err("Stow will not move this. It is here to keep.".to_string());
+        return Err("Spaera will not move this. It is here to keep.".to_string());
     }
 
     let Some(relative) = relative_to_home(real_path, home) else {
@@ -132,26 +132,26 @@ fn protected(relative: &str) -> Result<(), String> {
     if NEVER_EXACT.contains(&relative)
         || NEVER_PREFIX.iter().any(|fragment| relative == *fragment || relative.starts_with(&format!("{fragment}/")))
     {
-        return Err(if relative.starts_with("/.") { "Stow will not move your keys." } else { "Stow will not move that part of your Library." }.to_string());
+        return Err(if relative.starts_with("/.") { "Spaera will not move your keys." } else { "Spaera will not move that part of your Library." }.to_string());
     }
     if relative.ends_with(".app") || relative.contains(".app/") {
-        return Err("Stow will not uninstall an app.".to_string());
+        return Err("Spaera will not uninstall an app.".to_string());
     }
     if relative.contains(".photoslibrary") {
-        return Err("Stow will not move a photo library.".to_string());
+        return Err("Spaera will not move a photo library.".to_string());
     }
     Ok(())
 }
 
-/// Refuses anything that is, sits inside, or holds a folder the person asked Stow to leave alone. Every form of the path is checked.
+/// Refuses anything that is, sits inside, or holds a folder the person asked Spaera to leave alone. Every form of the path is checked.
 pub fn not_left_alone(forms: &[&str], left_alone: &[String]) -> Result<(), String> {
     let keys: Vec<String> = forms.iter().flat_map(|form| path_keys(form)).collect();
     let roots: Vec<String> = left_alone.iter().flat_map(|root| path_keys(root)).collect();
     if keys.iter().any(|key| roots.iter().any(|root| key == root || key.starts_with(&format!("{root}/")))) {
-        return Err("You asked Stow to leave this alone.".to_string());
+        return Err("You asked Spaera to leave this alone.".to_string());
     }
     if keys.iter().any(|key| roots.iter().any(|root| root.starts_with(&format!("{key}/")))) {
-        return Err("Something inside is left alone, so Stow will not move this whole folder.".to_string());
+        return Err("Something inside is left alone, so Spaera will not move this whole folder.".to_string());
     }
     Ok(())
 }
@@ -212,7 +212,7 @@ mod tests {
         assert!(trash_decision("/Users/alex/Projects/old", HOME, Some(chosen())).is_ok());
         assert_eq!(
             trash_decision("/Users/alex/Projects/old", HOME, Some(TrashRecord { chosen: false, ..chosen() })).unwrap_err(),
-            "Stow will not move this. It is here to keep."
+            "Spaera will not move this. It is here to keep."
         );
         assert_eq!(trash_decision(HOME, HOME, Some(chosen())).unwrap_err(), "That is your home folder.");
         assert_eq!(trash_decision("/Volumes/Backup/old", HOME, Some(chosen())).unwrap_err(), "That folder is outside your home folder.");
@@ -232,10 +232,10 @@ mod tests {
 
     #[test]
     fn refuses_unmeasured_keep_and_mandatory() {
-        assert_eq!(trash_decision("/Users/alex/Library/Caches/npm", HOME, None).unwrap_err(), "Stow did not measure that path.");
+        assert_eq!(trash_decision("/Users/alex/Library/Caches/npm", HOME, None).unwrap_err(), "Spaera did not measure that path.");
         assert_eq!(
             trash_decision("/Users/alex/Documents", HOME, Some(keep())).unwrap_err(),
-            "Stow will not move this. It is here to keep."
+            "Spaera will not move this. It is here to keep."
         );
         assert_eq!(
             trash_decision(
@@ -244,12 +244,12 @@ mod tests {
                 Some(TrashRecord { verdict: Verdict::Clear, trashable: false, chosen: false })
             )
             .unwrap_err(),
-            "Stow will not move this. It is here to keep."
+            "Spaera will not move this. It is here to keep."
         );
         assert_eq!(
             trash_decision("/Users/alex/Library/Keychains", HOME, Some(TrashRecord { verdict: Verdict::Mandatory, trashable: false, chosen: false }))
                 .unwrap_err(),
-            "Stow will not move this. It is here to keep."
+            "Spaera will not move this. It is here to keep."
         );
     }
 
@@ -279,23 +279,23 @@ mod tests {
             "/Users/alex/.gnupg/private-keys-v1.d",
         ] {
             let error = trash_decision(path, HOME, Some(allow(Verdict::Clear))).unwrap_err();
-            assert!(error == "Stow will not move that part of your Library." || error == "Stow will not move your keys.", "{path}");
+            assert!(error == "Spaera will not move that part of your Library." || error == "Spaera will not move your keys.", "{path}");
         }
         assert_eq!(
             trash_decision("/Users/alex/Applications/Notes.app", HOME, Some(allow(Verdict::Optional))).unwrap_err(),
-            "Stow will not uninstall an app."
+            "Spaera will not uninstall an app."
         );
         assert_eq!(
             trash_decision("/Users/alex/Applications/Notes.app/Contents/Info.plist", HOME, Some(allow(Verdict::Clear))).unwrap_err(),
-            "Stow will not uninstall an app."
+            "Spaera will not uninstall an app."
         );
         assert_eq!(
             trash_decision("/Users/alex/Pictures/Library.photoslibrary", HOME, Some(allow(Verdict::Optional))).unwrap_err(),
-            "Stow will not move a photo library."
+            "Spaera will not move a photo library."
         );
         assert_eq!(
             trash_decision("/Users/alex/Pictures/Library.photoslibrary/originals", HOME, Some(allow(Verdict::Clear))).unwrap_err(),
-            "Stow will not move a photo library."
+            "Spaera will not move a photo library."
         );
     }
 

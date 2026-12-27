@@ -25,7 +25,7 @@ export function ListRow({
   title: string
   // A friendlier label shown next to the on-disk name when they differ.
   tag?: string
-  // The person asked Stow to leave this alone.
+  // The person asked Spaera to leave this alone.
   locked?: boolean
   bytes: number
   // Shown instead of the size, for rows macOS gives no size for.

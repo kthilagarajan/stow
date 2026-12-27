@@ -3,27 +3,28 @@ import Shot from '../components/Shot.astro'
 import Base from '../layouts/Base.astro'
 
 const repo = 'https://github.com/kthilagarajan/stow'
+const base = import.meta.env.BASE_URL
 const description =
-  'Stow is a free, open-source macOS app that measures what fills your disk — caches, package stores, Xcode leftovers, simulators, old downloads — and sorts each folder by what you can safely do with it. Everything stays on your Mac.'
+  'Spaera is a free, open-source macOS app that measures what fills your disk — caches, package stores, Xcode leftovers, simulators, old downloads — and sorts each folder by what you can safely do with it. Everything stays on your Mac.'
 
 const shelves = [
-  { name: 'Safe to delete', color: 'bg-coral', body: 'Caches, logs and build leftovers. Apps rebuild them, so Stow can move them to the Bin.' },
+  { name: 'Safe to delete', color: 'bg-coral', body: 'Caches, logs and build leftovers. Apps rebuild them, so Spaera can move them to the Bin.' },
   { name: 'Optional', color: 'bg-amber', body: 'Package stores, SDKs, simulators and installers. Useful, often replaceable. Look first, then clear.' },
-  { name: 'Not mandatory', color: 'bg-kelp', body: 'Your files and apps. The Mac runs without them, so Stow shows the size and leaves them alone.' },
+  { name: 'Not mandatory', color: 'bg-kelp', body: 'Your files and apps. The Mac runs without them, so Spaera shows the size and leaves them alone.' },
   { name: 'Mandatory', color: 'bg-navy', body: 'What your account needs: keychains, preferences, mail. Nothing here can be moved.' }
 ]
 
 const features = [
-  { title: 'The Bin, never delete', body: 'Everything Stow removes goes to the Bin, so you can put it back from Finder. Emptying the Bin is the only permanent step, and Stow asks first.' },
+  { title: 'The Bin, never delete', body: 'Everything Spaera removes goes to the Bin, so you can put it back from Finder. Emptying the Bin is the only permanent step, and Spaera asks first.' },
   { title: 'Real names, real sizes', body: 'Folders appear exactly as they are on disk, hidden ones and all, with when they were modified, created and last opened.' },
   { title: 'Look inside anything', body: 'Open a folder with its arrow to see what fills it, or press ⇧⌘G to go to any path, just like Finder.' },
   { title: 'Pick several at once', body: '⌘-click the folders you are done with and move them to the Bin together. ⌘A selects everything that can go.' },
-  { title: 'Ask before you delete', body: 'Not sure about a folder? Stow writes the question for you and opens it in ChatGPT, Claude, Cursor or Codex.' },
+  { title: 'Ask before you delete', body: 'Not sure about a folder? Spaera writes the question for you and opens it in ChatGPT, Claude, Cursor or Codex.' },
   { title: 'Feels at home on a Mac', body: 'Light and dark mode, a compact view for long lists, and updates offered straight from GitHub releases.' }
 ]
 ---
 
-<Base title="Stow" description={description}>
+<Base title="Spaera" description={description}>
   <main>
     <section class="rise mx-auto max-w-6xl px-5 pt-20 pb-14 text-center">
       <p class="mb-5 inline-block rounded-full border border-line bg-sheet px-3 py-1 text-xs text-mist">
@@ -33,11 +34,11 @@ const features = [
         See what your Mac is holding, and what it can let go
       </h1>
       <p class="mx-auto mt-6 max-w-2xl text-lg text-mist">
-        Stow measures the places that quietly fill a disk and sorts every folder by what you can safely do with it.
+        Spaera measures the places that quietly fill a disk and sorts every folder by what you can safely do with it.
         Clear caches with confidence, and leave your own files where they are.
       </p>
       <div class="mt-9 flex flex-wrap justify-center gap-3">
-        <a class="rounded-xl bg-primary px-5 py-2.5 font-medium text-white shadow-lg shadow-primary/20 hover:opacity-90" href={`${repo}/releases/latest`}
+        <a class="rounded-xl bg-primary px-5 py-2.5 font-medium text-white shadow-lg shadow-primary/20 hover:opacity-90" href={`${base}download/`}
           >Download for Mac</a
         >
         <a class="rounded-xl border border-line bg-sheet px-5 py-2.5 font-medium hover:bg-raised" href={repo}>View on GitHub</a>
@@ -49,14 +50,14 @@ const features = [
         light="overview-light.png"
         dark="overview-dark.png"
         eager
-        alt="Stow showing a storage bar split into Safe to delete, Optional, Not mandatory and Mandatory, a list of folders such as Caches and .npm, and the details for the npm cache"
+        alt="Spaera showing a storage bar split into Safe to delete, Optional, Not mandatory and Mandatory, a list of folders such as Caches and .npm, and the details for the npm cache"
       />
     </section>
 
     <section id="shelves" class="mx-auto max-w-6xl scroll-mt-20 px-5 pt-24" aria-labelledby="shelves-title">
       <h2 id="shelves-title" class="text-3xl font-semibold tracking-tight">Every folder gets a verdict</h2>
       <p class="mt-3 max-w-2xl text-mist">
-        Stow knows where macOS and your tools keep their caches. It puts each place on a shelf, so the question is never
+        Spaera knows where macOS and your tools keep their caches. It puts each place on a shelf, so the question is never
         “what is this?” but “do I still need it?”
       </p>
       <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -80,7 +81,7 @@ const features = [
           pane shows when it was last touched.
         </p>
         <p class="mt-4 text-mist">
-          Folders outside the usual places start as “keep”. Stow only offers the Bin for things it recognises, like
+          Folders outside the usual places start as “keep”. Spaera only offers the Bin for things it recognises, like
           caches, <code class="font-mono text-sm text-ink">node_modules</code> and old installers.
         </p>
       </div>
@@ -106,7 +107,7 @@ const features = [
       <div>
         <h2 id="privacy" class="text-3xl font-semibold tracking-tight">Nothing about your Mac leaves it</h2>
         <p class="mt-4 text-mist">
-          Scanning, sizes and file details stay on your Mac. Stow has no account, no analytics and no server.
+          Scanning, sizes and file details stay on your Mac. Spaera has no account, no analytics and no server.
         </p>
         <p class="mt-4 text-mist">
           Its only network request reads public release information from GitHub, so it can tell you when a new version is
@@ -118,14 +119,14 @@ const features = [
     <section id="install" class="mx-auto max-w-3xl scroll-mt-20 px-5 pt-28 text-center" aria-labelledby="install-title">
       <h2 id="install-title" class="text-3xl font-semibold tracking-tight">Install</h2>
       <p class="mt-4 text-mist">
-        Stow runs on Macs with Apple silicon. Download the <code class="font-mono text-sm text-ink">.dmg</code>,
-        open it, and drag Stow to Applications. It's notarized by Apple, so it opens like any other app.
+        Spaera runs on Macs with Apple silicon. Download the <code class="font-mono text-sm text-ink">.dmg</code>,
+        open it, and drag Spaera to Applications. It's notarized by Apple, so it opens like any other app.
       </p>
       <p class="mt-6 text-sm text-mist">
-        For accurate sizes everywhere, give Stow Full Disk Access in System Settings → Privacy &amp; Security. It works
-        without it, too. After that, Stow offers new versions itself.
+        For accurate sizes everywhere, give Spaera Full Disk Access in System Settings → Privacy &amp; Security. It works
+        without it, too. After that, Spaera offers new versions itself.
       </p>
-      <a class="mt-8 inline-block rounded-xl bg-primary px-5 py-2.5 font-medium text-white hover:opacity-90" href={`${repo}/releases/latest`}
+      <a class="mt-8 inline-block rounded-xl bg-primary px-5 py-2.5 font-medium text-white hover:opacity-90" href={`${base}download/`}
         >Download the latest release</a
       >
     </section>

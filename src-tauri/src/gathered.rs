@@ -40,7 +40,7 @@ pub struct Gather {
     /// Rows smaller than this are left out.
     pub min_bytes: u64,
     /// The finder checked each row itself (a screenshot, a download that never finished), so its label wins over the
-    /// folder that holds it, such as the Desktop, which Stow otherwise keeps.
+    /// folder that holds it, such as the Desktop, which Spaera otherwise keeps.
     pub screened: bool,
 }
 
@@ -55,7 +55,7 @@ pub static GATHERS: &[Gather] = &[
         group: "Developer",
         verdict: Verdict::Optional,
         summary: "Rust, Node and Python versions you are not using by default, and extra copies of Xcode.",
-        detail: "Version managers keep every version you ever installed. Stow keeps the default and the newest of each, and offers the rest. If a project asks for a version you moved, its version manager installs it again. Stow does not remove apps, so an extra copy of Xcode is only listed: drag it to the Bin in Finder.",
+        detail: "Version managers keep every version you ever installed. Spaera keeps the default and the newest of each, and offers the rest. If a project asks for a version you moved, its version manager installs it again. Spaera does not remove apps, so an extra copy of Xcode is only listed: drag it to the Bin in Finder.",
         find: toolchains,
         min_bytes: 10 * MB,
         screened: false,
@@ -66,7 +66,7 @@ pub static GATHERS: &[Gather] = &[
         group: "Developer",
         verdict: Verdict::Clear,
         summary: "Older copies of extensions that VS Code, Cursor and similar editors already updated.",
-        detail: "Editors install an extension's new version beside the old one and do not always remove the old one. Stow only offers a copy when a newer copy of the same extension sits next to it, or when the editor itself marked it for removal. The version in use stays.",
+        detail: "Editors install an extension's new version beside the old one and do not always remove the old one. Spaera only offers a copy when a newer copy of the same extension sits next to it, or when the editor itself marked it for removal. The version in use stays.",
         find: editor_extensions,
         min_bytes: 1,
         screened: false,
@@ -99,7 +99,7 @@ pub static GATHERS: &[Gather] = &[
         group: "Messages and mail",
         verdict: Verdict::Optional,
         summary: "Photos, videos and files that WhatsApp and Telegram saved on this Mac.",
-        detail: "Telegram downloads media again from its cloud when you open a chat. WhatsApp keeps media on your phone, so whatever your phone no longer has is only here. Stow can only see these with Full Disk Access.",
+        detail: "Telegram downloads media again from its cloud when you open a chat. WhatsApp keeps media on your phone, so whatever your phone no longer has is only here. Spaera can only see these with Full Disk Access.",
         find: chat_media,
         min_bytes: MB,
         screened: false,
@@ -121,7 +121,7 @@ pub static GATHERS: &[Gather] = &[
         group: "Downloads",
         verdict: Verdict::Clear,
         summary: "Downloads that stopped part way and were never picked up again.",
-        detail: "Browsers leave a partial file behind when a download fails or you cancel it. Stow only offers ones that have not changed for a day, so a download still running stays. Start the download again if you still want the file.",
+        detail: "Browsers leave a partial file behind when a download fails or you cancel it. Spaera only offers ones that have not changed for a day, so a download still running stays. Start the download again if you still want the file.",
         find: unfinished_downloads,
         min_bytes: 1,
         screened: true,
@@ -351,7 +351,7 @@ fn toolchains(home: &str) -> Vec<Found> {
         found.push(Found::new(path, version, Verdict::Optional, "A Python version pyenv keeps that is not your global version or the newest."));
     }
 
-    // Copies of Xcode beside the one in use. Listed only: Stow never removes apps.
+    // Copies of Xcode beside the one in use. Listed only: Spaera never removes apps.
     let selected = Command::new("/usr/bin/xcode-select")
         .arg("-p")
         .output()
@@ -366,7 +366,7 @@ fn toolchains(home: &str) -> Vec<Found> {
         if selected.starts_with(&format!("{path}/")) {
             continue;
         }
-        let mut copy = Found::new(path, name, Verdict::Optional, "Another copy of Xcode, not the one in use. Stow does not remove apps: drag it to the Bin in Finder if you no longer need it.");
+        let mut copy = Found::new(path, name, Verdict::Optional, "Another copy of Xcode, not the one in use. Spaera does not remove apps: drag it to the Bin in Finder if you no longer need it.");
         copy.trashable = false;
         found.push(copy);
     }
@@ -509,7 +509,7 @@ fn agent_chats(home: &str) -> Vec<Found> {
 pub const WHATSAPP_MEDIA: &str = "Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media";
 pub const TELEGRAM: &str = "Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram";
 
-/// Whether a path, relative to the home folder and starting with `/`, is one of the chat media folders Stow offers.
+/// Whether a path, relative to the home folder and starting with `/`, is one of the chat media folders Spaera offers.
 /// These are the only places inside Group Containers that may go to the Bin.
 pub fn is_chat_media(relative: &str) -> bool {
     let inside = |root: &str| relative == root || relative.starts_with(&format!("{root}/"));
@@ -523,7 +523,7 @@ pub fn is_chat_media(relative: &str) -> bool {
 }
 
 /// macOS asks before an app opens another app's Group Container unless it has Full Disk Access. Safari's folder is
-/// readable only with Full Disk Access, and reading it never asks, so it tells Stow whether looking would.
+/// readable only with Full Disk Access, and reading it never asks, so it tells Spaera whether looking would.
 fn full_disk_access(home: &str) -> bool {
     std::fs::read_dir(paths::join(&[home, "Library/Safari"])).is_ok()
 }

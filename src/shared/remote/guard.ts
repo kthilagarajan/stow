@@ -76,7 +76,7 @@ export function remoteTrashDecision(
   const offer = offers.get(sameMachinePath(filePath, os))
   if (!offer) return { ok: false, error: 'The last scan on this machine did not offer that. Scan again first.' }
   if (!offer.trashable || offer.verdict === 'keep' || offer.verdict === 'mandatory') {
-    return { ok: false, error: 'Stow will not move this. It is here to keep.' }
+    return { ok: false, error: 'Spaera will not move this. It is here to keep.' }
   }
   const relative = relativeToHome(filePath, home, os)
   if (relative === null) return { ok: false, error: 'That is outside the home folder.' }
@@ -84,14 +84,14 @@ export function remoteTrashDecision(
   const lower = relative.toLowerCase()
   const rules = PROTECTED[os]
   if (rules.exact.includes(lower) || rules.prefix.some((prefix) => lower === prefix || lower.startsWith(`${prefix}/`))) {
-    return { ok: false, error: 'Stow will not move that folder.' }
+    return { ok: false, error: 'Spaera will not move that folder.' }
   }
   if (os === 'mac' && (/\.app(\/|$)/.test(lower) || lower.includes('.photoslibrary'))) {
-    return { ok: false, error: 'Stow will not move an app or a photo library.' }
+    return { ok: false, error: 'Spaera will not move an app or a photo library.' }
   }
   const note = remoteCriticalNote(filePath, os)
   if (note?.level === 'critical' && !confirmCritical) {
-    return { ok: false, error: `${note.title}. Confirm it in Stow before it moves.` }
+    return { ok: false, error: `${note.title}. Confirm it in Spaera before it moves.` }
   }
   return { ok: true }
 }

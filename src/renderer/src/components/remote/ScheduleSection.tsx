@@ -88,7 +88,7 @@ export function ScheduleSection({ machine, remote }: { machine: RemoteMachine; r
                 ? 'Right now there is nothing it would move.'
                 : `Right now it would move ${picks.length} ${picks.length === 1 ? 'thing' : 'things'}, ${formatBytes(picks.reduce((sum, pick) => sum + pick.bytes, 0))}.`}
           </p>
-          {!allowed && <p className="text-coral text-xs leading-relaxed">Scheduled cleanup needs Stow Plus. Existing schedules pause until it is renewed.</p>}
+          {!allowed && <p className="text-coral text-xs leading-relaxed">Scheduled cleanup needs Spaera Plus. Existing schedules pause until it is renewed.</p>}
           {changed && (
             <Button size="sm" disabled={!allowed || view.savingCleanup || !machine.online} onClick={() => remote.setSchedule(machine.id, draft)}>
               {view.savingCleanup ? 'Saving…' : draft ? 'Save schedule' : 'Turn off'}

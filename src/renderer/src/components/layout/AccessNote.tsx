@@ -11,7 +11,7 @@ export function AccessNote({ limited }: { limited: number }) {
       <EyeOff className="text-mist size-4 shrink-0" aria-hidden />
       <p className="text-mist min-w-0 flex-1 text-xs leading-relaxed">
         macOS hid files in {limited === 1 ? 'one folder' : `${limited} folders`}, so those sizes may be low. Full Disk Access in
-        System Settings lets Stow see them.
+        System Settings lets Spaera see them.
       </p>
       <Button variant="ghost" size="icon" aria-label="Hide this note" title="Hide this note" onClick={() => setHidden(true)}>
         <X aria-hidden />

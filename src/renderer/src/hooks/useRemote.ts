@@ -40,7 +40,7 @@ export interface Pairing {
 }
 
 const EMPTY: MachineView = { scan: null, scanning: false, moving: [], error: null, cleanup: null, savingCleanup: false }
-const UNREADABLE = 'Stow could not read the answer from this machine. Forget it and pair it again.'
+const UNREADABLE = 'Spaera could not read the answer from this machine. Forget it and pair it again.'
 
 // Splits what the relay lists into machines this Mac trusts (their key was proven with a pairing key
 // it made, or matches the key pinned then) and the rest, which get no requests.
@@ -96,7 +96,7 @@ export function useRemote(active: boolean) {
   const [machines, setMachines] = useState<RemoteMachine[] | null>(null)
   const [unverified, setUnverified] = useState<RemoteMachine[]>([])
   const [plan, setPlan] = useState<Plan | null>(null)
-  // The last refusal of a licence key or trial, shown beside the Stow Plus controls until the next try.
+  // The last refusal of a licence key or trial, shown beside the Spaera Plus controls until the next try.
   const [planError, setPlanError] = useState<string | null>(null)
   const [planBusy, setPlanBusy] = useState(false)
   const [pairing, setPairing] = useState<Pairing | null>(null)
@@ -114,7 +114,7 @@ export function useRemote(active: boolean) {
     let cancelled = false
     loadVault()
       .then((loaded) => !cancelled && setVault(loaded))
-      .catch((error: Error) => !cancelled && setNotice(error.message || 'Stow could not read its Machines keys from the Keychain.'))
+      .catch((error: Error) => !cancelled && setNotice(error.message || 'Spaera could not read its Machines keys from the Keychain.'))
     return () => {
       cancelled = true
     }
@@ -264,10 +264,10 @@ export function useRemote(active: boolean) {
     async (id: string, machineId: string, op: RemoteOp): Promise<string | null> => {
       const machine = machinesRef.current.find((entry) => entry.id === machineId)
       const key = machine ? keyFor(machine) : null
-      if (!key) return 'Stow does not trust this machine’s key. Forget it and pair it again.'
+      if (!key) return 'Spaera does not trust this machine’s key. Forget it and pair it again.'
       const body: SealedRequest = { op, at: Date.now() }
       const sealed = await seal(await key, 'request', id, body)
-      return send({ type: 'request', id, machineId, kind: op.op, sealed }) ? null : 'Stow is not connected to the relay.'
+      return send({ type: 'request', id, machineId, kind: op.op, sealed }) ? null : 'Spaera is not connected to the relay.'
     },
     [keyFor, send]
   )
@@ -350,7 +350,7 @@ export function useRemote(active: boolean) {
     machines,
     // Machines the relay lists whose key this Mac could not check. They get no requests.
     unverified,
-    // Stow Plus for this Mac, as the relay sees it. Null until the relay says.
+    // Spaera Plus for this Mac, as the relay sees it. Null until the relay says.
     plan,
     planError,
     planBusy,

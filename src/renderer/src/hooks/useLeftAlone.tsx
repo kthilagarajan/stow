@@ -12,7 +12,7 @@ interface LeftAlone {
 
 const Context = createContext<LeftAlone>({ paths: [], has: () => false, blocks: () => false, set: () => {} })
 
-// Folders Stow never offers for the Bin. Rust keeps the list and refuses moves inside it; the window hides the offer.
+// Folders Spaera never offers for the Bin. Rust keeps the list and refuses moves inside it; the window hides the offer.
 export function LeftAloneProvider({ children }: { children: ReactNode }) {
   const [paths, setPaths] = useState<string[]>([])
 

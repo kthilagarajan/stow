@@ -1,5 +1,5 @@
-// Stow Plus: what this Mac's account may do with other machines. Stow on one Mac is free and needs no
-// account; pairing and cleaning other machines is Stow Plus, with a trial. The relay works this out
+// Spaera Plus: what this Mac's account may do with other machines. Spaera on one Mac is free and needs no
+// account; pairing and cleaning other machines is Spaera Plus, with a trial. The relay works this out
 // and enforces it, and sends it to the app to show.
 
 export const PLUS_MACHINES = 5
@@ -35,7 +35,7 @@ export interface Plan {
 
 export interface PlanInput {
   now: number
-  // When billing is off (a relay you host yourself), every account has Stow Plus.
+  // When billing is off (a relay you host yourself), every account has Spaera Plus.
   billing: boolean
   trialEndsAt: number | null
   licence: LicenceFacts | null
@@ -67,8 +67,8 @@ export function refusal(plan: Plan, action: 'pair' | 'scan' | 'clean', paired = 
   if (action === 'pair' && canPair(plan, paired)) return null
   if (action === 'scan' && canScan(plan)) return null
   if (action === 'clean' && canClean(plan)) return null
-  if (plan.tier === 'free') return 'Managing other machines is part of Stow Plus. Start a free trial in Settings › Machines.'
-  if (plan.state === 'grace') return 'Stow Plus has ended, so machines can be scanned but not cleaned. Renew it in Settings › Machines.'
-  if (plan.state === 'ended') return 'Stow Plus has ended. Renew it in Settings › Machines to manage your machines again.'
-  return `Stow Plus pairs up to ${plan.machineLimit} machines. Forget one first.`
+  if (plan.tier === 'free') return 'Managing other machines is part of Spaera Plus. Start a free trial in Settings › Machines.'
+  if (plan.state === 'grace') return 'Spaera Plus has ended, so machines can be scanned but not cleaned. Renew it in Settings › Machines.'
+  if (plan.state === 'ended') return 'Spaera Plus has ended. Renew it in Settings › Machines to manage your machines again.'
+  return `Spaera Plus pairs up to ${plan.machineLimit} machines. Forget one first.`
 }

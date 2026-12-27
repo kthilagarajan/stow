@@ -1,7 +1,7 @@
 name: Website and relay
 
 # Builds site/ (Astro) and deploys it with the relay in relay/ as one Cloudflare Worker on
-# https://stow.manymagic.com: the relay under /v1/, installers under /download/ (R2), the site for
+# https://spaera.manymagic.com: the relay under /v1/, installers under /download/ (R2), the site for
 # the rest. Needs the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets. The old GitHub Pages
 # address only redirects there.
 on:

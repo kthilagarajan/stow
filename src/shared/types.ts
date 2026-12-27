@@ -17,7 +17,7 @@ export interface SavedFolderEntry {
   sized: boolean
 }
 
-// A folder Stow has listed, including sizes that are still arriving. Stored so leaving the folder does not throw the work away.
+// A folder Spaera has listed, including sizes that are still arriving. Stored so leaving the folder does not throw the work away.
 export interface SavedFolder {
   path: string
   bytes: number
@@ -65,9 +65,9 @@ export interface ScanEvent {
 export interface TrashResult {
   ok: boolean
   error?: string
-  // Size Stow had measured for what moved, when it knew one.
+  // Size Spaera had measured for what moved, when it knew one.
   bytes?: number
-  // Ids in Stow's list of what it moved, for Put back.
+  // Ids in Spaera's list of what it moved, for Put back.
   moved?: number[]
 }
 
@@ -84,11 +84,11 @@ export interface TrashBatchResult {
   error?: string
   // Measured sizes of the paths that actually moved. Paths inside one of them are left out.
   sizes?: Record<string, number>
-  // Ids in Stow's list of what it moved, for Put back. Things Finder gave no place for are left out.
+  // Ids in Spaera's list of what it moved, for Put back. Things Finder gave no place for are left out.
   moved?: number[]
 }
 
-// Something Stow moved to the Bin, listed until the Bin is emptied or 30 days pass.
+// Something Spaera moved to the Bin, listed until the Bin is emptied or 30 days pass.
 export interface MovedItem {
   id: number
   // Where it was, as it is on disk.
@@ -98,7 +98,7 @@ export interface MovedItem {
   movedAt: number
 }
 
-// One part of what macOS calls System Data. Stow explains these and moves none of them.
+// One part of what macOS calls System Data. Spaera explains these and moves none of them.
 export interface SystemPart {
   id: string
   title: string
@@ -255,7 +255,7 @@ export interface ActivityTask {
 
 export type DevToolId = 'docker' | 'npm' | 'pnpm' | 'yarn' | 'homebrew' | 'pip' | 'go' | 'simulators'
 
-// A developer tool that can clean up after itself. Stow runs only the fixed `command` for each one.
+// A developer tool that can clean up after itself. Spaera runs only the fixed `command` for each one.
 export interface DevTool {
   id: DevToolId
   name: string
@@ -315,7 +315,7 @@ export interface Worktree {
   committed: number | null
   verdict: Verdict
   summary: string
-  // Rust decided Stow may remove it. Checked again when it is asked to.
+  // Rust decided Spaera may remove it. Checked again when it is asked to.
   removable: boolean
 }
 
@@ -351,13 +351,13 @@ export interface StowApi {
   info: (filePath: string) => Promise<ItemInfo | null>
   setTheme: (choice: ThemeChoice) => Promise<void>
   checkUpdate: () => Promise<UpdateInfo | null>
-  // Downloads, checks and unpacks the update; installUpdate then swaps it in and restarts Stow.
+  // Downloads, checks and unpacks the update; installUpdate then swaps it in and restarts Spaera.
   downloadUpdate: () => Promise<UpdateResult>
   installUpdate: () => Promise<UpdateResult>
   openReleasePage: () => Promise<void>
-  // Opens the help page on Stow's website in the default browser.
+  // Opens the help page on Spaera's website in the default browser.
   openHelp: () => Promise<void>
-  // Machines: opens the Stow Plus page (prices and checkout) on the website.
+  // Machines: opens the Spaera Plus page (prices and checkout) on the website.
   openPlus: () => Promise<void>
   onUpdateProgress: (listener: (progress: UpdateProgress) => void) => () => void
   // The app menu's Check for Updates… item.
@@ -375,10 +375,10 @@ export interface StowApi {
   // Moves a clean worktree's folder to the Bin and runs git worktree prune; for a missing one, only the prune.
   removeWorktree: (path: string) => Promise<WorktreeResult>
   revealWorktree: (path: string) => Promise<void>
-  // What Stow moved to the Bin and can still put back, newest first.
+  // What Spaera moved to the Bin and can still put back, newest first.
   moved: () => Promise<MovedItem[]>
   putBack: (ids: number[]) => Promise<PutBackResult>
-  // Folders Stow never offers for the Bin, with everything inside them.
+  // Folders Spaera never offers for the Bin, with everything inside them.
   leftAlone: () => Promise<string[]>
   setLeftAlone: (path: string, alone: boolean) => Promise<string[]>
   menuBar: () => Promise<MenuBarPrefs>

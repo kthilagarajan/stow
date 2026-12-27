@@ -23,26 +23,26 @@ function daysLeft(until: number): string {
 export function planWords(plan: Plan): { title: string; line: string; warn: boolean } {
   if (plan.tier === 'free') {
     return {
-      title: 'Stow Plus',
-      line: `Stow is free on this Mac. Stow Plus lets you pair up to ${PLUS_MACHINES} other Macs, Windows PCs or Linux machines and clean them from here.`,
+      title: 'Spaera Plus',
+      line: `Spaera is free on this Mac. Spaera Plus lets you pair up to ${PLUS_MACHINES} other Macs, Windows PCs or Linux machines and clean them from here.`,
       warn: false
     }
   }
   if (plan.state === 'active' && plan.tier === 'trial' && plan.until) {
-    return { title: `Stow Plus trial · ${daysLeft(plan.until)}`, line: `Ends on ${day(plan.until)}. Buy Stow Plus to keep your machines.`, warn: false }
+    return { title: `Spaera Plus trial · ${daysLeft(plan.until)}`, line: `Ends on ${day(plan.until)}. Buy Spaera Plus to keep your machines.`, warn: false }
   }
   if (plan.state === 'active') {
     const hint = plan.licence ? ` · key ending ${plan.licence.hint}` : ''
-    return { title: 'Stow Plus', line: `Up to ${plan.machineLimit} machines${hint}. Thank you for supporting Stow.`, warn: false }
+    return { title: 'Spaera Plus', line: `Up to ${plan.machineLimit} machines${hint}. Thank you for supporting Spaera.`, warn: false }
   }
-  const what = plan.licence?.status === 'moved' ? 'Your licence is now used on another Mac' : plan.tier === 'trial' ? 'The trial has ended' : 'Stow Plus has ended'
+  const what = plan.licence?.status === 'moved' ? 'Your licence is now used on another Mac' : plan.tier === 'trial' ? 'The trial has ended' : 'Spaera Plus has ended'
   if (plan.state === 'grace' && plan.until) {
     return { title: what, line: `Your machines can be scanned until ${day(plan.until)}, but not cleaned. Nothing on them was changed.`, warn: true }
   }
   return { title: what, line: 'Your machines stay paired, and nothing on them was changed. Renew to scan and clean them again.', warn: true }
 }
 
-// Settings › Machines: Stow Plus, with the trial, buying, and adding or removing a licence key.
+// Settings › Machines: Spaera Plus, with the trial, buying, and adding or removing a licence key.
 export function PlusPanel({ remote }: { remote: Remote }) {
   const [entering, setEntering] = useState(false)
   const [key, setKey] = useState('')
@@ -66,7 +66,7 @@ export function PlusPanel({ remote }: { remote: Remote }) {
         <ul className="text-mist mt-2 list-disc space-y-0.5 pl-5 text-xs leading-relaxed">
           <li>Every machine’s free space and what is safe to delete, in one place</li>
           <li>Scan and clean each one, always to its own Bin</li>
-          <li>Messages between Stow and each machine are sealed end to end</li>
+          <li>Messages between Spaera and each machine are sealed end to end</li>
         </ul>
       )}
       {!owned && (
@@ -81,7 +81,7 @@ export function PlusPanel({ remote }: { remote: Remote }) {
             onClick={() => void window.stow?.openPlus()}
             className={buttonVariants({ variant: plan.trialAvailable ? 'outline' : 'default', size: 'sm' })}
           >
-            {plan.tier === 'free' || plan.tier === 'trial' ? 'Buy Stow Plus' : 'Renew Stow Plus'}
+            {plan.tier === 'free' || plan.tier === 'trial' ? 'Buy Spaera Plus' : 'Renew Spaera Plus'}
           </button>
           {!entering && (
             <button type="button" onClick={() => setEntering(true)} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>

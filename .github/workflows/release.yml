@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       relay:
-        description: 'Which Stow Plus to build against: production, or test (Dodo test mode, stow-test.manymagic.com)'
+        description: 'Which Spaera Plus to build against: production, or test (Dodo test mode, stow-test.manymagic.com)'
         type: choice
         options: [production, test]
         default: production
@@ -51,11 +51,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
     needs: check
     runs-on: macos-latest
-    # Machines and Stow Plus are on in builds people download, talking to the relay at stow.manymagic.com.
+    # Machines and Spaera Plus are on in builds people download, talking to the relay at spaera.manymagic.com.
     # A manual run with relay=test builds against the test relay instead; it is never published.
     env:
       VITE_STOW_REMOTE: '1'
-      VITE_STOW_RELAY_URL: ${{ inputs.relay == 'test' && 'https://stow-test.manymagic.com' || 'https://stow.manymagic.com' }}
+      VITE_STOW_RELAY_URL: ${{ inputs.relay == 'test' && 'https://stow-test.manymagic.com' || 'https://spaera.manymagic.com' }}
       VITE_STOW_TEST: ${{ inputs.relay == 'test' && '1' || '' }}
       STOW_PLUS_URL: ${{ inputs.relay == 'test' && 'https://stow-test.manymagic.com/plus/' || '' }}
     steps:
@@ -118,11 +118,11 @@ jobs:
           CI: true
       # An unsealed bundle makes macOS call the downloaded app damaged.
       - name: Check the app signature
-        run: codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Stow.app
+        run: codesign --verify --deep --strict --verbose=2 src-tauri/target/release/bundle/macos/Spaera.app
       - name: Check Developer ID signature and notarization
         if: steps.macsign.outputs.signed == 'true'
         run: |
-          app=src-tauri/target/release/bundle/macos/Stow.app
+          app=src-tauri/target/release/bundle/macos/Spaera.app
           codesign -dv "$app" 2>&1 | grep -q 'TeamIdentifier=${{ secrets.APPLE_TEAM_ID }}'
           xcrun stapler validate "$app"
           spctl --assess --type execute -vv "$app" 2>&1 | tee /dev/stderr | grep -q 'source=Notarized Developer ID'
@@ -146,10 +146,10 @@ jobs:
         run: |
           version=$(node -p "require('./package.json').version")
           arch=$(uname -m | sed 's/^arm64$/aarch64/')
-          ditto -c -k --keepParent src-tauri/target/release/bundle/macos/Stow.app "src-tauri/target/release/bundle/dmg/Stow_${version}_${arch}.app.zip"
+          ditto -c -k --keepParent src-tauri/target/release/bundle/macos/Spaera.app "src-tauri/target/release/bundle/dmg/Spaera_${version}_${arch}.app.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.relay == 'test' && 'Stow-mac-test' || 'Stow-mac' }}
+          name: ${{ inputs.relay == 'test' && 'Spaera-mac-test' || 'Spaera-mac' }}
           path: |
             src-tauri/target/release/bundle/dmg/*.dmg
             src-tauri/target/release/bundle/dmg/*.app.zip
@@ -164,7 +164,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Stow-mac
+          name: Spaera-mac
           path: release
       - uses: actions/checkout@v4
         with:
@@ -179,22 +179,22 @@ jobs:
         run: |
           notes="src/release-notes/$GITHUB_REF_NAME.md"
           if [ -f "$notes" ]; then
-            gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Stow $GITHUB_REF_NAME" --notes-file "$notes"
+            gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Spaera $GITHUB_REF_NAME" --notes-file "$notes"
           else
-            gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Stow $GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "Spaera $GITHUB_REF_NAME" --generate-notes
           fi
       # The website's Download button reads the stow-releases bucket: each version under v<version>/,
       # then latest.json, which /download/ follows. Existing installs keep updating from the GitHub release.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Upload the installers to stow.manymagic.com
+      - name: Upload the installers to spaera.manymagic.com
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::warning::Cloudflare secrets are missing; the installers were not uploaded to stow.manymagic.com."
+            echo "::warning::Cloudflare secrets are missing; the installers were not uploaded to spaera.manymagic.com."
             exit 0
           fi
           version="${GITHUB_REF_NAME#v}"

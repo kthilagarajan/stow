@@ -45,7 +45,7 @@ export function AppHeader({
         <span data-tauri-drag-region aria-hidden className="bg-line/80 mr-1.5 h-5 w-px" />
         <img data-tauri-drag-region src={mark} alt="" width={28} height={28} draggable={false} className="size-7" />
         <div data-tauri-drag-region className="flex min-w-0 items-baseline gap-2">
-          <p data-tauri-drag-region className="font-display text-[17px] leading-none font-semibold tracking-tight">Stow</p>
+          <p data-tauri-drag-region className="font-display text-[17px] leading-none font-semibold tracking-tight">Spaera</p>
           <p data-tauri-drag-region className="text-mist truncate text-xs leading-none compact:hidden">What can go, and what stays</p>
         </div>
       </div>
@@ -58,7 +58,7 @@ export function AppHeader({
                 {update.downloading ? 'Downloading…' : update.ready ? 'Restart to update' : 'Update'}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Stow {update.version} is available</TooltipContent>
+            <TooltipContent>Spaera {update.version} is available</TooltipContent>
           </Tooltip>
         )}
         {switcher ?? (

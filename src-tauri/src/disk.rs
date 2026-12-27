@@ -31,7 +31,7 @@ fn build_pool(name: &'static str, threads: usize) -> ThreadPool {
         .num_threads(threads)
         .thread_name(move |index| format!("{name}-{index}"))
         .build()
-        .expect("Stow could not start its disk threads")
+        .expect("Spaera could not start its disk threads")
 }
 
 /// Bytes, and the newest modification time seen, in milliseconds since 1970.

@@ -1,5 +1,5 @@
 #[cfg(not(target_os = "macos"))]
-compile_error!("Stow runs on macOS.");
+compile_error!("Spaera runs on macOS.");
 
 mod activity;
 mod assistant;
@@ -64,7 +64,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             menubar::show_main(app);
         }))
-        // With the menu bar item on, closing the window keeps Stow running there. Open Stow or the Dock icon brings it back.
+        // With the menu bar item on, closing the window keeps Spaera running there. Open Spaera or the Dock icon brings it back.
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let kept = window.app_handle().try_state::<AppState>().is_some_and(|state| state.menubar.prefs().shown);
@@ -163,7 +163,7 @@ pub fn run() {
             commands::set_remote_vault,
         ])
         .build(tauri::generate_context!())
-        .expect("error while running Stow")
+        .expect("error while running Spaera")
         .run(|app, event| {
             if let RunEvent::Reopen { .. } = event {
                 menubar::show_main(app);

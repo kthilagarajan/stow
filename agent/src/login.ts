@@ -15,8 +15,8 @@ import { homedir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { configDir } from './config'
 
-export const LAUNCHD_LABEL = 'com.webtkdev.stow.agent'
-const SYSTEMD_UNIT = 'stow-agent.service'
+export const LAUNCHD_LABEL = 'com.webtkdev.spaera.agent'
+const SYSTEMD_UNIT = 'spaera-agent.service'
 
 export type LoginKind = 'launchd' | 'systemd' | 'startup'
 
@@ -45,7 +45,7 @@ function quiet(command: string, args: string[]): boolean {
 }
 
 export function bundlePath(): string {
-  return join(configDir(), 'stow-agent.mjs')
+  return join(configDir(), 'spaera-agent.mjs')
 }
 
 // Copies the running agent next to its config. Only a built agent (one .mjs file) can be copied.
@@ -94,7 +94,7 @@ const unitQuote = (value: string) => `"${value.replace(/\\/g, '\\\\').replace(/"
 
 export function systemdUnit(program: string[]): string {
   return `[Unit]
-Description=Stow agent: lets Stow on another computer scan and clean this one
+Description=Spaera agent: lets Spaera on another computer scan and clean this one
 After=network-online.target
 Wants=network-online.target
 
@@ -111,7 +111,7 @@ WantedBy=default.target
 // VBScript doubles quotes inside a string. Window style 0 keeps the console hidden.
 export function startupScript(program: string[]): string {
   const command = program.map((arg) => `""${arg.replace(/"/g, '""""')}""`).join(' ')
-  return `' Starts the Stow agent at login. Remove it with: npx stow-agent unpair\r\nCreateObject("WScript.Shell").Run "${command}", 0, False\r\n`
+  return `' Starts the Spaera agent at login. Remove it with: npx spaera-agent unpair\r\nCreateObject("WScript.Shell").Run "${command}", 0, False\r\n`
 }
 
 function launchd(): LoginItem {
@@ -174,7 +174,7 @@ function systemd(): LoginItem {
 
 function startupFolder(env = process.env): LoginItem {
   const dir = join(env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup')
-  const path = join(dir, 'Stow agent.vbs')
+  const path = join(dir, 'Spaera agent.vbs')
   // Starting and stopping go through the pid file, like an agent started by hand.
   return {
     kind: 'startup',

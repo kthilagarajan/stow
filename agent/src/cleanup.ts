@@ -1,6 +1,6 @@
-// Scheduled cleanup on this machine: the rule Stow set, and a record of recent runs. A run scans,
+// Scheduled cleanup on this machine: the rule Spaera set, and a record of recent runs. A run scans,
 // takes only what `scheduledPicks` allows, and moves each thing through the same guard as a request
-// from Stow, to this machine's Bin.
+// from Spaera, to this machine's Bin.
 
 import { readFile, writeFile } from 'node:fs/promises'
 import { statfs } from 'node:fs/promises'

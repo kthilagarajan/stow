@@ -107,7 +107,7 @@ export function MachineSwitcher({
           </MenuItem>
           <p className="text-mist px-2.5 pt-2.5 pb-1 text-[11px] font-semibold tracking-wide uppercase">Paired machines</p>
           {!remote.configured && <p className="text-coral px-2.5 pb-1 text-xs">This build has no relay address. Set VITE_STOW_RELAY_URL.</p>}
-          {remote.link === 'unreachable' && <p className="text-coral px-2.5 pb-1 text-xs">Stow cannot reach the relay. It keeps trying.</p>}
+          {remote.link === 'unreachable' && <p className="text-coral px-2.5 pb-1 text-xs">Spaera cannot reach the relay. It keeps trying.</p>}
           {!remote.machines ? (
             <div className="px-2.5 py-1.5">
               <Skeleton className="h-4 w-40" />

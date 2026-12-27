@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/common/Skeletons'
 import { BIN } from '@/lib/bin'
 import { formatBytes, formatDate } from '@/lib/format'
 
-// Settings › Recently moved: what Stow moved to the Bin, with Put back for each one.
+// Settings › Recently moved: what Spaera moved to the Bin, with Put back for each one.
 export function RecentlyMoved({
   items,
   putting,
@@ -30,7 +30,7 @@ export function RecentlyMoved({
     setNotice(null)
     const result = await onPutBack([item.id])
     if (result.restored.length > 0) setNotice({ text: `${item.name} is back where it was. Scan again to see it on its shelf.`, error: false })
-    else setNotice({ text: result.error ?? `Stow couldn’t put ${item.name} back.`, error: true })
+    else setNotice({ text: result.error ?? `Spaera couldn’t put ${item.name} back.`, error: true })
   }
 
   if (!items) {
@@ -56,7 +56,7 @@ export function RecentlyMoved({
       )}
       {items.length === 0 ? (
         <p className="border-line/70 text-mist rounded-2xl border border-dashed px-4 py-6 text-center text-sm leading-relaxed">
-          Nothing yet. When Stow moves something to the {BIN}, it is listed here until you empty the {BIN}.
+          Nothing yet. When Spaera moves something to the {BIN}, it is listed here until you empty the {BIN}.
         </p>
       ) : (
         <ul className="border-line/70 bg-raised/40 divide-line/70 max-h-[340px] divide-y overflow-y-auto rounded-2xl border">

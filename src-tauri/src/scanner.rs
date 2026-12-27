@@ -103,7 +103,7 @@ struct Inner {
     removed: HashSet<String>,
     home: String,
     listing_tokens: HashMap<String, u64>,
-    // Folders the person asked Stow never to offer for the Bin, with everything inside them.
+    // Folders the person asked Spaera never to offer for the Bin, with everything inside them.
     left_alone: Vec<String>,
 }
 
@@ -136,7 +136,7 @@ fn empty_trash_failure(code: Option<i32>) -> TrashResult {
         // The person cancelled, so there is nothing to tell them.
         Some(-128) => TrashResult { ok: false, error: None, bytes: None, moved: None },
         Some(-1743) => TrashResult::err(
-            "Stow isn't allowed to control Finder, so nothing was deleted. Allow it in System Settings, Privacy & Security, Automation, then try again.",
+            "Spaera isn't allowed to control Finder, so nothing was deleted. Allow it in System Settings, Privacy & Security, Automation, then try again.",
         ),
         _ => TrashResult::err("Finder couldn't empty it, so nothing was deleted."),
     }
@@ -421,7 +421,7 @@ impl Scanner {
         self.shared.db.write(move |store| store.persist_trash(&moved));
     }
 
-    // Notes where Finder put each thing, so it can be put back from Stow. Things Finder gave no place for stay in the Bin as usual.
+    // Notes where Finder put each thing, so it can be put back from Spaera. Things Finder gave no place for stay in the Bin as usual.
     fn remember_moved(&self, places: &[(&Approved, Option<String>)]) -> Vec<i64> {
         let at = now_ms();
         let items: Vec<MovedItem> = places
@@ -439,7 +439,7 @@ impl Scanner {
         ids
     }
 
-    /// Puts things Stow moved back where they were. Only ids from Stow's own list are accepted, and each one is checked again.
+    /// Puts things Spaera moved back where they were. Only ids from Spaera's own list are accepted, and each one is checked again.
     pub async fn put_back(&self, ids: Vec<i64>) -> PutBackResult {
         let _busy = self.shared.activity.begin("put-back", None);
         let home = lock(&self.shared.inner).home.clone();
@@ -451,7 +451,7 @@ impl Scanner {
             let mut error = None;
             for id in ids {
                 let Some(item) = listed.iter().find(|item| item.id == id) else {
-                    error.get_or_insert("Stow no longer has that in its list.".to_string());
+                    error.get_or_insert("Spaera no longer has that in its list.".to_string());
                     continue;
                 };
                 let exists = |path: &str| std::fs::symlink_metadata(path).is_ok();
@@ -478,7 +478,7 @@ impl Scanner {
         })
         .await;
         let Ok((restored, done, error)) = result else {
-            return PutBackResult { restored: Vec::new(), error: Some("Stow couldn't put it back.".to_string()) };
+            return PutBackResult { restored: Vec::new(), error: Some("Spaera couldn't put it back.".to_string()) };
         };
         if !done.is_empty() {
             self.shared.db.write(move |store| store.forget_moved(&done));
@@ -643,7 +643,7 @@ impl Scanner {
 
     pub async fn open_folder(&self, file_path: &str) -> FolderResult {
         if !guard::valid_path(file_path) {
-            return FolderResult::err("That path is not one Stow measured.");
+            return FolderResult::err("That path is not one Spaera measured.");
         }
         self.hydrated().await;
         let probe = file_path.to_string();
@@ -662,7 +662,7 @@ impl Scanner {
         let (class, saved, known) = {
             let mut inner = lock(&self.shared.inner);
             let Some(owned) = owner(&inner, &real) else {
-                return FolderResult::err("Stow has not measured that folder yet.");
+                return FolderResult::err("Spaera has not measured that folder yet.");
             };
             if !directory {
                 return FolderResult::err("That is a file. Reveal it in Finder to open it.");
@@ -687,7 +687,7 @@ impl Scanner {
         };
         let folder = real.clone();
         let Some(mut preview) = tokio::task::spawn_blocking(move || preview_entries(&folder)).await.ok().flatten() else {
-            return FolderResult::err("Stow could not read that folder.");
+            return FolderResult::err("Spaera could not read that folder.");
         };
         if generation != self.shared.generation.load(Ordering::SeqCst) {
             return FolderResult::err("The scan started again. Open the folder once it finishes.");
@@ -1458,7 +1458,7 @@ async fn measure_root(shared: Arc<Shared>, spec: RootSpec, generation: u64) -> O
     let children = entries.iter().filter(|entry| entry.bytes >= 1_000_000).take(PREVIEW_CHILDREN).map(|entry| child_of(&spec, entry, &parent)).collect();
     let mut detail = spec.detail.clone();
     if timed_out {
-        detail.push_str(" Stow stopped measuring this folder so the rest of the scan could finish. The size may be low.");
+        detail.push_str(" Spaera stopped measuring this folder so the rest of the scan could finish. The size may be low.");
     } else if limited {
         detail.push_str(" macOS hid some files here, so this size may be low.");
     }
@@ -1648,7 +1648,7 @@ async fn find_leftovers(shared: Arc<Shared>, generation: u64) -> Option<StorageI
         verdict: Verdict::Optional,
         group: "Apps".to_string(),
         summary: "Library folders named after apps that are no longer on this Mac.".to_string(),
-        detail: "Apps leave data, caches and saved windows behind when you drag them to the Bin. Stow found no installed app, and no other app from the same maker, that uses these names. If you still use the app from somewhere Spotlight cannot see, keep its folder. Everything goes to the Bin, so you can put it back.".to_string(),
+        detail: "Apps leave data, caches and saved windows behind when you drag them to the Bin. Spaera found no installed app, and no other app from the same maker, that uses these names. If you still use the app from somewhere Spotlight cannot see, keep its folder. Everything goes to the Bin, so you can put it back.".to_string(),
         children,
         trashable: false,
         lift_from_parent: true,

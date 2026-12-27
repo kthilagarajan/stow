@@ -2,7 +2,7 @@
 @import '@fontsource-variable/geist-mono';
 @import 'tailwindcss';
 
-/* Stow's own palette: the same tokens the app uses, light first, dark under the media query. */
+/* Spaera's own palette: the same tokens the app uses, light first, dark under the media query. */
 @theme {
   --color-fog: var(--fog);
   --color-sheet: var(--sheet);

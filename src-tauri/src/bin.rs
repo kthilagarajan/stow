@@ -47,7 +47,7 @@ const PUT_BACK_SCRIPT: &str = r#"on run argv
   return "ok"
 end run"#;
 
-/// Something Stow moved to the Bin, and where it went.
+/// Something Spaera moved to the Bin, and where it went.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MovedItem {
@@ -99,7 +99,7 @@ pub fn landed(stdout: &str, count: usize) -> Vec<Option<String>> {
 pub fn may_put_back(item: &MovedItem, home: &str, exists: impl Fn(&str) -> bool, is_dir: impl Fn(&str) -> bool) -> Result<(), String> {
     let in_bin = guard::home_forms(home).iter().any(|root| item.bin.starts_with(&format!("{root}/.Trash/")));
     if !in_bin || item.bin.contains("/../") {
-        return Err("Stow only puts back what it moved to your Bin.".to_string());
+        return Err("Spaera only puts back what it moved to your Bin.".to_string());
     }
     guard::may_move(&item.path, home)?;
     if exists(&item.path) {
@@ -128,7 +128,7 @@ pub fn put_back_with_finder(item: &MovedItem) -> PutBack {
         "ok" => PutBack::Done,
         "gone" => PutBack::Gone,
         "no-folder" => PutBack::Failed(format!("The folder {} came from is gone.", item.name)),
-        "error -1743" => PutBack::Failed("Stow isn't allowed to control Finder. Allow it in System Settings, Privacy & Security, Automation.".to_string()),
+        "error -1743" => PutBack::Failed("Spaera isn't allowed to control Finder. Allow it in System Settings, Privacy & Security, Automation.".to_string()),
         _ => PutBack::Failed(format!("Finder couldn't put {} back.", item.name)),
     }
 }

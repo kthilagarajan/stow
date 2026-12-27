@@ -70,7 +70,7 @@ export function ShelfNav({
   // The git worktrees view is showing.
   worktrees: boolean
   onWorktrees: (() => void) | null
-  // What every worktree found holds, once Stow has looked.
+  // What every worktree found holds, once Spaera has looked.
   worktreeBytes: number | null
   places: Place[]
   // The sidebar folder open in the middle pane, if any.

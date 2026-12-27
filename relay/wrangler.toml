@@ -2,10 +2,14 @@ name = "stow-relay"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 
-# One Worker answers stow.manymagic.com: the relay under /v1/, the installers under /download/
+# One Worker answers spaera.manymagic.com: the relay under /v1/, the installers under /download/
 # (from R2), and the website (site/dist, built first) for everything else.
-routes = [{ pattern = "stow.manymagic.com", custom_domain = true }]
-# Only that address: no workers.dev or preview URLs.
+# The old address, stow.manymagic.com, redirects its pages and still answers /v1/ (see src/index.ts).
+routes = [
+  { pattern = "spaera.manymagic.com", custom_domain = true },
+  { pattern = "stow.manymagic.com", custom_domain = true }
+]
+# Only those addresses: no workers.dev or preview URLs.
 workers_dev = false
 preview_urls = false
 
@@ -14,13 +18,14 @@ directory = "../site/dist"
 binding = "ASSETS"
 not_found_handling = "404-page"
 html_handling = "auto-trailing-slash"
-run_worker_first = ["/v1/*", "/download", "/download/*"]
+# Every request, so pages on the old address can redirect.
+run_worker_first = true
 
 [[r2_buckets]]
 binding = "RELEASES"
 bucket_name = "stow-releases"
 
-# One Account object per Stow app (named by a hash of the app's secret key),
+# One Account object per Spaera app (named by a hash of the app's secret key),
 # and one short-lived PairingCode object per code.
 [[durable_objects.bindings]]
 name = "ACCOUNTS"
@@ -42,13 +47,13 @@ new_sqlite_classes = ["Account", "PairingCode"]
 tag = "v2"
 new_sqlite_classes = ["LicenceSeat"]
 
-# Stow Plus licences (see src/billing.ts). These ids are public (they are in every checkout link) and the
-# relay needs no Dodo secret: its licence endpoints are made for apps. Only Stow's two products count.
+# Spaera Plus licences (see src/billing.ts). These ids are public (they are in every checkout link) and the
+# relay needs no Dodo secret: its licence endpoints are made for apps. Only Spaera's two products count.
 # For `wrangler dev`, put BILLING=test in .dev.vars; a relay you host yourself can set BILLING=off.
 [vars]
 BILLING = "dodo"
 DODO_BUSINESS_ID = "bus_82GPunl3pBeLzhJCvz5Mv"
-# Stow Plus (yearly), Stow Plus (once), in the Stow brand.
+# Spaera Plus (yearly), Spaera Plus (once), in the Stow brand.
 DODO_PRODUCT_IDS = "pdt_0NumhKREb52g99S49NiGB,pdt_0Numheun4xJF8an64BGd5"
 
 # Guessing pairing codes is the obvious attack; this caps claims per address.
@@ -63,7 +68,7 @@ name = "LICENCE_TRIES"
 namespace_id = "1002"
 simple = { limit = 5, period = 60 }
 
-# A test copy for trying Stow Plus without a real charge: its own Worker (stow-relay-test) and
+# A test copy for trying Spaera Plus without a real charge: its own Worker (stow-relay-test) and
 # storage, on stow-test.manymagic.com, checking keys with Dodo's test mode. A test key does
 # nothing on the live relay, which asks Dodo's live API. Deploy with `wrangler deploy --env test`.
 [env.test]

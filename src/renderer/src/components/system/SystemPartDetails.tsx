@@ -32,7 +32,7 @@ export function SystemPartDetails({ part }: { part: SystemPart | null }) {
         {part.detail && <p className="text-mist text-sm leading-relaxed">{part.detail}</p>}
         <p className="bg-fog/80 text-mist flex items-start gap-2.5 rounded-xl px-3 py-2 text-xs leading-relaxed">
           <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
-          macOS looks after this itself, so Stow will not move it to the {BIN}.
+          macOS looks after this itself, so Spaera will not move it to the {BIN}.
         </p>
       </CardContent>
     </Card>

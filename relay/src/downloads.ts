@@ -3,7 +3,7 @@
 //
 //   /download/              redirect to the newest disk image
 //   /download/latest.json   { version, dmg, zip, publishedAt }
-//   /download/v1.5.0/Stow_1.5.0_aarch64.dmg   that file (ranges, HEAD and conditional requests work)
+//   /download/v1.5.0/Spaera_1.5.0_aarch64.dmg   that file (ranges, HEAD and conditional requests work)
 
 export interface DownloadsEnv {
   RELEASES?: R2Bucket

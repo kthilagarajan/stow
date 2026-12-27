@@ -17,7 +17,7 @@ export function MachinesSettings({ remote, onPair }: { remote: Remote; onPair: (
   return (
     <div className="flex flex-col gap-3">
       <PlusPanel remote={remote} />
-      {remote.link === 'unreachable' && <p className="text-coral text-xs">Stow cannot reach the relay. It keeps trying.</p>}
+      {remote.link === 'unreachable' && <p className="text-coral text-xs">Spaera cannot reach the relay. It keeps trying.</p>}
       {!remote.machines ? (
         <Skeleton className="h-10 w-full" />
       ) : remote.machines.length === 0 && remote.unverified.length === 0 ? (
@@ -34,7 +34,7 @@ export function MachinesSettings({ remote, onPair }: { remote: Remote; onPair: (
             <MachineLine
               key={machine.id}
               machine={machine}
-              note="Stow cannot check this machine’s key, so it sends it nothing. Forget it and pair it again."
+              note="Spaera cannot check this machine’s key, so it sends it nothing. Forget it and pair it again."
               onForget={() => remote.forget(machine.id)}
             />
           ))}
@@ -54,7 +54,7 @@ export function MachinesSettings({ remote, onPair }: { remote: Remote; onPair: (
       {remote.plan && remote.plan.tier !== 'free' && <AlertLevel disabled={!canScan(remote.plan)} />}
       <p className="text-mist text-xs leading-relaxed">
         Each machine runs a small agent that starts at login. It only scans caches, downloads and build leftovers, and moves to its own Bin only what you
-        confirm here, or what is safe to delete when a schedule you set comes due. What Stow and the agent say to each other is sealed, so the relay in
+        confirm here, or what is safe to delete when a schedule you set comes due. What Spaera and the agent say to each other is sealed, so the relay in
         between cannot read it.
       </p>
     </div>

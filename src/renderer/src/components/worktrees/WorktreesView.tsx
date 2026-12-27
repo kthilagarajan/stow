@@ -48,7 +48,7 @@ export function WorktreesView({
         {!compact && (
           <p className="text-mist mt-2 text-sm leading-relaxed">
             Extra checkouts of a repository, made with git worktree or by coding agents like Claude Code, Cursor and Codex. Each one holds a full copy of
-            the project, often with its own dependencies. Stow checks each with git and only removes clean ones.
+            the project, often with its own dependencies. Spaera checks each with git and only removes clean ones.
           </p>
         )}
         {safe && safe.count > 0 && (
@@ -69,7 +69,7 @@ export function WorktreesView({
               <>
                 {!git && (
                   <p className="text-mist px-1 pb-3 text-sm leading-relaxed">
-                    Git is not installed, so Stow can only find leftovers whose repository is gone. Install the Command Line Tools with xcode-select
+                    Git is not installed, so Spaera can only find leftovers whose repository is gone. Install the Command Line Tools with xcode-select
                     --install to see the rest.
                   </p>
                 )}

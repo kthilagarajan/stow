@@ -1,4 +1,4 @@
-// How often Stow measures the disk again on its own. 'off' leaves every scan to the person.
+// How often Spaera measures the disk again on its own. 'off' leaves every scan to the person.
 export type AutoScan = 'off' | 'launch' | 'daily' | 'weekly'
 
 export const AUTO_SCANS: AutoScan[] = ['off', 'launch', 'daily', 'weekly']

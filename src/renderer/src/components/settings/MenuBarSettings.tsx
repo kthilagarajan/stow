@@ -23,7 +23,7 @@ export function MenuBarSettings({ prefs, onChange }: { prefs: MenuBarPrefs | nul
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold tracking-tight">Show free space in the menu bar</span>
             <span className="text-mist block text-xs leading-relaxed">
-              Free space and what is safe to delete, a click away. Closing the window keeps Stow there.
+              Free space and what is safe to delete, a click away. Closing the window keeps Spaera there.
             </span>
           </span>
           <Switch checked={prefs.shown} onChange={(shown) => onChange({ ...prefs, shown })} label="Show free space in the menu bar" />

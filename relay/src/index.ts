@@ -1,4 +1,4 @@
-// The Stow relay: a meeting point for the Stow app and the agents on paired machines.
+// The Spaera relay: a meeting point for the Spaera app and the agents on paired machines.
 // It routes messages and keeps the list of machines with their online status. It never
 // decides what is deleted; each agent checks every request against its own last scan.
 // Requests and answers are sealed between the app and the agent, so the relay cannot read them.
@@ -81,14 +81,19 @@ const LICENCE_KEY = /^[A-Za-z0-9-]{8,128}$/
 const STALE_MS = 100_000
 const SWEEP_MS = 60_000
 
+// The site's address before the rename. Its pages moved; connections under /v1/ still work there.
+const OLD_HOST = 'stow.manymagic.com'
+const NEW_ORIGIN = 'https://spaera.manymagic.com'
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     try {
+      if (url.hostname === OLD_HOST && !url.pathname.startsWith('/v1/')) return Response.redirect(NEW_ORIGIN + url.pathname + url.search, 301)
       if (url.pathname === '/download' || url.pathname.startsWith('/download/')) return await downloads(request, env, url.pathname)
       if (!url.pathname.startsWith('/v1/')) {
         if (env.ASSETS) return await env.ASSETS.fetch(request)
-        if (url.pathname === '/') return new Response('Stow relay\n', { headers: { 'content-type': 'text/plain' } })
+        if (url.pathname === '/') return new Response('Spaera relay\n', { headers: { 'content-type': 'text/plain' } })
         return json({ error: 'Not found.' }, 404)
       }
       if (url.pathname === '/v1/app') return await appSocket(request, env)
@@ -130,9 +135,9 @@ async function claim(request: Request, env: Env): Promise<Response> {
   if (!code || !os) return json({ error: 'Send a pairing code and the machine’s system.' }, 400)
   const agentKey = typeof body?.agentKey === 'string' && PUBLIC_KEY.test(body.agentKey) ? body.agentKey : null
   const agentProof = typeof body?.agentProof === 'string' && PROOF.test(body.agentProof) ? body.agentProof : null
-  if (!agentKey || !agentProof) return json({ error: 'This agent is too old to pair. Run the newest one with npx stow-agent@latest.' }, 400)
+  if (!agentKey || !agentProof) return json({ error: 'This agent is too old to pair. Run the newest one with npx spaera-agent@latest.' }, 400)
   const pending = await env.CODES.get(env.CODES.idFromName(`code:${code}`)).take()
-  if (!pending) return json({ error: 'That code is not valid or has expired. Make a new one in Stow.' }, 404)
+  if (!pending) return json({ error: 'That code is not valid or has expired. Make a new one in Spaera.' }, 404)
   const name = cleanName(body?.name) ?? 'Unnamed machine'
   const agentVersion = cleanVersion(body?.agentVersion)
   const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName(pending.account))
@@ -155,7 +160,7 @@ async function leave(request: Request, env: Env): Promise<Response> {
   return ok ? json({ ok: true }) : json({ error: 'Unknown machine.' }, 401)
 }
 
-// The Account object behind one Stow app: its paired machines, the app windows and agents connected now.
+// The Account object behind one Spaera app: its paired machines, the app windows and agents connected now.
 export class Account extends DurableObject<Env> {
   private planCache: { plan: Plan; at: number } | null = null
 
@@ -182,7 +187,7 @@ export class Account extends DurableObject<Env> {
       const machineId = request.headers.get('x-stow-machine') ?? ''
       const record = await this.record(machineId)
       if (!record || !sameHash(record.secretHash, request.headers.get('x-stow-secret') ?? '')) {
-        return json({ error: 'This machine is not paired. Pair it again from Stow.' }, 401)
+        return json({ error: 'This machine is not paired. Pair it again from Spaera.' }, 401)
       }
       // A second connection from the same machine replaces the first, such as after the network changed.
       for (const old of this.ctx.getWebSockets(`agent:${machineId}`)) safeClose(old, 4000, 'Replaced by a newer connection.')
@@ -240,7 +245,7 @@ export class Account extends DurableObject<Env> {
 
   async claim(input: { name: string; os: RemoteOs; agentVersion: string; agentKey: string; agentProof: string }): Promise<{ machineId: string; secret: string } | { error: string }> {
     const existing = await this.ctx.storage.list({ prefix: 'machine:' })
-    if (existing.size >= MAX_MACHINES) return { error: `Stow can pair up to ${MAX_MACHINES} machines. Forget one first.` }
+    if (existing.size >= MAX_MACHINES) return { error: `Spaera can pair up to ${MAX_MACHINES} machines. Forget one first.` }
     // Checked again here: two codes made at once could otherwise pass the limit.
     const refused = refusal(await this.plan(), 'pair', existing.size)
     if (refused) return { error: refused }
@@ -276,7 +281,7 @@ export class Account extends DurableObject<Env> {
         return
       case 'pair': {
         if (!PUBLIC_KEY.test(String(message.appKey)) || !PROOF.test(String(message.appProof))) {
-          send(ws, { type: 'error', error: 'Stow sent a pairing request the relay does not know.' })
+          send(ws, { type: 'error', error: 'Spaera sent a pairing request the relay does not know.' })
           return
         }
         const refused = refusal(await this.plan(true), 'pair', (await this.ctx.storage.list({ prefix: 'machine:' })).size)
@@ -285,7 +290,7 @@ export class Account extends DurableObject<Env> {
           return
         }
         const pairing = await this.newCode(message.appKey, message.appProof)
-        send(ws, pairing ?? { type: 'error', error: 'Stow could not make a pairing code. Try again.' })
+        send(ws, pairing ?? { type: 'error', error: 'Spaera could not make a pairing code. Try again.' })
         return
       }
       case 'forget':
@@ -305,7 +310,7 @@ export class Account extends DurableObject<Env> {
         const kind = typeof message.kind === 'string' && Object.hasOwn(KIND_NEEDS, message.kind) ? message.kind : null
         const refused = kind && refusal(await this.plan(), KIND_NEEDS[kind])
         if (!kind || typeof message.sealed !== 'string' || !SEALED.test(message.sealed)) {
-          send(ws, { type: 'response', id: message.id, machineId: message.machineId, error: 'Stow sent a request the relay does not know.' })
+          send(ws, { type: 'response', id: message.id, machineId: message.machineId, error: 'Spaera sent a request the relay does not know.' })
         } else if (refused) {
           send(ws, { type: 'response', id: message.id, machineId: message.machineId, error: refused })
         } else if (!agent) {
@@ -318,7 +323,7 @@ export class Account extends DurableObject<Env> {
     }
   }
 
-  // Stow Plus for this account, from its trial and the licence seat it holds. `fresh` skips the cache.
+  // Spaera Plus for this account, from its trial and the licence seat it holds. `fresh` skips the cache.
   async plan(fresh = false): Promise<Plan> {
     const now = Date.now()
     if (!fresh && this.planCache && now - this.planCache.at < PLAN_TTL_MS) return this.planCache.plan
@@ -352,7 +357,7 @@ export class Account extends DurableObject<Env> {
     const fail = (error: string) => send(ws, { type: 'error', error, code: 'licence' })
     if (!LICENCE_KEY.test(key)) return fail('That does not look like a licence key. Copy it from your receipt.')
     const account = await this.ctx.storage.get<string>('account')
-    if (!account) return fail('Stow could not add the key. Try again.')
+    if (!account) return fail('Spaera could not add the key. Try again.')
     if (this.env.LICENCE_TRIES) {
       const { success } = await this.env.LICENCE_TRIES.limit({ key: account })
       if (!success) return fail('Too many tries. Wait a minute and try again.')
@@ -366,7 +371,7 @@ export class Account extends DurableObject<Env> {
       await this.ctx.storage.put('licence', { seat, hint: grant.hint } satisfies HeldLicence)
     } catch (error) {
       console.error(error)
-      return fail('Stow could not reach the licence service. Try again in a moment.')
+      return fail('Spaera could not reach the licence service. Try again in a moment.')
     }
     await this.broadcastPlan()
   }
@@ -411,7 +416,7 @@ export class Account extends DurableObject<Env> {
     await this.ctx.storage.delete(`machine:${machineId}`)
     for (const ws of this.ctx.getWebSockets(`agent:${machineId}`)) {
       send(ws, { type: 'forgotten' } satisfies RelayToAgent)
-      safeClose(ws, 4401, 'Forgotten in Stow.')
+      safeClose(ws, 4401, 'Forgotten in Spaera.')
     }
     await this.broadcastMachines()
   }

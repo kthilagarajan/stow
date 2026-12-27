@@ -30,7 +30,7 @@ export function useClaude() {
     try {
       setPrefs(await api.addClaudeDesktop())
     } catch (reason) {
-      setError(typeof reason === 'string' ? reason : 'Stow could not change Claude’s settings.')
+      setError(typeof reason === 'string' ? reason : 'Spaera could not change Claude’s settings.')
     } finally {
       setAdding(false)
     }

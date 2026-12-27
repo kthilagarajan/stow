@@ -23,10 +23,10 @@ pub fn classify_large_file(file_path: &str) -> ClassifiedFile {
     let lower = file_path.to_lowercase();
 
     if lower.contains("/library/keychains/") || lower.contains("/library/preferences/") {
-        return labelled(Verdict::Mandatory, false, "Account data. Leave it in place.", "Passwords or settings. Stow will not move this file.");
+        return labelled(Verdict::Mandatory, false, "Account data. Leave it in place.", "Passwords or settings. Spaera will not move this file.");
     }
     if lower.contains(".photoslibrary") || lower.contains("/pictures/") {
-        return labelled(Verdict::Keep, false, "Part of your photos.", "This file is already counted with Pictures. Stow will not move it.");
+        return labelled(Verdict::Keep, false, "Part of your photos.", "This file is already counted with Pictures. Spaera will not move it.");
     }
     if lower.contains("/documents/")
         || lower.contains("/desktop/")
@@ -39,7 +39,7 @@ pub fn classify_large_file(file_path: &str) -> ClassifiedFile {
         return labelled(
             Verdict::Keep,
             false,
-            "Your file. The Mac does not need it, and Stow will not move it.",
+            "Your file. The Mac does not need it, and Spaera will not move it.",
             &format!("Already counted inside its folder. {base}"),
         );
     }
@@ -48,7 +48,7 @@ pub fn classify_large_file(file_path: &str) -> ClassifiedFile {
             Verdict::Keep,
             false,
             "Docker's virtual disk. Every image, container and volume lives inside it.",
-            "Moving this file wipes all of Docker's data at once, including database volumes. To free space, use Docker under Developer tools, or Docker Desktop's own clean up. Stow will not move it.",
+            "Moving this file wipes all of Docker's data at once, including database volumes. To free space, use Docker under Developer tools, or Docker Desktop's own clean up. Spaera will not move it.",
         );
     }
     if is_virtual_machine(&lower) {
@@ -56,7 +56,7 @@ pub fn classify_large_file(file_path: &str) -> ClassifiedFile {
             Verdict::Keep,
             false,
             "A virtual machine's disk. Everything inside the machine lives here.",
-            "Delete the machine from the app that runs it, such as Parallels, UTM or VMware, so nothing is left half removed. Stow will not move it.",
+            "Delete the machine from the app that runs it, such as Parallels, UTM or VMware, so nothing is left half removed. Spaera will not move it.",
         );
     }
     if lower.contains("/library/application support/mobilesync/backup/") || lower.contains(".sparsebundle") || lower.contains(".backupbundle") {
@@ -64,7 +64,7 @@ pub fn classify_large_file(file_path: &str) -> ClassifiedFile {
             Verdict::Keep,
             false,
             "A backup. It may be the only copy of what it holds.",
-            "Manage iPhone and iPad backups in Finder, and Time Machine backups in Time Machine. Stow will not move it.",
+            "Manage iPhone and iPad backups in Finder, and Time Machine backups in Time Machine. Spaera will not move it.",
         );
     }
     if lower.contains("/library/caches/") || lower.contains("/.npm/") || lower.contains("/deriveddata/") || lower.contains("/.trash/") {
@@ -104,11 +104,11 @@ pub fn classify_large_file(file_path: &str) -> ClassifiedFile {
             Verdict::Optional,
             true,
             "An Android emulator image or SDK file. Android Studio can download it again.",
-            "Stow will not remove the whole Android toolchain from here.",
+            "Spaera will not remove the whole Android toolchain from here.",
         );
     }
     if lower.contains("/applications/") || lower.ends_with(".app") {
-        return labelled(Verdict::Keep, false, "Part of an installed app. Stow will not uninstall it.", "Already counted with Applications.");
+        return labelled(Verdict::Keep, false, "Part of an installed app. Spaera will not uninstall it.", "Already counted with Applications.");
     }
     if lower.contains("/downloads/") {
         return labelled(Verdict::Optional, true, "A large download. Keep it if you still need the file.", "Already counted inside Downloads.");
@@ -187,7 +187,7 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
     let lower_name = name.to_lowercase();
 
     if lower_path.contains(".photoslibrary") || lower_name.ends_with(".app") || lower_path.contains(".app/") {
-        return EntryClass { generic: false, chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Part of an app or a photo library. Stow will not move it." };
+        return EntryClass { generic: false, chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Part of an app or a photo library. Spaera will not move it." };
     }
     if lower_path.contains("/.cargo/") && (lower_name == "registry" || lower_name == "git") {
         return EntryClass { generic: false, chosen: false, verdict: Verdict::Optional, trashable: true, summary: "Downloaded Rust crates. The next build fetches them again." };
@@ -224,10 +224,10 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
         };
     }
     if parent.verdict == Verdict::Mandatory {
-        return EntryClass { generic: false, chosen: false, verdict: Verdict::Mandatory, trashable: false, summary: "The account needs this. Stow will not move it." };
+        return EntryClass { generic: false, chosen: false, verdict: Verdict::Mandatory, trashable: false, summary: "The account needs this. Spaera will not move it." };
     }
     if PERSONAL.iter().any(|fragment| lower_path.contains(fragment)) {
-        return EntryClass { generic: true, chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Your files. Stow will not move them." };
+        return EntryClass { generic: true, chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Your files. Spaera will not move them." };
     }
     if parent.verdict == Verdict::Clear {
         return EntryClass {
@@ -256,10 +256,10 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
             chosen: true,
             verdict: Verdict::Keep,
             trashable: true,
-            summary: "Stow does not recognise this, so check what it is before you move it.",
+            summary: "Spaera does not recognise this, so check what it is before you move it.",
         };
     }
-    EntryClass { generic: true, chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Stow will not move this. Reveal it in Finder if you want to decide there." }
+    EntryClass { generic: true, chosen: false, verdict: Verdict::Keep, trashable: false, summary: "Spaera will not move this. Reveal it in Finder if you want to decide there." }
 }
 
 #[cfg(test)]

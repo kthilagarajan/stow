@@ -40,7 +40,7 @@ export function useMachineAlertLevel(): [number, (gb: number) => void] {
   return [level, update]
 }
 
-// Notes a paired machine once when the free space it reports drops below the level. Part of Stow Plus,
+// Notes a paired machine once when the free space it reports drops below the level. Part of Spaera Plus,
 // so it only runs while the plan lets this Mac look at its machines.
 export function useMachineAlerts(remote: Remote): void {
   const [level] = useMachineAlertLevel()

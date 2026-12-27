@@ -1,6 +1,6 @@
-//! `Stow --mcp`: what Claude runs. It starts no window and reads nothing on disk; it pipes Claude's messages to the
-//! running app over its socket (see `mcp.rs`), opening Stow first if it is closed. When Stow cannot be reached it still
-//! answers, so Claude can tell the person to open Stow instead of failing quietly.
+//! `Spaera --mcp`: what Claude runs. It starts no window and reads nothing on disk; it pipes Claude's messages to the
+//! running app over its socket (see `mcp.rs`), opening Spaera first if it is closed. When Spaera cannot be reached it still
+//! answers, so Claude can tell the person to open Spaera instead of failing quietly.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
-const CLOSED: &str = "Stow is not open, and it could not be opened. Ask the person to open Stow, then try again.";
+const CLOSED: &str = "Spaera is not open, and it could not be opened. Ask the person to open Spaera, then try again.";
 
 pub fn run() {
     let out = Arc::new(Mutex::new(std::io::stdout()));
@@ -51,7 +51,7 @@ fn connect(launched: &mut bool) -> Option<UnixStream> {
     }
     *launched = true;
     let bundle = app_bundle()?;
-    // -g keeps Stow behind whatever the person is using; it comes forward only to ask before a move.
+    // -g keeps Spaera behind whatever the person is using; it comes forward only to ask before a move.
     std::process::Command::new("/usr/bin/open").arg("-g").arg(&bundle).status().ok()?;
     let deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < deadline {
@@ -93,7 +93,7 @@ fn write_line(out: &Mutex<std::io::Stdout>, line: &str) {
     let _ = out.flush();
 }
 
-/// What Claude hears while Stow is closed: the usual tools, each saying Stow needs to be open.
+/// What Claude hears while Spaera is closed: the usual tools, each saying Spaera needs to be open.
 pub fn answer_alone(line: &str) -> Option<Value> {
     let message: Value = serde_json::from_str(line).ok()?;
     let id = message.get("id").filter(|id| id.is_string() || id.is_number())?.clone();
@@ -101,13 +101,13 @@ pub fn answer_alone(line: &str) -> Option<Value> {
         "initialize" => json!({
             "protocolVersion": crate::mcp::negotiate(message.pointer("/params/protocolVersion").and_then(Value::as_str)),
             "capabilities": { "tools": {} },
-            "serverInfo": { "name": "stow", "title": "Stow", "version": crate::model::app_version() },
+            "serverInfo": { "name": "spaera", "title": "Spaera", "version": crate::model::app_version() },
             "instructions": CLOSED
         }),
         "ping" => json!({}),
         "tools/list" => json!({ "tools": crate::mcp::tools() }),
         "tools/call" => json!({ "content": [{ "type": "text", "text": CLOSED }], "isError": true }),
-        _ => return Some(json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": "Stow does not know that method." } })),
+        _ => return Some(json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32601, "message": "Spaera does not know that method." } })),
     };
     Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
 }
@@ -117,7 +117,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn answers_while_stow_is_closed() {
+    fn answers_while_spaera_is_closed() {
         let init = answer_alone(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#).unwrap();
         assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
         let list = answer_alone(r#"{"jsonrpc":"2.0","id":"a","method":"tools/list"}"#).unwrap();

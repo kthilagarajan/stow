@@ -27,7 +27,7 @@ pub struct Leftover {
     pub place: &'static str,
 }
 
-/// Bundle identifiers of every app Stow can find, lowercased.
+/// Bundle identifiers of every app Spaera can find, lowercased.
 pub fn installed_ids(home: &str) -> HashSet<String> {
     let mut apps: HashSet<String> = HashSet::new();
     let home_apps = paths::join(&[home, "Applications"]);
@@ -95,7 +95,7 @@ fn maker(id: &str) -> String {
     id.split('.').take(2).collect::<Vec<_>>().join(".")
 }
 
-/// Every Library folder named after an app Stow cannot find on this Mac.
+/// Every Library folder named after an app Spaera cannot find on this Mac.
 pub fn find(home: &str, installed: &HashSet<String>) -> Vec<Leftover> {
     if installed.len() < 5 {
         // Too few apps found to trust the answer, so nothing is called a leftover.

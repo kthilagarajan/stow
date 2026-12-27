@@ -185,7 +185,7 @@ export function App() {
     }
     void moveToBin(request.targets)
       .then((result) => claude.answer(request.id, { approved: true, ...result }))
-      .catch(() => claude.answer(request.id, { approved: true, trashed: [], moved: [], bytes: 0, error: 'Stow could not move them.' }))
+      .catch(() => claude.answer(request.id, { approved: true, trashed: [], moved: [], bytes: 0, error: 'Spaera could not move them.' }))
   }
 
   function selectShelf(id: ShelfId): void {
@@ -239,7 +239,7 @@ export function App() {
     openSettings('machines')
   }
 
-  // Without Stow Plus room for another machine, pairing starts in Settings › Machines, where the plan is.
+  // Without Spaera Plus room for another machine, pairing starts in Settings › Machines, where the plan is.
   function openPairing(): void {
     const paired = (remote.machines?.length ?? 0) + remote.unverified.length
     if (!remote.plan || !canPair(remote.plan, paired)) {
@@ -258,7 +258,7 @@ export function App() {
   if (!available) {
     return (
       <main className="grid h-full place-items-center px-6">
-        <p className="max-w-sm text-center text-sm leading-relaxed">Open this window from the Stow app to read this Mac.</p>
+        <p className="max-w-sm text-center text-sm leading-relaxed">Open this window from the Spaera app to read this Mac.</p>
       </main>
     )
   }

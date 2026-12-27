@@ -1,4 +1,4 @@
-// End-to-end sealing between the Stow app and each paired machine's agent. The relay passes sealed
+// End-to-end sealing between the Spaera app and each paired machine's agent. The relay passes sealed
 // messages on but cannot read them: paths, sizes and what to move stay between the two ends.
 //
 // Pairing. The app makes a one-time pairing key and puts it in the command it shows; it never goes to
@@ -17,7 +17,7 @@ const decoder = new TextDecoder()
 // A copy, so the bytes are typed as backed by a plain ArrayBuffer in every runtime's typings.
 const utf8 = (text: string): Uint8Array<ArrayBuffer> => new Uint8Array(encoder.encode(text))
 
-// 16 random bytes: the one-time pairing key in the command Stow shows.
+// 16 random bytes: the one-time pairing key in the command Spaera shows.
 export const PAIRING_KEY = /^[A-Za-z0-9_-]{22}$/
 // An uncompressed P-256 point (65 bytes).
 export const PUBLIC_KEY = /^[A-Za-z0-9_-]{87}$/

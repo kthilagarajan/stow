@@ -32,12 +32,13 @@ pub fn data_dir(_app: &tauri::AppHandle) -> PathBuf {
     app_data_dir()
 }
 
-// Also used by `Stow --mcp`, which runs without Tauri.
+// Also used by `Spaera --mcp`, which runs without Tauri.
 pub fn app_data_dir() -> PathBuf {
     if crate::demo::is_demo() {
         std::env::temp_dir().join("stow-demo")
     } else {
         let home = crate::paths::home_dir();
+        // The folder keeps the app's first name, so earlier installs keep their scans and settings.
         PathBuf::from(home).join("Library/Application Support/Stow")
     }
 }

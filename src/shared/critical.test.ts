@@ -26,7 +26,7 @@ assert.equal(level('/Users/alex/.android/avd/Pixel_8.avd/userdata-qemu.img'), 'c
 assert.equal(level('/Users/alex/.ollama/models/blobs/sha256-abc'), 'caution')
 assert.equal(level('/Users/alex/Library/Application Support/Slack'), 'caution')
 
-// Caches, installers, downloads and dependencies are what Stow is for.
+// Caches, installers, downloads and dependencies are what Spaera is for.
 assert.equal(criticalNote('/Users/alex/Library/Caches/com.apple.Safari/Cache.db'), null)
 assert.equal(criticalNote('/Users/alex/.Trash/old.sqlite'), null)
 assert.equal(criticalNote('/Users/alex/Downloads/Figma.dmg'), null)

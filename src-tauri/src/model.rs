@@ -141,7 +141,7 @@ pub struct TrashResult {
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bytes: Option<u64>,
-    // Ids in Stow's list of things it moved, for Put back.
+    // Ids in Spaera's list of things it moved, for Put back.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub moved: Option<Vec<i64>>,
 }

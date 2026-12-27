@@ -1,4 +1,4 @@
-// Plays the Stow app against a local relay: starts the trial, asks for a pairing code, prints the pair
+// Plays the Spaera app against a local relay: starts the trial, asks for a pairing code, prints the pair
 // command, then logs every change in the machine list until stopped (Ctrl-C).
 import { randomBytes } from 'node:crypto'
 import { PROTOCOL } from '../../src/shared/remote/protocol'
@@ -13,7 +13,7 @@ app.addEventListener('open', async () => {
 })
 app.addEventListener('message', (event) => {
   const m = JSON.parse(String(event.data))
-  if (m.type === 'pairing') console.log(`PAIR: node agent/dist/stow-agent.mjs pair ${m.code} --key ${pairingKey} --relay ${RELAY} --name login-test`)
+  if (m.type === 'pairing') console.log(`PAIR: node agent/dist/spaera-agent.mjs pair ${m.code} --key ${pairingKey} --relay ${RELAY} --name login-test`)
   if (m.type === 'machines') console.log(new Date().toISOString(), 'MACHINES', JSON.stringify(m.machines.map((x: any) => ({ name: x.name, online: x.online, freeBytes: x.freeBytes }))))
   if (m.type === 'error') console.log('ERROR', m.error)
 })

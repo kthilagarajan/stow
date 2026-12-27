@@ -8,16 +8,16 @@ export interface AgentConfig {
   // Proves this machine to the relay. Only its hash is stored there.
   token: string
   name: string
-  // This machine's key pair for sealing, and the Stow app's public key it was paired with.
+  // This machine's key pair for sealing, and the Spaera app's public key it was paired with.
   privateKey: string
   publicKey: string
   appKey: string
 }
 
 export function configDir(platform = process.platform, env = process.env, home = homedir()): string {
-  if (platform === 'win32') return join(env.APPDATA || join(home, 'AppData', 'Roaming'), 'stow-agent')
-  if (platform === 'darwin') return join(home, 'Library', 'Application Support', 'stow-agent')
-  return join(env.XDG_CONFIG_HOME || join(home, '.config'), 'stow-agent')
+  if (platform === 'win32') return join(env.APPDATA || join(home, 'AppData', 'Roaming'), 'spaera-agent')
+  if (platform === 'darwin') return join(home, 'Library', 'Application Support', 'spaera-agent')
+  return join(env.XDG_CONFIG_HOME || join(home, '.config'), 'spaera-agent')
 }
 
 export const paths = {

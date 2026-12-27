@@ -31,7 +31,7 @@ export const verdicts: Record<Verdict, VerdictStyle> = {
     label: 'Not mandatory',
     bin: '#0E6B58',
     ink: '#F8FBFE',
-    instruction: 'The Mac runs without these. They are your files and your apps, so Stow leaves them where they are.',
+    instruction: 'The Mac runs without these. They are your files and your apps, so Spaera leaves them where they are.',
     badge: 'border-transparent bg-kelp/15 text-kelp'
   },
   mandatory: {

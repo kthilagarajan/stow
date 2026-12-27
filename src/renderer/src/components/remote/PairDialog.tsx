@@ -108,7 +108,7 @@ export function PairDialog({
                 </button>
               </div>
               <p className="text-mist mt-3 text-xs leading-relaxed">
-                Anyone with this command can pair a machine to your Stow until it is used or expires, so only run it on machines you own.
+                Anyone with this command can pair a machine to your Spaera until it is used or expires, so only run it on machines you own.
               </p>
             </>
           )}

@@ -33,7 +33,7 @@ function offers(os: RemoteOs, entries: [string, Offer['verdict'], boolean][]): M
   assert.equal(decide('/home/alex/.local/share/Trash').ok, false)
   assert.equal(decide('/home/alex/.ssh/id_ed25519', true).ok, false)
   assert.equal(decide('/etc/hosts', true).ok, false)
-  // Critical things need a second yes in Stow.
+  // Critical things need a second yes in Spaera.
   assert.equal(decide('/home/alex/projects/app/.git').ok, false)
   assert.equal(decide('/home/alex/projects/app/.git', true).ok, true)
   assert.equal(decide('/home/alex/.cache/../.ssh').ok, false)
@@ -57,7 +57,7 @@ function offers(os: RemoteOs, entries: [string, Offer['verdict'], boolean][]): M
   assert.equal(decide('D:\\Cache\\stuff').ok, false)
 }
 
-// A Mac follows Stow's own protected folders.
+// A Mac follows Spaera's own protected folders.
 {
   const home = '/Users/alex'
   const offered = offers('mac', [

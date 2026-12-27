@@ -66,7 +66,7 @@ export function useBrowse() {
 
   // Resolves to an error message, or null once the folder is showing. `onOpened` gets the folder as it is on disk.
   async function goTo(filePath: string, onOpened?: (place: Place) => void): Promise<string | null> {
-    if (!window.stow) return 'Open this window from the Stow app.'
+    if (!window.stow) return 'Open this window from the Spaera app.'
     setOpening(true)
     setError(null)
     setPicked(null)

@@ -1,8 +1,8 @@
 //! Claude: a local MCP server, so people can ask Claude about their disk and have it suggest what to clear.
 //!
-//! Claude starts `Stow --mcp` (see `bridge.rs`), which pipes its messages to the running app over a socket only this
+//! Claude starts `Spaera --mcp` (see `bridge.rs`), which pipes its messages to the running app over a socket only this
 //! account can open. Everything else happens here, inside the app, through the same checks the window uses. Claude can
-//! read what Stow found and ask for things to go to the Bin, but only the person can say yes, in Stow's own Move to Bin
+//! read what Spaera found and ask for things to go to the Bin, but only the person can say yes, in Spaera's own Move to Bin
 //! dialog. Claude never empties the Bin, runs a developer tool's cleanup, removes a worktree or changes the Left alone list.
 
 use std::path::PathBuf;
@@ -31,16 +31,16 @@ const MAX_LINE: usize = 1 << 20;
 const MAX_PATHS: usize = 50;
 const MAX_ROWS: usize = 100;
 const PROTOCOLS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
-const OFF: &str = "Claude is turned off in Stow. The person can turn it on in Stow's Settings, under Claude.";
+const OFF: &str = "Claude is turned off in Spaera. The person can turn it on in Spaera's Settings, under Claude.";
 
-const INSTRUCTIONS: &str = "Stow measures what takes up space on this Mac and sorts it by how safe it is to remove. \
+const INSTRUCTIONS: &str = "Spaera measures what takes up space on this Mac and sorts it by how safe it is to remove. \
 Verdicts: clear means an app rebuilds it (caches, build output) and it is safe to delete; optional means the person may not need it, \
 but it could be their only copy; keep and mandatory are never offered. Call get_storage_overview first. If it has no scan, call scan_mac \
-and check the overview again until scanning is false. Use list_folder to look inside a folder Stow measured. \
-move_to_bin only asks: Stow shows the person its own Move to Bin dialog, and nothing moves unless they confirm there. \
+and check the overview again until scanning is false. Use list_folder to look inside a folder Spaera measured. \
+move_to_bin only asks: Spaera shows the person its own Move to Bin dialog, and nothing moves unless they confirm there. \
 Things go to the Bin, never straight to deletion, and put_back can return them. Explain what each thing is and why it is safe before asking. \
-Stow will not move anything in the person's Left alone list, outside the home folder, apps, keys, mail, photos, or things it does not recognise. \
-Emptying the Bin, a developer tool's own cleanup and removing git worktrees are permanent or need judgment, so only the person can start them, in Stow.";
+Spaera will not move anything in the person's Left alone list, outside the home folder, apps, keys, mail, photos, or things it does not recognise. \
+Emptying the Bin, a developer tool's own cleanup and removing git worktrees are permanent or need judgment, so only the person can start them, in Spaera.";
 
 pub fn socket_path() -> PathBuf {
     crate::window::app_data_dir().join(SOCKET_NAME)
@@ -90,7 +90,7 @@ pub struct ClaudePrefs {
     pub enabled: bool,
     // What Claude runs: this app's own executable with --mcp.
     pub command: String,
-    // Whether Claude's desktop app lists Stow in its config, and whether that config exists at all.
+    // Whether Claude's desktop app lists Spaera in its config, and whether that config exists at all.
     pub desktop_added: bool,
     pub desktop_found: bool,
 }
@@ -130,15 +130,15 @@ impl Claude {
         self.prefs()
     }
 
-    /// Adds Stow to Claude's desktop app config, keeping everything else in it. Claude picks it up on its next launch.
+    /// Adds Spaera to Claude's desktop app config, keeping everything else in it. Claude picks it up on its next launch.
     pub fn add_to_desktop(&self) -> Result<ClaudePrefs, String> {
         let command = executable();
-        let config = read_desktop_config().map_err(|_| "Claude's settings file could not be read, so Stow left it as it is.".to_string())?;
-        let updated = with_stow(config.unwrap_or_else(|| json!({})), &command)?;
+        let config = read_desktop_config().map_err(|_| "Claude's settings file could not be read, so Spaera left it as it is.".to_string())?;
+        let updated = with_spaera(config.unwrap_or_else(|| json!({})), &command)?;
         let dir = desktop_dir();
         std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
         let text = serde_json::to_string_pretty(&updated).map_err(|error| error.to_string())?;
-        let temporary = dir.join(".claude_desktop_config.stow.json");
+        let temporary = dir.join(".claude_desktop_config.spaera.json");
         std::fs::write(&temporary, format!("{text}\n")).map_err(|error| error.to_string())?;
         std::fs::rename(&temporary, desktop_config()).map_err(|error| error.to_string())?;
         Ok(self.set_enabled(true))
@@ -171,7 +171,7 @@ impl Claude {
             let listener = match tokio::net::UnixListener::bind(&path) {
                 Ok(listener) => listener,
                 Err(error) => {
-                    eprintln!("Stow could not open the Claude socket: {error}");
+                    eprintln!("Spaera could not open the Claude socket: {error}");
                     return;
                 }
             };
@@ -247,7 +247,7 @@ impl Claude {
             }
             "resources/list" => Ok(json!({ "resources": [] })),
             "prompts/list" => Ok(json!({ "prompts": [] })),
-            _ => Err((-32601, "Stow does not know that method.")),
+            _ => Err((-32601, "Spaera does not know that method.")),
         };
         Some(match reply {
             Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
@@ -257,7 +257,7 @@ impl Claude {
 
     async fn call(&self, name: &str, arguments: &Value) -> Value {
         if !tools().iter().any(|tool| tool["name"] == name) {
-            return tool_error("Stow has no tool by that name.");
+            return tool_error("Spaera has no tool by that name.");
         }
         if !self.enabled.load(Ordering::SeqCst) {
             return tool_error(OFF);
@@ -273,25 +273,25 @@ impl Claude {
             "get_item_info" => match path_arg(arguments, "path") {
                 Ok(path) => {
                     let info = if is_demo() { Some(demo::demo_info(&path)) } else { blocking(move || crate::info::item_info(&path)).await.flatten() };
-                    info.map_or_else(|| tool_error("Stow could not read that path."), |info| tool_result(&info))
+                    info.map_or_else(|| tool_error("Spaera could not read that path."), |info| tool_result(&info))
                 }
                 Err(error) => tool_error(&error),
             },
             "list_developer_tools" => {
                 let tools = if is_demo() { Some(crate::devtools::demo_tools()) } else { let tools = state.devtools.clone(); blocking(move || tools.report_all()).await };
-                tools.map_or_else(|| tool_error("Stow could not check the developer tools."), |tools| {
-                    tool_result(&json!({ "tools": tools, "note": "Each tool's cleanup runs its own command and cannot be undone, so only the person can start it, from Developer tools in Stow." }))
+                tools.map_or_else(|| tool_error("Spaera could not check the developer tools."), |tools| {
+                    tool_result(&json!({ "tools": tools, "note": "Each tool's cleanup runs its own command and cannot be undone, so only the person can start it, from Developer tools in Spaera." }))
                 })
             }
             "list_git_worktrees" => {
                 let report = if is_demo() { Some(crate::worktrees::demo_worktrees()) } else { let worktrees = state.worktrees.clone(); blocking(move || worktrees.report()).await };
-                report.map_or_else(|| tool_error("Stow could not check git worktrees."), |report| {
-                    tool_result(&json!({ "report": report, "note": "Removing a worktree is done by the person, from Git worktrees in Stow." }))
+                report.map_or_else(|| tool_error("Spaera could not check git worktrees."), |report| {
+                    tool_result(&json!({ "report": report, "note": "Removing a worktree is done by the person, from Git worktrees in Spaera." }))
                 })
             }
             "explain_system_data" => {
                 let parts = if is_demo() { Some(crate::systemdata::demo_parts()) } else { blocking(crate::systemdata::report).await };
-                parts.map_or_else(|| tool_error("Stow could not read System Data."), |parts| tool_result(&json!({ "parts": parts, "note": "System Data is explained only. Stow does not remove any of it." })))
+                parts.map_or_else(|| tool_error("Spaera could not read System Data."), |parts| tool_result(&json!({ "parts": parts, "note": "System Data is explained only. Spaera does not remove any of it." })))
             }
             "list_recently_moved" => {
                 let items = if is_demo() { demo::demo_moved() } else { let db = state.db.clone(); blocking(move || db.read(|store| store.read_moved())).await.unwrap_or_default() };
@@ -309,12 +309,12 @@ impl Claude {
                 }
                 tool_result(&state.scanner.put_back(ids).await)
             }
-            _ => tool_error("Stow has no tool by that name."),
+            _ => tool_error("Spaera has no tool by that name."),
         }
     }
 
     async fn overview(&self, state: &AppState) -> Value {
-        let volume = if is_demo() { Ok(demo::demo_volume()) } else { blocking(crate::volume::read_volume).await.unwrap_or_else(|| Err("Stow could not read the disk.".to_string())) };
+        let volume = if is_demo() { Ok(demo::demo_volume()) } else { blocking(crate::volume::read_volume).await.unwrap_or_else(|| Err("Spaera could not read the disk.".to_string())) };
         let scan = saved_scan(state).await;
         let scanning = state.activity.list().into_iter().find(|task| task.kind == "scan");
         let alone = state.scanner.left_alone();
@@ -331,8 +331,8 @@ impl Claude {
             "verdicts": {
                 "clear": "An app rebuilds it. Safe to delete.",
                 "optional": "Probably not needed, but it may be the only copy. Ask before suggesting it.",
-                "keep": "Stow will not offer it.",
-                "mandatory": "macOS or an app needs it. Stow will not offer it."
+                "keep": "Spaera will not offer it.",
+                "mandatory": "macOS or an app needs it. Spaera will not offer it."
             },
             "note": if scan.is_none() { "No scan yet. Call scan_mac." } else { "Items marked alsoCountedElsewhere overlap others; leave them out of totals." }
         }))
@@ -341,7 +341,7 @@ impl Claude {
     async fn move_to_bin(&self, state: &AppState, arguments: &Value) -> Value {
         let reason = arguments.get("reason").and_then(Value::as_str).map(|text| text.trim().chars().take(400).collect::<String>()).unwrap_or_default();
         if reason.is_empty() {
-            return tool_error("Say in reason why these are safe to move. Stow shows it to the person.");
+            return tool_error("Say in reason why these are safe to move. Spaera shows it to the person.");
         }
         let paths = match paths_arg(arguments) {
             Ok(paths) => paths,
@@ -360,14 +360,14 @@ impl Claude {
             }
         }
         if targets.is_empty() {
-            return tool_result(&json!({ "moved": [], "refused": refused, "note": "Stow would not offer any of these, so it did not ask." }));
+            return tool_result(&json!({ "moved": [], "refused": refused, "note": "Spaera would not offer any of these, so it did not ask." }));
         }
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let (sender, receiver) = oneshot::channel();
         {
             let mut pending = lock(&self.pending);
             if pending.is_some() {
-                return tool_error("Stow is already waiting for the person to answer another request. Try again once they have.");
+                return tool_error("Spaera is already waiting for the person to answer another request. Try again once they have.");
             }
             *pending = Some((id, sender));
         }
@@ -378,7 +378,7 @@ impl Claude {
             Ok(Err(_)) => Answer::default(),
             Err(_) => {
                 self.close_pending();
-                return tool_result(&json!({ "moved": [], "refused": refused, "note": "The person did not answer in Stow, so nothing moved." }));
+                return tool_result(&json!({ "moved": [], "refused": refused, "note": "The person did not answer in Spaera, so nothing moved." }));
             }
         };
         if !answer.approved {
@@ -408,7 +408,7 @@ fn parse_request(message: &Value) -> Result<RpcRequest, Option<Value>> {
         return Err(Some(error_reply(Value::Null, -32600, "Send one request at a time.")));
     };
     let Some(method) = object.get("method").and_then(Value::as_str) else {
-        // An answer to a request Stow never sends, or junk.
+        // An answer to a request Spaera never sends, or junk.
         return Err(id.map(|id| error_reply(id, -32600, "That request has no method.")));
     };
     Ok(RpcRequest { id, method: method.to_string(), params: object.get("params").cloned().unwrap_or_else(|| json!({})) })
@@ -418,7 +418,7 @@ fn initialize(requested: Option<&str>) -> Value {
     json!({
         "protocolVersion": negotiate(requested),
         "capabilities": { "tools": {} },
-        "serverInfo": { "name": "stow", "title": "Stow", "version": crate::model::app_version() },
+        "serverInfo": { "name": "spaera", "title": "Spaera", "version": crate::model::app_version() },
         "instructions": INSTRUCTIONS
     })
 }
@@ -435,17 +435,17 @@ pub fn tools() -> Vec<Value> {
     let path = json!({ "type": "object", "properties": { "path": { "type": "string", "description": "An absolute path, or one starting with ~/." } }, "required": ["path"] });
     let none = json!({ "type": "object", "properties": {} });
     vec![
-        json!({ "name": "get_storage_overview", "description": "Disk space, when Stow last scanned, whether a scan is running, what is safe to delete, the Left alone list, and every place Stow measured with its size, verdict and biggest parts.", "inputSchema": none, "annotations": read_only("Storage overview") }),
-        json!({ "name": "scan_mac", "description": "Starts a fresh scan of this Mac, the same as pressing Scan in Stow. It returns at once; check get_storage_overview until scanning is false. Takes a minute or two.", "inputSchema": none, "annotations": { "title": "Scan this Mac", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } }),
-        json!({ "name": "list_folder", "description": "What is inside a folder Stow measured, largest first, with each row's verdict and whether Stow would offer it for the Bin. Sizes may still be measuring; call again for final numbers.", "inputSchema": path, "annotations": read_only("List a folder") }),
+        json!({ "name": "get_storage_overview", "description": "Disk space, when Spaera last scanned, whether a scan is running, what is safe to delete, the Left alone list, and every place Spaera measured with its size, verdict and biggest parts.", "inputSchema": none, "annotations": read_only("Storage overview") }),
+        json!({ "name": "scan_mac", "description": "Starts a fresh scan of this Mac, the same as pressing Scan in Spaera. It returns at once; check get_storage_overview until scanning is false. Takes a minute or two.", "inputSchema": none, "annotations": { "title": "Scan this Mac", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false } }),
+        json!({ "name": "list_folder", "description": "What is inside a folder Spaera measured, largest first, with each row's verdict and whether Spaera would offer it for the Bin. Sizes may still be measuring; call again for final numbers.", "inputSchema": path, "annotations": read_only("List a folder") }),
         json!({ "name": "get_item_info", "description": "Dates (created, changed, last opened) and item count for a file or folder.", "inputSchema": path, "annotations": read_only("Item details") }),
         json!({ "name": "list_developer_tools", "description": "Developer tools found on this Mac (Docker, npm, Homebrew and others) and how much each one's own cleanup would free.", "inputSchema": none, "annotations": read_only("Developer tools") }),
         json!({ "name": "list_git_worktrees", "description": "Extra git worktrees in the home folder (including those made by coding agents), with whether each is clean, merged or has work that is not pushed.", "inputSchema": none, "annotations": read_only("Git worktrees") }),
         json!({ "name": "explain_system_data", "description": "What makes up macOS System Data: snapshots, swap, sleep image, temporary files and caches.", "inputSchema": none, "annotations": read_only("System Data") }),
-        json!({ "name": "list_recently_moved", "description": "What Stow moved to the Bin and can still put back, newest first, with the id put_back needs.", "inputSchema": none, "annotations": read_only("Recently moved") }),
+        json!({ "name": "list_recently_moved", "description": "What Spaera moved to the Bin and can still put back, newest first, with the id put_back needs.", "inputSchema": none, "annotations": read_only("Recently moved") }),
         json!({
             "name": "move_to_bin",
-            "description": "Asks the person to move things to the Bin. Stow opens its Move to Bin dialog with your reason and waits up to five minutes for them to confirm. Only paths Stow measured and would offer itself (clear or optional, inside the home folder, not left alone) are shown; the rest come back as refused. Nothing is deleted: the Bin keeps them until the person empties it.",
+            "description": "Asks the person to move things to the Bin. Spaera opens its Move to Bin dialog with your reason and waits up to five minutes for them to confirm. Only paths Spaera measured and would offer itself (clear or optional, inside the home folder, not left alone) are shown; the rest come back as refused. Nothing is deleted: the Bin keeps them until the person empties it.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -458,7 +458,7 @@ pub fn tools() -> Vec<Value> {
         }),
         json!({
             "name": "put_back",
-            "description": "Puts things Stow moved back where they were, by id from list_recently_moved. It never replaces something new at the same place.",
+            "description": "Puts things Spaera moved back where they were, by id from list_recently_moved. It never replaces something new at the same place.",
             "inputSchema": { "type": "object", "properties": { "ids": { "type": "array", "items": { "type": "integer" }, "minItems": 1 } }, "required": ["ids"] },
             "annotations": { "title": "Put back from the Bin", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
         }),
@@ -482,7 +482,7 @@ fn scan(state: &AppState) -> Value {
 async fn list_folder(state: &AppState, path: &str) -> Value {
     let result = if is_demo() { demo::demo_listing(path) } else { state.scanner.open_folder(path).await };
     let Some(listing) = result.listing else {
-        return tool_error(result.error.as_deref().unwrap_or("Stow could not open that folder."));
+        return tool_error(result.error.as_deref().unwrap_or("Spaera could not open that folder."));
     };
     let alone = state.scanner.left_alone();
     let rows: Vec<Value> = listing
@@ -570,7 +570,7 @@ fn default_summary(verdict: Verdict) -> &'static str {
     if verdict == Verdict::Clear {
         "The app that made this rebuilds it when it needs it."
     } else {
-        "Stow found this is probably not needed."
+        "Spaera found this is probably not needed."
     }
 }
 
@@ -652,7 +652,7 @@ fn desktop_config() -> PathBuf {
     desktop_dir().join("claude_desktop_config.json")
 }
 
-// Ok(None) when there is no file yet. An Err means a file Stow must not touch, because it could not read it.
+// Ok(None) when there is no file yet. An Err means a file Spaera must not touch, because it could not read it.
 fn read_desktop_config() -> Result<Option<Value>, ()> {
     match std::fs::read_to_string(desktop_config()) {
         Ok(text) if text.trim().is_empty() => Ok(None),
@@ -668,19 +668,19 @@ pub fn desktop_lists(config: &Value, command: &str) -> bool {
     })
 }
 
-/// The config with a `stow` server added or updated. Other servers and settings stay as they were.
-pub fn with_stow(mut config: Value, command: &str) -> Result<Value, String> {
+/// The config with a `spaera` server added or updated. Other servers and settings stay as they were.
+pub fn with_spaera(mut config: Value, command: &str) -> Result<Value, String> {
     if command.is_empty() {
-        return Err("Stow could not find its own app.".to_string());
+        return Err("Spaera could not find its own app.".to_string());
     }
     let Some(object) = config.as_object_mut() else {
-        return Err("Claude's settings file is not what Stow expected, so it left it as it is.".to_string());
+        return Err("Claude's settings file is not what Spaera expected, so it left it as it is.".to_string());
     };
     let servers = object.entry("mcpServers").or_insert_with(|| json!({}));
     let Some(servers) = servers.as_object_mut() else {
-        return Err("Claude's settings file is not what Stow expected, so it left it as it is.".to_string());
+        return Err("Claude's settings file is not what Spaera expected, so it left it as it is.".to_string());
     };
-    servers.insert("stow".to_string(), json!({ "command": command, "args": ["--mcp"] }));
+    servers.insert("spaera".to_string(), json!({ "command": command, "args": ["--mcp"] }));
     Ok(config)
 }
 
@@ -775,7 +775,7 @@ mod tests {
     }
 
     #[test]
-    fn overview_offers_only_what_stow_would_and_honours_left_alone() {
+    fn overview_offers_only_what_spaera_would_and_honours_left_alone() {
         let caches = item(
             "/Users/alex/Library/Caches",
             Verdict::Clear,
@@ -805,14 +805,14 @@ mod tests {
     #[test]
     fn desktop_config_keeps_everything_else() {
         let config = json!({ "mcpServers": { "other": { "command": "x" } }, "globalShortcut": "Cmd+Space" });
-        let updated = with_stow(config, "/Applications/Stow.app/Contents/MacOS/stow").unwrap();
+        let updated = with_spaera(config, "/Applications/Spaera.app/Contents/MacOS/stow").unwrap();
         assert_eq!(updated["globalShortcut"], "Cmd+Space");
         assert_eq!(updated["mcpServers"]["other"]["command"], "x");
-        assert!(desktop_lists(&updated, "/Applications/Stow.app/Contents/MacOS/stow"));
+        assert!(desktop_lists(&updated, "/Applications/Spaera.app/Contents/MacOS/stow"));
         assert!(!desktop_lists(&updated, "/elsewhere/stow"));
-        assert!(with_stow(json!({}), "/s").unwrap()["mcpServers"]["stow"]["args"] == json!(["--mcp"]));
-        assert!(with_stow(json!({ "mcpServers": [] }), "/s").is_err());
-        assert!(with_stow(json!([]), "/s").is_err());
-        assert!(with_stow(json!({}), "").is_err());
+        assert!(with_spaera(json!({}), "/s").unwrap()["mcpServers"]["spaera"]["args"] == json!(["--mcp"]));
+        assert!(with_spaera(json!({ "mcpServers": [] }), "/s").is_err());
+        assert!(with_spaera(json!([]), "/s").is_err());
+        assert!(with_spaera(json!({}), "").is_err());
     }
 }

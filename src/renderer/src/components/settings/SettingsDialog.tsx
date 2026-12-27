@@ -25,10 +25,10 @@ const PANES: { id: Pane; label: string; icon: LucideIcon }[] = [
 const MACHINES_PANE: { id: Pane; label: string; icon: LucideIcon } = { id: 'machines', label: 'Machines', icon: Monitor }
 
 const AUTO_SCAN: { value: AutoScan; label: string; hint: string }[] = [
-  { value: 'off', label: 'Off', hint: 'Stow scans only when you press Scan again.' },
-  { value: 'launch', label: 'When Stow opens', hint: 'Each time you open it, after the first scan you start yourself.' },
-  { value: 'daily', label: 'Daily', hint: 'When the last scan is a day old, while Stow is open.' },
-  { value: 'weekly', label: 'Weekly', hint: 'When the last scan is a week old, while Stow is open.' }
+  { value: 'off', label: 'Off', hint: 'Spaera scans only when you press Scan again.' },
+  { value: 'launch', label: 'When Spaera opens', hint: 'Each time you open it, after the first scan you start yourself.' },
+  { value: 'daily', label: 'Daily', hint: 'When the last scan is a day old, while Spaera is open.' },
+  { value: 'weekly', label: 'Weekly', hint: 'When the last scan is a week old, while Spaera is open.' }
 ]
 
 const SECTIONS: { id: SidebarSection; label: string; hint: string; icon: LucideIcon }[] = [
@@ -66,14 +66,14 @@ export function SettingsDialog({
   onAutoScan: (choice: AutoScan) => void
   sections: Record<SidebarSection, boolean>
   onSection: (section: SidebarSection, shown: boolean) => void
-  // Opens the help page on Stow's website.
+  // Opens the help page on Spaera's website.
   onHelp: () => void
   // Settings › Menu bar: the menu bar item and the low-space note.
   menuBar: ReactNode
   // Settings › Recently moved and Settings › Left alone.
   moved: ReactNode
   leftAlone: ReactNode
-  // Settings › Claude: the local MCP server and how to add Stow to Claude.
+  // Settings › Claude: the local MCP server and how to add Spaera to Claude.
   claude: ReactNode
   // Settings › Machines, only in builds with Machines on.
   machines?: ReactNode
@@ -135,7 +135,7 @@ export function SettingsDialog({
               <button
                 type="button"
                 onClick={onHelp}
-                title="Opens Stow’s help page in your browser (⇧⌘/)"
+                title="Opens Spaera’s help page in your browser (⇧⌘/)"
                 className="text-mist hover:bg-raised/60 hover:text-ink focus-visible:outline-harbor flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm font-semibold tracking-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <span className="grid size-6 place-items-center rounded-md" aria-hidden>
@@ -153,12 +153,12 @@ export function SettingsDialog({
               <div className="min-w-0">
                 <h3 className="font-display text-lg leading-tight tracking-tight">{panes.find((entry) => entry.id === pane)?.label}</h3>
                 <p className="text-mist mt-0.5 text-sm">
-                  {pane === 'appearance' && 'How Stow looks.'}
+                  {pane === 'appearance' && 'How Spaera looks.'}
                   {pane === 'sidebar' && 'Choose what the sidebar shows. The shelves are always there.'}
-                  {pane === 'scanning' && 'When Stow measures this Mac again.'}
+                  {pane === 'scanning' && 'When Spaera measures this Mac again.'}
                   {pane === 'menubar' && 'Free space at a glance, and a note before the disk is full.'}
-                  {pane === 'moved' && `What Stow moved to the ${BIN}. Put something back while it is still there.`}
-                  {pane === 'alone' && `Folders Stow never offers for the ${BIN}, with everything inside them.`}
+                  {pane === 'moved' && `What Spaera moved to the ${BIN}. Put something back while it is still there.`}
+                  {pane === 'alone' && `Folders Spaera never offers for the ${BIN}, with everything inside them.`}
                   {pane === 'claude' && 'Ask Claude about your disk. You still confirm every move.'}
                   {pane === 'machines' && 'Pair other computers to scan and clean them from here.'}
                 </p>

@@ -3,7 +3,7 @@
 //
 //   RELAY=http://127.0.0.1:8787 npx tsx test/e2e.ts    (relay started with BILLING=test)
 //
-// The test plays the Stow app: it makes the pairing key and its own key pair, checks the machine's
+// The test plays the Spaera app: it makes the pairing key and its own key pair, checks the machine's
 // proof, and seals every request, so it also shows that the relay only ever sees sealed text.
 
 import assert from 'node:assert/strict'
@@ -17,7 +17,7 @@ import { PROTOCOL } from '../../src/shared/remote/protocol'
 import { checkProof, newKeyPair, newPairingKey, prove, seal, sessionKey, unseal } from '../../src/shared/remote/seal'
 
 const RELAY = process.env.RELAY ?? 'http://127.0.0.1:8787'
-const AGENT = resolve(import.meta.dirname, '../../agent/dist/stow-agent.mjs')
+const AGENT = resolve(import.meta.dirname, '../../agent/dist/spaera-agent.mjs')
 if (process.platform !== 'linux') throw new Error('The end-to-end check fakes a Linux home folder.')
 
 const home = await mkdtemp(join(tmpdir(), 'stow-e2e-home-'))
@@ -69,7 +69,7 @@ const keys = await newKeyPair()
 const pairingKey = newPairingKey()
 const pairMessage = JSON.stringify({ type: 'pair', appKey: keys.publicKey, appProof: await prove(pairingKey, 'app', keys.publicKey) })
 
-// Pairing is Stow Plus: refused on the free plan, allowed in the trial, which works once.
+// Pairing is Spaera Plus: refused on the free plan, allowed in the trial, which works once.
 app.send(pairMessage)
 assert.equal((await next((m) => m.type === 'error')).code, 'plan')
 app.send(JSON.stringify({ type: 'trial' }))
@@ -78,7 +78,7 @@ assert.deepEqual([trial.tier, trial.state, trial.machineLimit], ['trial', 'activ
 app.send(JSON.stringify({ type: 'trial' }))
 assert.match((await next((m) => m.type === 'error')).error, /trial has been used/)
 
-// A licence key: unknown ones are refused, a good one makes it Stow Plus.
+// A licence key: unknown ones are refused, a good one makes it Spaera Plus.
 app.send(JSON.stringify({ type: 'licence', key: 'STOW-NOPE-1234' }))
 assert.equal((await next((m) => m.type === 'error')).code, 'licence')
 app.send(JSON.stringify({ type: 'licence', key: 'STOW-TEST-OK-AB12' }))
@@ -181,7 +181,7 @@ app.send(JSON.stringify({ type: 'forget', machineId: machine.id }))
 await next((m) => m.type === 'machines' && m.machines.length === 0)
 const code_ = await new Promise((ok) => agent.on('exit', ok))
 assert.equal(code_, 0)
-assert.equal(existsSync(join(home, '.config', 'stow-agent')), false, 'everything the agent kept is gone')
+assert.equal(existsSync(join(home, '.config', 'spaera-agent')), false, 'everything the agent kept is gone')
 console.log('forgotten; agent exited and removed its pairing')
 
 // Offline machines answer at once.
@@ -195,7 +195,7 @@ const refused = spawn(process.execPath, [AGENT, 'pair', forged.code, '--key', pa
 let refusal = ''
 refused.stderr.on('data', (data) => (refusal += data))
 assert.equal(await new Promise((ok) => refused.on('exit', ok)), 1)
-assert.match(refusal, /did not come from your Stow/)
+assert.match(refusal, /did not come from your Spaera/)
 await next((m) => m.type === 'machines' && m.machines.length === 0)
 console.log('refused a forged app key')
 

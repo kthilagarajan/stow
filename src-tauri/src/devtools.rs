@@ -150,7 +150,7 @@ impl DevTools {
 
     pub fn clean(&self, id: &str) -> DevCleanResult {
         let Some(tool) = TOOLS.iter().find(|tool| tool.id == id) else {
-            return DevCleanResult { ok: false, error: Some("Stow does not know that tool.".into()), output: String::new(), tool: None };
+            return DevCleanResult { ok: false, error: Some("Spaera does not know that tool.".into()), output: String::new(), tool: None };
         };
         if !self.cleaning.lock().unwrap_or_else(|poison| poison.into_inner()).insert(tool.id) {
             return DevCleanResult { ok: false, error: Some(format!("{} is already cleaning up.", tool.name)), output: String::new(), tool: None };

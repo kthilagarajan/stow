@@ -4,7 +4,7 @@
 
 use security_framework::passwords::{get_generic_password, set_generic_password};
 
-const SERVICE: &str = "Stow Machines";
+const SERVICE: &str = "Spaera Machines";
 const MAX_BYTES: usize = 64 * 1024;
 // errSecItemNotFound
 const NOT_FOUND: i32 = -25300;
@@ -21,15 +21,15 @@ pub fn read() -> Result<Option<String>, String> {
     match get_generic_password(SERVICE, account()) {
         Ok(bytes) => Ok(String::from_utf8(bytes).ok().filter(|text| valid(text))),
         Err(error) if error.code() == NOT_FOUND => Ok(None),
-        Err(error) => Err(format!("Stow could not read its Machines keys from the Keychain ({error}).")),
+        Err(error) => Err(format!("Spaera could not read its Machines keys from the Keychain ({error}).")),
     }
 }
 
 pub fn write(value: &str) -> Result<(), String> {
     if !valid(value) {
-        return Err("Stow refused to save keys it does not recognise.".into());
+        return Err("Spaera refused to save keys it does not recognise.".into());
     }
-    set_generic_password(SERVICE, account(), value.as_bytes()).map_err(|error| format!("Stow could not save its Machines keys to the Keychain ({error})."))
+    set_generic_password(SERVICE, account(), value.as_bytes()).map_err(|error| format!("Spaera could not save its Machines keys to the Keychain ({error})."))
 }
 
 pub fn valid(value: &str) -> bool {

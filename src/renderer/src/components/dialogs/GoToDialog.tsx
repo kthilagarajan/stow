@@ -73,7 +73,7 @@ export function GoToDialog({
             Go to a folder
           </h2>
           <p className="text-mist mt-2 text-sm leading-relaxed">
-            Stow measures it and lists what is inside. Outside the usual places, only caches, installers, and dependencies can go to the {BIN}.
+            Spaera measures it and lists what is inside. Outside the usual places, only caches, installers, and dependencies can go to the {BIN}.
           </p>
           <label htmlFor="goto-path" className="sr-only">
             Folder path

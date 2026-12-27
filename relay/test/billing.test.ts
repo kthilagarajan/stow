@@ -1,4 +1,4 @@
-// The Dodo Payments provider against a stand-in for its API: only Stow Plus keys of our business count.
+// The Dodo Payments provider against a stand-in for its API: only Spaera Plus keys of our business count.
 import assert from 'node:assert/strict'
 import { provider } from '../src/billing'
 const calls: any[] = []
@@ -17,7 +17,7 @@ const g = await p.lookup('2b1f8e2d-c41e-4e8f-b2d3-d9fd61c38f43')
 assert.ok(g && g.id.startsWith('dodo-') && g.hint === '8F43')
 assert.deepEqual(await p.activate('k'), { activationId: 'lki_1' })
 activateBody = { id: 'lki_2', business_id: 'biz_other', product: { product_id: 'pdt_year' } }
-assert.match((await p.activate('k')) as any && (await p.activate('k') as any).error, /not a Stow Plus/)
+assert.match((await p.activate('k')) as any && (await p.activate('k') as any).error, /not a Spaera Plus/)
 assert.equal(calls.filter((c) => c[0] === '/licenses/deactivate').length, 2)
 activateBody = { id: 'lki_3', business_id: 'biz_ours', product: { product_id: 'pdt_other' } }
 assert.ok('error' in (await p.activate('k')))

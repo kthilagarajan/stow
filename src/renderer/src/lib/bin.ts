@@ -1,4 +1,4 @@
-// macOS calls it the Bin in Commonwealth English and the Trash elsewhere. Stow uses the same word Finder does.
+// macOS calls it the Bin in Commonwealth English and the Trash elsewhere. Spaera uses the same word Finder does.
 const BIN_REGIONS = new Set(['GB', 'IE', 'AU', 'NZ', 'IN', 'ZA', 'SG', 'HK', 'MY', 'PK', 'NG', 'KE'])
 
 function binWord(): 'Bin' | 'Trash' {

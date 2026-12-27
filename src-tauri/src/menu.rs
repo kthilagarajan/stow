@@ -76,7 +76,7 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
 }
 
 /// The help page on Spaera's website. Fixed here, so the window can only ask for this one page.
-const HELP_URL: &str = "https://stow.manymagic.com/help/";
+const HELP_URL: &str = "https://spaera.manymagic.com/help/";
 
 pub fn open_help() {
     let _ = std::process::Command::new("open").arg(HELP_URL).spawn();
@@ -86,7 +86,7 @@ pub fn open_help() {
 // A test build (STOW_PLUS_URL set at build time) opens the test site, whose checkout charges nothing.
 const PLUS_URL: &str = match option_env!("STOW_PLUS_URL") {
     Some(url) if !url.is_empty() => url,
-    _ => "https://stow.manymagic.com/plus/",
+    _ => "https://spaera.manymagic.com/plus/",
 };
 
 pub fn open_plus() {

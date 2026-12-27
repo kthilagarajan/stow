@@ -1,6 +1,6 @@
 # Spaera relay
 
-Deployed as the one Worker behind https://stow.manymagic.com: the relay answers `/v1/`, `src/downloads.ts` serves the installers from the `stow-releases` R2 bucket under `/download/`, and the built website (`site/dist`) is served for everything else. `npm run deploy` builds the site first.
+Deployed as the one Worker behind https://spaera.manymagic.com: the relay answers `/v1/`, `src/downloads.ts` serves the installers from the `stow-releases` R2 bucket under `/download/`, and the built website (`site/dist`) is served for everything else. `npm run deploy` builds the site first.
 
 A Cloudflare Worker with two Durable Objects that lets the Spaera app reach the agents on paired machines. It routes messages and tracks which machines are online. It does not decide what is deleted; each agent checks every request against its own last scan (`src/shared/remote/guard.ts`).
 

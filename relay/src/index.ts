@@ -81,10 +81,15 @@ const LICENCE_KEY = /^[A-Za-z0-9-]{8,128}$/
 const STALE_MS = 100_000
 const SWEEP_MS = 60_000
 
+// The site's address before the rename. Its pages moved; connections under /v1/ still work there.
+const OLD_HOST = 'stow.manymagic.com'
+const NEW_ORIGIN = 'https://spaera.manymagic.com'
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
     try {
+      if (url.hostname === OLD_HOST && !url.pathname.startsWith('/v1/')) return Response.redirect(NEW_ORIGIN + url.pathname + url.search, 301)
       if (url.pathname === '/download' || url.pathname.startsWith('/download/')) return await downloads(request, env, url.pathname)
       if (!url.pathname.startsWith('/v1/')) {
         if (env.ASSETS) return await env.ASSETS.fetch(request)

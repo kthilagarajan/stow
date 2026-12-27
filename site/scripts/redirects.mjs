@@ -1,9 +1,9 @@
-// The old address (kthilagarajan.github.io/stow/) now only points people to stow.manymagic.com.
+// The old address (kthilagarajan.github.io/stow/) now only points people to spaera.manymagic.com.
 // Stow 1.4.0 and earlier open its help page from the app, so those paths keep working.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const target = 'https://stow.manymagic.com'
+const target = 'https://spaera.manymagic.com'
 const out = process.argv[2] ?? 'redirect-dist'
 for (const path of ['', 'help/', 'plus/']) {
   const url = `${target}/${path}`

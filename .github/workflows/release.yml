@@ -51,11 +51,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || (github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')))
     needs: check
     runs-on: macos-latest
-    # Machines and Spaera Plus are on in builds people download, talking to the relay at stow.manymagic.com.
+    # Machines and Spaera Plus are on in builds people download, talking to the relay at spaera.manymagic.com.
     # A manual run with relay=test builds against the test relay instead; it is never published.
     env:
       VITE_STOW_REMOTE: '1'
-      VITE_STOW_RELAY_URL: ${{ inputs.relay == 'test' && 'https://stow-test.manymagic.com' || 'https://stow.manymagic.com' }}
+      VITE_STOW_RELAY_URL: ${{ inputs.relay == 'test' && 'https://stow-test.manymagic.com' || 'https://spaera.manymagic.com' }}
       VITE_STOW_TEST: ${{ inputs.relay == 'test' && '1' || '' }}
       STOW_PLUS_URL: ${{ inputs.relay == 'test' && 'https://stow-test.manymagic.com/plus/' || '' }}
     steps:
@@ -188,13 +188,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Upload the installers to stow.manymagic.com
+      - name: Upload the installers to spaera.manymagic.com
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::warning::Cloudflare secrets are missing; the installers were not uploaded to stow.manymagic.com."
+            echo "::warning::Cloudflare secrets are missing; the installers were not uploaded to spaera.manymagic.com."
             exit 0
           fi
           version="${GITHUB_REF_NAME#v}"

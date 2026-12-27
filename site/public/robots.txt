@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://stow.manymagic.com/sitemap-index.xml
+Sitemap: https://spaera.manymagic.com/sitemap-index.xml

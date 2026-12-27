@@ -1,6 +1,6 @@
 # spaera-agent
 
-Lets [Spaera](https://stow.manymagic.com/) on your Mac scan and clean this machine. Works on Windows, Linux and macOS, with Node.js 22.4 or later.
+Lets [Spaera](https://spaera.manymagic.com/) on your Mac scan and clean this machine. Works on Windows, Linux and macOS, with Node.js 22.4 or later.
 
 ```bash
 npx spaera-agent pair 7KQ-M4X --key … --relay https://…   # the command Spaera shows in Settings › Machines › Pair a machine

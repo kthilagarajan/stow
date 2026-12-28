@@ -30,16 +30,22 @@ export function usePlaces() {
 
   useEffect(() => {
     let live = true
-    window.stow
-      ?.suggestedFolders()
-      .then((found) => {
-        if (live) setSuggested(found)
-      })
-      .catch(() => {
-        // No suggestions; the sidebar works the same without them.
-      })
+    function look(): void {
+      window.stow
+        ?.suggestedFolders()
+        .then((found) => {
+          if (live) setSuggested((existing) => (JSON.stringify(existing) === JSON.stringify(found) ? existing : found))
+        })
+        .catch(() => {
+          // No suggestions; the sidebar works the same without them.
+        })
+    }
+    look()
+    // A folder may have been made or removed while Spaera was in the background.
+    window.addEventListener('focus', look)
     return () => {
       live = false
+      window.removeEventListener('focus', look)
     }
   }, [])
 

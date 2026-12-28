@@ -234,21 +234,21 @@ export function App() {
       setSelectedId(null)
     }
     setShelf(id)
-    if (id === 'other' && !systemData.parts) void systemData.check()
+    if (id === 'other') systemData.checkIfOld()
   }
 
   function openTools(): void {
     setPanel('tools')
     browse.reset()
     setSelectedId(null)
-    if (!devTools.tools) void devTools.check()
+    devTools.checkIfOld()
   }
 
   function openWorktrees(): void {
     setPanel('worktrees')
     browse.reset()
     setSelectedId(null)
-    if (!worktrees.report) void worktrees.check()
+    worktrees.checkIfOld()
   }
 
   // From the sidebar, where no dialog is open to show what went wrong.
@@ -554,10 +554,6 @@ export function App() {
                 move={lastMove}
                 onPutBack={moved.putBack}
                 onEmpty={() => setConfirmEmpty(true)}
-                onScan={() => {
-                  setLastMove(null)
-                  rescan()
-                }}
                 onDismiss={dismissMove}
               />
             )}
@@ -638,7 +634,7 @@ export function App() {
         sections={sidebar.shown}
         onSection={sidebar.show}
         onHelp={() => void window.stow?.openHelp()}
-        moved={<RecentlyMoved items={moved.items} putting={moved.putting} onRefresh={moved.refresh} onPutBack={moved.putBack} onScan={rescan} />}
+        moved={<RecentlyMoved items={moved.items} putting={moved.putting} onRefresh={moved.refresh} onPutBack={moved.putBack} />}
         leftAlone={<LeftAloneSettings />}
         menuBar={<MenuBarSettings prefs={menuBar} onChange={setMenuBar} />}
         claude={<ClaudeSettings />}

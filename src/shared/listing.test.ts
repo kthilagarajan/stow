@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { applyFolderProgress, mergeListing, noteFolderUpdate, orderEntries, type FolderProgress } from './listing'
+import { applyFolderProgress, forgetInProgress, mergeListing, noteFolderUpdate, orderEntries, type FolderProgress } from './listing'
 import type { FolderEntry, FolderListing, FolderUpdate } from './types'
 
 function entry(name: string, bytes = 0, measured = false): FolderEntry {
@@ -126,3 +126,24 @@ const ordered = orderEntries([entry('b'), entry('a10'), entry('small', 10, true)
 assert.deepEqual(ordered.map((item) => item.name), ['big', 'Also', 'small', 'a2', 'a10', 'b'])
 
 console.log('folder updates ok')
+
+// A row that moved to the Bin stays gone when a later size for the same folder arrives.
+const visited: FolderProgress = {
+  path: '/u/a',
+  token: 1,
+  bytes: 30,
+  sizes: {},
+  details: {},
+  entries: [
+    { name: 'old', path: '/u/a/old', bytes: 20, kind: 'folder', verdict: 'keep', summary: '', trashable: true, measured: true },
+    { name: 'older', path: '/u/a/older', bytes: 10, kind: 'folder', verdict: 'keep', summary: '', trashable: true, measured: true }
+  ],
+  smallerCount: 0,
+  smallerBytes: 0,
+  measuring: false,
+  limited: false
+}
+const without = forgetInProgress(visited, '/u/a/old')
+assert.deepEqual(without.entries?.map((entry) => entry.name), ['older'])
+assert.equal(without.bytes, 10)
+assert.equal(forgetInProgress(visited, '/u/b'), visited)

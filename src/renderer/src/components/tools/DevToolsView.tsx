@@ -60,7 +60,6 @@ export function DevToolsView({
                       title={tool.name}
                       tag={tool.estimate === 'holds' ? 'whole store' : undefined}
                       bytes={tool.bytes ?? 0}
-                      pending={checking}
                       summary={tool.note ?? tool.summary}
                       color={tool.ready ? verdicts.clear.bin : 'var(--mist)'}
                       icon={<TerminalSquare className="text-harbor size-5 shrink-0" aria-hidden />}

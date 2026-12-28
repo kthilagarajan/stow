@@ -14,6 +14,8 @@ export const IPC = {
   openFolder: 'folder:open',
   goTo: 'folder:go',
   folderUpdate: 'folder:update',
+  refreshFolder: 'folder:refresh',
+  folderChanged: 'folder:changed',
   pickFolder: 'folder:pick',
   setTheme: 'theme:set',
   fileIcons: 'icons:files',

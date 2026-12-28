@@ -1,8 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FolderEntry } from '@shared/types'
 import type { Place } from '@shared/places'
-import { applyFolderProgress, mergeListing, noteFolderUpdate, orderEntries, type FolderProgress } from '@shared/listing'
+import { applyFolderProgress, forgetInProgress, mergeListing, noteFolderUpdate, orderEntries, type FolderProgress } from '@shared/listing'
 import { applyBrowseTrash, canLookInside, type BrowseFrame, type FocusDetail } from '@/lib/browse'
+
+// How soon the open folder is read again after it changes. While changes keep coming it waits twenty times as long as the
+// last read took, so a big busy folder does not keep the disk working.
+const SOON_MS = 150
+const LEAST_MS = 2_000
+const MOST_MS = 5 * 60_000
+const RETRY_MS = 2_000
 
 function paint(frame: BrowseFrame, progress: Map<string, FolderProgress>): BrowseFrame {
   const next = applyFolderProgress(frame, progress.get(`${frame.path}\0${frame.token}`))
@@ -19,6 +26,95 @@ export function useBrowse() {
   // Counts every move between folders, so a slow answer cannot reopen a folder the person already left.
   const visit = useRef(0)
   const current = stack.at(-1) ?? null
+  const shown = useRef<BrowseFrame | null>(null)
+  shown.current = current
+  const live = useRef({ timer: 0, due: 0, reading: false, again: false, restUntil: 0 })
+
+  // Reads the open folder again: at once after something the person did, or paced when the disk keeps changing.
+  const refresh = useCallback((now = false): void => {
+    const state = live.current
+    if (state.reading) {
+      state.again = true
+      return
+    }
+    const due = Math.max(Date.now() + SOON_MS, now ? 0 : state.restUntil)
+    if (state.timer) {
+      if (state.due <= due) return
+      window.clearTimeout(state.timer)
+    }
+    state.due = due
+    state.timer = window.setTimeout(() => {
+      state.timer = 0
+      void read()
+    }, due - Date.now())
+  }, [])
+
+  async function read(): Promise<void> {
+    const state = live.current
+    const api = window.stow
+    const folder = shown.current?.path
+    // Out of sight, it is read when the window comes back.
+    if (!api || !folder || document.hidden) return
+    state.reading = true
+    const began = Date.now()
+    let retry = false
+    try {
+      const { gone, listing } = await api.refreshFolder(folder)
+      if (shown.current?.path !== folder) return
+      if (gone) {
+        // Step back to the folder above, which is then read again without it.
+        setPicked(null)
+        setStack((existing) => (existing.at(-1)?.path === folder ? existing.slice(0, -1) : existing))
+        state.again = true
+      } else if (!listing) {
+        retry = true
+      } else {
+        setStack((existing) =>
+          existing.map((frame) => {
+            if (frame.path !== listing.path) return frame
+            const next: BrowseFrame = { ...listing, label: frame.label, summary: frame.summary || listing.summary }
+            return paint(listing.measuring ? { ...mergeListing(frame, next), label: frame.label } : next, progress.current)
+          })
+        )
+        if (!listing.measuring) {
+          setPicked((entry) => (entry ? (listing.entries.find((item) => item.path === entry.path) ?? null) : entry))
+        }
+      }
+    } catch {
+      retry = true
+    } finally {
+      state.reading = false
+      const took = Date.now() - began
+      state.restUntil = Date.now() + (retry ? RETRY_MS : Math.min(MOST_MS, Math.max(LEAST_MS, took * 20)))
+      // The person may have opened another folder meanwhile, which should not wait for this one's rest.
+      const moved = shown.current?.path !== folder
+      if (state.again || retry || moved) {
+        state.again = false
+        refresh(moved)
+      }
+    }
+  }
+
+  useEffect(() => {
+    const stop = window.stow?.onFolderChanged((path) => {
+      if (shown.current && path === shown.current.path) refresh()
+    })
+    const onSight = (): void => refresh(true)
+    window.addEventListener('focus', onSight)
+    document.addEventListener('visibilitychange', onSight)
+    return () => {
+      stop?.()
+      window.removeEventListener('focus', onSight)
+      document.removeEventListener('visibilitychange', onSight)
+      window.clearTimeout(live.current.timer)
+      live.current.timer = 0
+    }
+  }, [refresh])
+
+  // A folder shows what was last measured at once, then what changed since.
+  useEffect(() => {
+    if (current?.path) refresh(true)
+  }, [current?.path, refresh])
 
   useEffect(() => {
     if (!window.stow) return
@@ -35,6 +131,8 @@ export function useBrowse() {
         if (sized === undefined) return entry
         return { ...entry, bytes: sized, measured: true }
       })
+      // Anything that changed while it was being measured.
+      if (!update.measuring && update.path === shown.current?.path) refresh()
     })
   }, [])
 
@@ -122,6 +220,8 @@ export function useBrowse() {
   }
 
   function forget(paths: string[]): void {
+    for (const [key, kept] of progress.current) progress.current.set(key, paths.reduce(forgetInProgress, kept))
+    refresh(true)
     setStack((existing) => paths.reduce((list, filePath) => applyBrowseTrash(list, filePath), existing))
     setPicked((entry) =>
       entry && paths.some((filePath) => entry.path === filePath || entry.path.startsWith(`${filePath}/`)) ? null : entry

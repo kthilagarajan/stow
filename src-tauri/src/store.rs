@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::items::{add_to_trash, apply_trash, clear_trash, freed_bytes};
 use crate::bin::MovedItem;
-use crate::model::{now_ms, EntryKind, SavedFolder, SavedFolderEntry, SavedScan, StorageChild, StorageItem, Verdict};
+use crate::model::{RootParts, now_ms, EntryKind, SavedFolder, SavedFolderEntry, SavedScan, StorageChild, StorageItem, Verdict};
 
 pub struct Store {
     conn: Connection,
@@ -91,6 +91,10 @@ impl Store {
               limited INTEGER NOT NULL,
               children TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS root_parts (
+                path TEXT PRIMARY KEY,
+                parts TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS moved (
               id INTEGER PRIMARY KEY,
               path TEXT NOT NULL,
@@ -149,29 +153,7 @@ impl Store {
         let tx = self.conn.transaction().map_err(|error| error.to_string())?;
         tx.execute("DELETE FROM item", []).map_err(|error| error.to_string())?;
         for item in &scan.items {
-            tx.execute(
-                "INSERT INTO item (
-                    id, title, path, bytes, verdict, grp, summary, detail,
-                    trashable, lift_from_parent, shadow, complete, limited, children
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
-                params![
-                    item.id,
-                    item.title,
-                    item.path,
-                    item.bytes as i64,
-                    item.verdict.as_str(),
-                    item.group,
-                    item.summary,
-                    item.detail,
-                    item.trashable as i64,
-                    item.lift_from_parent as i64,
-                    item.shadow as i64,
-                    item.complete as i64,
-                    item.limited as i64,
-                    serde_json::to_string(&item.children).unwrap_or_else(|_| "[]".to_string()),
-                ],
-            )
-            .map_err(|error| error.to_string())?;
+            insert_item(&tx, item).map_err(|error| error.to_string())?;
         }
         tx.execute(
             "INSERT OR REPLACE INTO scan (id, scanned_at, limited) VALUES (1, ?1, ?2)",
@@ -179,6 +161,27 @@ impl Store {
         )
         .map_err(|error| error.to_string())?;
         tx.commit().map_err(|error| error.to_string())
+    }
+
+    /// Replaces one row of the saved scan with a newer measurement, or drops it when what it showed is gone.
+    pub fn update_item(&mut self, id: &str, item: Option<&StorageItem>) {
+        let Ok(tx) = self.conn.transaction() else { return };
+        let done = tx.execute("DELETE FROM item WHERE id = ?1", params![id]).and_then(|_| item.map_or(Ok(0), |item| insert_item(&tx, item)));
+        if done.is_ok() {
+            let _ = tx.commit();
+        }
+    }
+
+    /// What a shelf row's folder is made of, so a later change inside it needs only that part measured.
+    pub fn save_parts(&self, path: &str, parts: &RootParts) {
+        let Ok(text) = serde_json::to_string(parts) else { return };
+        let _ = self.conn.execute("INSERT OR REPLACE INTO root_parts (path, parts) VALUES (?1, ?2)", params![path, text]);
+    }
+
+    pub fn read_parts(&self) -> Vec<(String, RootParts)> {
+        let Ok(mut statement) = self.conn.prepare("SELECT path, parts FROM root_parts") else { return Vec::new() };
+        let Ok(rows) = statement.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))) else { return Vec::new() };
+        rows.flatten().filter_map(|(path, text)| Some((path, serde_json::from_str(&text).ok()?))).collect()
     }
 
     pub fn clear_measured_trash(&mut self) {
@@ -250,6 +253,7 @@ impl Store {
     // A new scan starts over, so no folder keeps a listing from before it.
     pub fn clear_folders(&mut self) {
         let _ = self.conn.execute("DELETE FROM folder", []);
+        let _ = self.conn.execute("DELETE FROM root_parts", []);
     }
 
     pub fn persist_trash(&mut self, moved: &[TrashedPath]) {
@@ -267,6 +271,31 @@ impl Store {
         }
         let _ = self.write_scan(&SavedScan { items, ..current });
     }
+}
+
+fn insert_item(conn: &Connection, item: &StorageItem) -> rusqlite::Result<usize> {
+    conn.execute(
+        "INSERT INTO item (
+            id, title, path, bytes, verdict, grp, summary, detail,
+            trashable, lift_from_parent, shadow, complete, limited, children
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+        params![
+            item.id,
+            item.title,
+            item.path,
+            item.bytes as i64,
+            item.verdict.as_str(),
+            item.group,
+            item.summary,
+            item.detail,
+            item.trashable as i64,
+            item.lift_from_parent as i64,
+            item.shadow as i64,
+            item.complete as i64,
+            item.limited as i64,
+            serde_json::to_string(&item.children).unwrap_or_else(|_| "[]".to_string()),
+        ],
+    )
 }
 
 // What Spaera moved to the Bin stays listed for 30 days, or until the Bin is emptied.

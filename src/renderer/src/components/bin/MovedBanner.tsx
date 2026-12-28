@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, RefreshCw, Trash2, Undo2, X } from 'lucide-react'
+import { Check, Trash2, Undo2, X } from 'lucide-react'
 import type { PutBackResult } from '@shared/types'
 import { BIN } from '@/lib/bin'
 import { formatBytes } from '@/lib/format'
@@ -18,13 +18,11 @@ export function MovedBanner({
   move,
   onPutBack,
   onEmpty,
-  onScan,
   onDismiss
 }: {
   move: LastMove | null
   onPutBack: (ids: number[]) => Promise<PutBackResult>
   onEmpty: () => void
-  onScan: () => void
   onDismiss: () => void
 }) {
   const [phase, setPhase] = useState<'moved' | 'putting' | 'back'>('moved')
@@ -69,7 +67,7 @@ export function MovedBanner({
         </span>
         <span className="min-w-0 pr-2 pl-1.5">
           <span className="block truncate text-sm font-semibold tracking-tight">
-            {error ?? (phase === 'back' ? `Put back. Scan again to see ${many ? 'them' : 'it'} on the shelves.` : `Moved ${what} to the ${BIN}`)}
+            {error ?? (phase === 'back' ? `Put ${many ? 'them' : 'it'} back where ${many ? 'they were' : 'it was'}` : `Moved ${what} to the ${BIN}`)}
           </span>
           {phase !== 'back' && !error && (
             <span className="block truncate text-[11px] text-white/70">
@@ -77,11 +75,8 @@ export function MovedBanner({
             </span>
           )}
         </span>
-        {phase === 'back' ? (
-          <BannerButton onClick={onScan} icon={RefreshCw} label="Scan again" />
-        ) : (
-          move.ids.length > 0 &&
-          !error && <BannerButton onClick={() => void putBack()} icon={Undo2} label={phase === 'putting' ? 'Putting back…' : 'Put back'} disabled={phase === 'putting'} />
+        {phase !== 'back' && move.ids.length > 0 && !error && (
+          <BannerButton onClick={() => void putBack()} icon={Undo2} label={phase === 'putting' ? 'Putting back…' : 'Put back'} disabled={phase === 'putting'} />
         )}
         {phase === 'moved' && !error && <BannerButton onClick={onEmpty} icon={Trash2} label={`Empty ${BIN}`} />}
         <button

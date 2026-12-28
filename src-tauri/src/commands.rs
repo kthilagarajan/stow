@@ -4,7 +4,7 @@ use tauri::{AppHandle, State};
 use crate::assistant::open_assistant;
 use crate::demo::{self, is_demo};
 use crate::info::item_info;
-use crate::model::{AppMeta, AssistantResult, FolderResult, TrashBatchResult, TrashResult, UpdateResult, app_version};
+use crate::model::{AppMeta, AssistantResult, FolderRefresh, FolderResult, TrashBatchResult, TrashResult, UpdateResult, app_version};
 use crate::volume::read_volume;
 use crate::window::apply_theme;
 use crate::activity::ActivityTask;
@@ -173,7 +173,17 @@ pub async fn open_folder(state: State<'_, AppState>, path: Option<serde_json::Va
     let Some(path) = string_arg(path.as_ref()) else {
         return Ok(FolderResult::err("That path is not one Spaera measured."));
     };
-    Ok(state.scanner.open_folder(path).await)
+    Ok(state.scanner.viewed(state.scanner.open_folder(path).await))
+}
+
+// Asked for the folder on screen when it changed on disk. It reads and measures, and changes nothing.
+#[tauri::command(rename = "refreshFolder")]
+pub async fn refresh_folder(state: State<'_, AppState>, path: Option<serde_json::Value>) -> Result<FolderRefresh, String> {
+    let Some(path) = string_arg(path.as_ref()) else { return Ok(FolderRefresh::later()) };
+    if is_demo() {
+        return Ok(FolderRefresh::from(demo::demo_listing(path)));
+    }
+    Ok(state.scanner.refresh_folder(path).await)
 }
 
 #[tauri::command(rename = "goTo")]
@@ -187,7 +197,7 @@ pub async fn go_to(state: State<'_, AppState>, path: Option<serde_json::Value>) 
     let Some(path) = string_arg(path.as_ref()) else {
         return Ok(FolderResult::err("Type a folder path, like ~/Projects."));
     };
-    Ok(state.scanner.go_to(path).await)
+    Ok(state.scanner.viewed(state.scanner.go_to(path).await))
 }
 
 #[tauri::command(rename = "suggestedFolders")]
@@ -364,7 +374,9 @@ pub async fn clean_dev_tool(state: State<'_, AppState>, id: Option<serde_json::V
     }
     let _busy = state.activity.begin("tool-clean", crate::devtools::DevTools::name(&id).map(str::to_string));
     let tools = state.devtools.clone();
-    off_main(move || tools.clean(&id)).await
+    let result = off_main(move || tools.clean(&id)).await;
+    state.scanner.hurry();
+    result
 }
 
 #[tauri::command(rename = "worktrees")]
@@ -394,6 +406,7 @@ pub async fn remove_worktree(state: State<'_, AppState>, path: Option<serde_json
         }
     }
     let _busy = state.activity.begin("worktree-remove", Some(crate::paths::basename(&path)));
+    let _moving = state.scanner.moving();
     let worktrees = state.worktrees.clone();
     let result = off_main(move || worktrees.remove(&path)).await?;
     if let Some(moved) = result.moved.as_deref() {

@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { withoutGone } from '@shared/worktrees'
 import type { WorktreeReport, WorktreeResult } from '@shared/types'
+import { CHECK_AGAIN_MS } from '@/lib/pace'
 
 // Git worktrees: what the last search found, and how each removal went. Nothing is searched until the view first opens.
 export function useWorktrees() {
@@ -9,8 +10,16 @@ export function useWorktrees() {
   const [removing, setRemoving] = useState<string | null>(null)
   const [results, setResults] = useState<Record<string, WorktreeResult>>({})
 
+  const checkedAt = useRef(0)
+
+  // Opening the view shows what the last check found. Checking runs other programs, so it is not repeated each time.
+  function checkIfOld(): void {
+    if (Date.now() - checkedAt.current > CHECK_AGAIN_MS) void check()
+  }
+
   async function check(): Promise<void> {
     if (!window.stow || checking) return
+    checkedAt.current = Date.now()
     setChecking(true)
     try {
       setReport(await window.stow.worktrees())
@@ -34,5 +43,5 @@ export function useWorktrees() {
     }
   }
 
-  return { report, checking, removing, results, check, remove }
+  return { report, checking, removing, results, check, checkIfOld, remove }
 }

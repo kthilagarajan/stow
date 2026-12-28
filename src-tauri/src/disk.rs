@@ -22,6 +22,22 @@ pub fn scan_pool() -> &'static ThreadPool {
     POOL.get_or_init(|| build_pool("stow-scan", cores().max(4)))
 }
 
+/// For keeping up with changes in the background: two threads that macOS lets everything else go ahead of.
+pub fn quiet_pool() -> &'static ThreadPool {
+    static POOL: OnceLock<ThreadPool> = OnceLock::new();
+    POOL.get_or_init(|| {
+        ThreadPoolBuilder::new()
+            .num_threads(2)
+            .thread_name(|index| format!("stow-quiet-{index}"))
+            .start_handler(|_| {
+                // SAFETY: only lowers the priority of the thread that calls it.
+                unsafe { libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_UTILITY, 0) };
+            })
+            .build()
+            .expect("Spaera could not start its disk threads")
+    })
+}
+
 fn cores() -> usize {
     std::thread::available_parallelism().map(|count| count.get()).unwrap_or(4)
 }
@@ -127,6 +143,13 @@ impl<'a> Walk<'a> {
             .collect();
         let total = self.blocks(&meta) + files.bytes + dirs.iter().map(|(_, bytes)| bytes).sum::<u64>();
         Tree { total, dirs }
+    }
+
+    /// The folder's own size with the files directly inside it, and the folders directly inside it, none of them measured.
+    pub fn top(&self, path: &Path) -> Option<(u64, Vec<String>)> {
+        let meta = fs::symlink_metadata(path).ok()?;
+        let (files, dirs) = self.read(path, meta.dev());
+        Some((self.blocks(&meta) + files.bytes, dirs.into_iter().map(|(child, _)| child).collect()))
     }
 
     /// Like `size`, and also what the row is made of. Costs the same walk: every entry is already read once to be counted.

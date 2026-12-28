@@ -11,14 +11,12 @@ export function RecentlyMoved({
   items,
   putting,
   onRefresh,
-  onPutBack,
-  onScan
+  onPutBack
 }: {
   items: MovedItem[] | null
   putting: number[]
   onRefresh: () => void
   onPutBack: (ids: number[]) => Promise<PutBackResult>
-  onScan: () => void
 }) {
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null)
 
@@ -29,7 +27,7 @@ export function RecentlyMoved({
   async function putBack(item: MovedItem): Promise<void> {
     setNotice(null)
     const result = await onPutBack([item.id])
-    if (result.restored.length > 0) setNotice({ text: `${item.name} is back where it was. Scan again to see it on its shelf.`, error: false })
+    if (result.restored.length > 0) setNotice({ text: `${item.name} is back where it was.`, error: false })
     else setNotice({ text: result.error ?? `Spaera couldn’t put ${item.name} back.`, error: true })
   }
 
@@ -46,12 +44,7 @@ export function RecentlyMoved({
     <div className="flex min-w-0 flex-col gap-3">
       {notice && (
         <p role="status" className={notice.error ? 'border-coral/30 bg-coral/10 text-coral rounded-xl border px-3 py-2 text-sm' : 'bg-kelp/10 text-kelp rounded-xl px-3 py-2 text-sm'}>
-          {notice.text}{' '}
-          {!notice.error && (
-            <button type="button" onClick={onScan} className="font-semibold underline underline-offset-2">
-              Scan again
-            </button>
-          )}
+          {notice.text}
         </p>
       )}
       {items.length === 0 ? (

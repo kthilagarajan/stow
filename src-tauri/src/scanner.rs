@@ -21,7 +21,7 @@ use crate::gathered::{self, Found, Gather, GATHERS};
 use crate::items::{add_to_trash, apply_trash, clear_trash, freed_bytes};
 use crate::leftovers;
 use crate::model::{
-    RootParts,    now_ms, EntryDetail, EntryKind, FolderEntry, FolderListing, FolderResult, FolderUpdate, SavedFolder, SavedFolderEntry, SavedScan, ScanEvent, SizeUpdate,
+    now_ms, EntryDetail, EntryKind, FolderEntry, FolderListing, FolderResult, FolderUpdate, RootParts, SavedFolder, SavedFolderEntry, SavedScan, ScanEvent, SizeUpdate,
     LargestPart, StorageChild, StorageItem, TrashBatchResult, TrashResult, Verdict,
 };
 use crate::paths::{self, cmp_name};
@@ -492,11 +492,7 @@ impl Scanner {
         let mut inner = lock(&self.shared.inner);
         forget(&mut inner, &self.shared.db, &approved.real, approved.bytes.unwrap_or(0));
         keep_taken(&mut inner, &approved.path);
-        // These rows are what the next look at the disk is compared with, so they follow the move the same way the window's do.
-        let emitted = std::mem::take(&mut inner.emitted);
-        let known = approved.bytes.unwrap_or(0);
-        let freed = freed_bytes(&emitted, &approved.path);
-        inner.emitted = add_to_trash(apply_trash(emitted, &approved.path, known), if freed == 0 { known } else { freed });
+        rows_follow(&mut inner, &approved.path, approved.bytes.unwrap_or(0));
         inner.removed.insert(approved.path.clone());
         inner.removed.insert(approved.real.clone());
     }
@@ -591,9 +587,7 @@ impl Scanner {
         {
             let mut inner = lock(&self.shared.inner);
             forget(&mut inner, &self.shared.db, real_path, bytes);
-            let emitted = std::mem::take(&mut inner.emitted);
-            let freed = freed_bytes(&emitted, real_path);
-            inner.emitted = add_to_trash(apply_trash(emitted, real_path, bytes), if freed == 0 { bytes } else { freed });
+            rows_follow(&mut inner, real_path, bytes);
             inner.removed.insert(real_path.to_string());
         }
         let moved = vec![TrashedPath { path: real_path.to_string(), bytes }];
@@ -980,6 +974,13 @@ fn cached_listing<'a>(inner: &'a Inner, file_path: &str) -> Option<&'a CachedLis
     guard::path_keys(file_path).into_iter().find_map(|key| inner.listings.get(&key))
 }
 
+// These rows are what a scan saves and what the next look at the disk is compared with, so they follow a move the same way the window's do.
+fn rows_follow(inner: &mut Inner, path: &str, known: u64) {
+    let emitted = std::mem::take(&mut inner.emitted);
+    let freed = freed_bytes(&emitted, path);
+    inner.emitted = add_to_trash(apply_trash(emitted, path, known), if freed == 0 { known } else { freed });
+}
+
 fn forget(inner: &mut Inner, db: &Db, real_path: &str, bytes: u64) {
     let keys: HashSet<String> = guard::path_keys(real_path).into_iter().collect();
     inner.registry.retain(|key, _| {
@@ -1072,7 +1073,7 @@ fn to_folder_entry(inner: &Inner, entry: &MeasuredEntry, parent: &Label, measure
         classified.chosen = known.chosen;
     }
     // Never offer what `trash_decision` would refuse.
-    if classified.trashable && guard::may_move(&entry.path, &inner.home).is_err() {
+    if classified.trashable && guard::movable_place(&entry.path, &inner.home).is_err() {
         classified.trashable = false;
     }
     FolderEntry {
@@ -1646,7 +1647,7 @@ fn root_item(shared: &Shared, spec: RootSpec, total: u64, dirs: Vec<(String, u64
 fn child_of(spec: &RootSpec, entry: &MeasuredEntry, parent: &ParentClass) -> StorageChild {
     let classified = classify_entry(&entry.name, &entry.path, parent);
     let described = describe_child(&spec.id, &entry.name);
-    let trashable = spec.child_trash.map(|check| check(&entry.name)).unwrap_or(classified.trashable) && guard::may_move(&entry.path, &paths::home_dir()).is_ok();
+    let trashable = spec.child_trash.map(|check| check(&entry.name)).unwrap_or(classified.trashable) && guard::movable_place(&entry.path, &paths::home_dir()).is_ok();
     StorageChild {
         name: entry.name.clone(),
         path: entry.path.clone(),
@@ -1912,7 +1913,7 @@ async fn find_large_files(shared: Arc<Shared>, generation: u64) -> Vec<StorageIt
                     return;
                 }
                 let classified = classify_large_file(&file_path);
-                let movable = guard::may_move(&file_path, &paths::home_dir()).is_ok();
+                let movable = guard::movable_place(&file_path, &paths::home_dir()).is_ok();
                 lock(&files).push(StorageItem {
                     id: format!("large:{file_path}"),
                     title: paths::basename(&file_path),

@@ -38,6 +38,7 @@ const shortcuts = [
   ['⌘,', 'Open Settings'],
   ['⇧⌘/', 'Open this help page (also Help → Spaera Help, or Help in Settings)'],
   ['⌘-click', 'Add a row to the selection, or take it out'],
+  ['Right-click', 'Open a menu for the row, or for everything selected'],
   ['⌘A', 'Select every row on the shelf that can go to the Bin'],
   ['Click', 'Select a row and show its details. Click it again to clear.'],
   ['Arrow on a row', 'Open that folder and see what fills it']
@@ -247,8 +248,10 @@ const questions = [
         <p>
           To clear several at once, <kbd>⌘</kbd>-click rows, or press <kbd>⌘A</kbd> to pick everything on the shelf that
           can go. The details pane then lists everything you picked, with the total size, a button that moves it all to the
-          Bin together, and a cross on each row to take it out. The bar at the bottom moves the same rows. Only the details
-          pane and that bar offer Move to Bin.
+          Bin together, and a cross on each row to take it out. The bar at the bottom moves the same rows. You can also
+          right-click any row for a menu with what the details pane offers: look inside, reveal it in Finder, copy its path,
+          ask AI, leave it alone or move it to the Bin. Right-click one of several selected rows to move them all. Spaera
+          always asks before it moves anything.
         </p>
         <p>
           After a move, a note at the bottom of the window offers <strong>Put back</strong>. Settings → Recently moved

@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import { ShieldAlert, Trash2, TriangleAlert, X } from 'lucide-react'
 import { criticalNote } from '@shared/critical'
 import { FileIcon } from '@/components/common/FileIcon'
@@ -23,12 +24,14 @@ export function GroupDetails({
   group,
   busyPath,
   actionError,
-  onTrash
+  onTrash,
+  onMenu
 }: {
   group: PickedGroup
   busyPath: string | null
   actionError: string | null
   onTrash: (rows: PickedRow[]) => void
+  onMenu: (event: MouseEvent, row: PickedRow, onDrop: () => void) => void
 }) {
   const rows = [...group.rows].sort((a, b) => b.bytes - a.bytes)
   const icons = useFileIcons(rows.map((row) => row.path))
@@ -74,7 +77,7 @@ export function GroupDetails({
         <Separator />
         <ul className="flex flex-col gap-2 compact:gap-1" aria-label="Selected items">
           {rows.map((row) => (
-            <GroupRow key={row.key} row={row} icon={icons[row.path]} busy={busy} onDrop={() => group.drop(row.key)} />
+            <GroupRow key={row.key} row={row} icon={icons[row.path]} busy={busy} onDrop={() => group.drop(row.key)} onMenu={(event) => onMenu(event, row, () => group.drop(row.key))} />
           ))}
         </ul>
       </CardContent>
@@ -82,12 +85,12 @@ export function GroupDetails({
   )
 }
 
-function GroupRow({ row, icon, busy, onDrop }: { row: PickedRow; icon: ReturnType<typeof useFileIcons>[string]; busy: boolean; onDrop: () => void }) {
+function GroupRow({ row, icon, busy, onDrop, onMenu }: { row: PickedRow; icon: ReturnType<typeof useFileIcons>[string]; busy: boolean; onDrop: () => void; onMenu: (event: MouseEvent) => void }) {
   const note = criticalNote(row.path)
   const critical = note?.level === 'critical'
   const NoteIcon = critical ? ShieldAlert : TriangleAlert
   return (
-    <li className="bg-fog/80 flex items-center gap-2 rounded-xl py-1.5 pr-1.5 pl-3 compact:rounded-lg compact:py-1 compact:pl-2.5" title={row.path}>
+    <li className="bg-fog/80 flex items-center gap-2 rounded-xl py-1.5 pr-1.5 pl-3 compact:rounded-lg compact:py-1 compact:pl-2.5" title={row.path} onContextMenu={onMenu}>
       <FileIcon src={icon} kind={row.kind} className="size-7 compact:size-6" />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">

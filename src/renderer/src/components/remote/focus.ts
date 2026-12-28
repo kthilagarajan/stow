@@ -38,6 +38,11 @@ export function entryTarget(machine: RemoteMachine, place: RemotePlace, entry: R
   }
 }
 
+// The agent has the last word; this is only whether to offer it.
+export function canMove(target: RemoteTarget): boolean {
+  return target.trashable && (target.verdict === 'clear' || target.verdict === 'optional')
+}
+
 // What the last scan says could go to that machine's Bin: the places and the rows inside them that may move.
 export function clearable(places: RemotePlace[]): number {
   return places.reduce((sum, place) => {

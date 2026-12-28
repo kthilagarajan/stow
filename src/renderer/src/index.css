@@ -339,6 +339,18 @@ input[type='checkbox'] {
   animation: selection-rise 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+.context-menu {
+  transform-origin: top left;
+  animation: menu-in 110ms ease-out;
+}
+
 @keyframes activity-pulse {
   0%,
   100% {
@@ -366,6 +378,7 @@ input[type='checkbox'] {
 
   .activity-dot,
   .selection-bar,
+  .context-menu,
   .update-pill,
   .rise,
   .fade-in,

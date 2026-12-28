@@ -97,17 +97,16 @@ pub fn trash_decision(real_path: &str, home: &str, record: Option<TrashRecord>) 
         return Err("Spaera will not move this. It is here to keep.".to_string());
     }
 
-    let Some(relative) = relative_to_home(real_path, home) else {
-        return Err("That folder is outside your home folder.".to_string());
-    };
-    if relative.is_empty() {
-        return Err("That is your home folder.".to_string());
-    }
-    // Group Containers stay closed, except the chat media folders the scan measured and offered (`gathered::is_chat_media`).
-    if crate::gathered::is_chat_media(&relative) {
+    movable_place(real_path, home)
+}
+
+/// Whether anything at this place may ever go to the Bin, or come back from it. The window offers nothing this refuses.
+/// Group Containers stay closed, except the chat media folders the scan measures and offers (`gathered::is_chat_media`).
+pub fn movable_place(real_path: &str, home: &str) -> Result<(), String> {
+    if relative_to_home(real_path, home).is_some_and(|relative| crate::gathered::is_chat_media(&relative)) {
         return Ok(());
     }
-    protected(&relative)
+    may_move(real_path, home)
 }
 
 /// Whether things inside a folder reached with Go to folder may be offered for the Bin.
@@ -179,6 +178,13 @@ mod tests {
     }
 
     #[test]
+    fn what_is_in_the_bin_does_not_move_there_again() {
+        assert_eq!(trash_decision("/Users/alex/.Trash/Old.dmg", HOME, Some(allow(Verdict::Optional))).unwrap_err(), "That is already in the Bin.");
+        assert!(may_move("/Users/alex/.Trash", HOME).is_err());
+        assert!(may_move("/Users/alex/.Trashed", HOME).is_ok());
+    }
+
+    #[test]
     fn opens_group_containers_only_for_measured_chat_media() {
         let media = "/Users/alex/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media";
         assert!(trash_decision(media, "/Users/alex", Some(TrashRecord { verdict: Verdict::Optional, trashable: true, chosen: false })).is_ok());
@@ -186,13 +192,8 @@ mod tests {
         let notes = "/Users/alex/Library/Group Containers/group.com.apple.notes";
         assert!(trash_decision(notes, "/Users/alex", Some(TrashRecord { verdict: Verdict::Optional, trashable: true, chosen: false })).is_err());
         assert!(!can_choose(media, "/Users/alex"));
-    }
-
-    #[test]
-    fn what_is_in_the_bin_does_not_move_there_again() {
-        assert_eq!(trash_decision("/Users/alex/.Trash/Old.dmg", HOME, Some(allow(Verdict::Optional))).unwrap_err(), "That is already in the Bin.");
-        assert!(may_move("/Users/alex/.Trash", HOME).is_err());
-        assert!(may_move("/Users/alex/.Trashed", HOME).is_ok());
+        assert!(movable_place(media, "/Users/alex").is_ok());
+        assert!(movable_place(notes, "/Users/alex").is_err());
     }
 
     #[test]

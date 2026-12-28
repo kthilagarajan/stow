@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import type { Worktree } from '@shared/types'
 import { groupWorktrees, safeWorktrees } from '@shared/worktrees'
 import { FolderX, GitBranch, RefreshCw, Unlink } from 'lucide-react'
@@ -21,6 +22,7 @@ export function WorktreesView({
   selectedPath,
   compact,
   onSelect,
+  onMenu,
   onCheck
 }: {
   worktrees: Worktree[] | null
@@ -29,6 +31,7 @@ export function WorktreesView({
   selectedPath: string | null
   compact: boolean
   onSelect: (filePath: string | null) => void
+  onMenu: (event: MouseEvent, worktree: Worktree) => void
   onCheck: () => void
 }) {
   const groups = worktrees ? groupWorktrees(worktrees) : []
@@ -104,6 +107,7 @@ export function WorktreesView({
                             selected={worktree.path === selectedPath}
                             compact={compact}
                             onClick={() => onSelect(worktree.path === selectedPath ? null : worktree.path)}
+                            onMenu={(event) => onMenu(event, worktree)}
                           />
                         ))}
                       </ul>

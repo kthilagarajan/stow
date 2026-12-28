@@ -70,6 +70,13 @@ export function useSelection(all: string[], shown: string | null, onShow: (key: 
       setKeys(new Set())
       onShow(picked.length < 2 && key === shown ? null : key)
     },
+    // A right-click: keeps the picked rows when it lands on one of several (true), otherwise shows only this row.
+    aim: (key: string): boolean => {
+      if (picked.length > 1 && picked.includes(key)) return true
+      setKeys(new Set())
+      onShow(key)
+      return false
+    },
     forget: () => setKeys(new Set()),
     clear,
     toggle

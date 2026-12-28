@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { X } from 'lucide-react'
+import { Copy, Eraser, FolderOpen, Trash2, X } from 'lucide-react'
 import { readyToFree } from '@shared/ready'
 import { segmentTotals } from '@shared/segments'
 import type { DevToolId, TrashTarget } from '@shared/types'
@@ -7,6 +7,7 @@ import { MovedBanner, type LastMove } from '@/components/bin/MovedBanner'
 import { RecentlyMoved } from '@/components/bin/RecentlyMoved'
 import { FolderBrowser } from '@/components/browse/FolderBrowser'
 import { ShelfView } from '@/components/browse/ShelfView'
+import { useContextMenu } from '@/components/common/ContextMenu'
 import { FolderSkeleton } from '@/components/common/Skeletons'
 import { CleanToolDialog } from '@/components/dialogs/CleanToolDialog'
 import { EmptyTrashDialog } from '@/components/dialogs/EmptyTrashDialog'
@@ -27,7 +28,7 @@ import { MachineDetails } from '@/components/remote/MachineDetails'
 import { MachinePane, RemoteNav, remoteTotals } from '@/components/remote/MachinesView'
 import { MachinesSettings } from '@/components/remote/MachinesSettings'
 import { MachineSwitcher } from '@/components/remote/MachineSwitcher'
-import { NO_FOCUS, type RemoteFocus, type RemoteTarget } from '@/components/remote/focus'
+import { canMove, NO_FOCUS, type RemoteFocus, type RemoteTarget } from '@/components/remote/focus'
 import { PairDialog } from '@/components/remote/PairDialog'
 import { RemoteTrashDialog } from '@/components/remote/RemoteTrashDialog'
 import { ClaudeSettings } from '@/components/settings/ClaudeSettings'
@@ -48,6 +49,7 @@ import { useAutoScan } from '@/hooks/useAutoScan'
 import { useClaudeRequest } from '@/hooks/useClaude'
 import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
+import { copyPathAction, revealAction, useFileMenu } from '@/hooks/useFileMenu'
 import { useLeftAlone } from '@/hooks/useLeftAlone'
 import { useMachineAlerts } from '@/hooks/useMachineAlerts'
 import { useMenuBar } from '@/hooks/useMenuBar'
@@ -62,13 +64,27 @@ import { useSystemData } from '@/hooks/useSystemData'
 import { useTheme } from '@/hooks/useTheme'
 import { useUpdate } from '@/hooks/useUpdate'
 import { useWorktrees } from '@/hooks/useWorktrees'
+import { BIN } from '@/lib/bin'
 import { formatScannedAt } from '@/lib/format'
-import { REMOTE_ENABLED, statusLine } from '@/lib/remote'
+import { binFor, REMOTE_ENABLED, statusLine } from '@/lib/remote'
 import { shelves, type ShelfId } from '@/lib/verdicts'
 
 export function App() {
-  const { available, state, busyPath, emptying, emptyError, dismissEmptyError, dismissActionError, reveal, trashMany, emptyTrash, noteMoved, refreshVolumeOnceSettled, rescan } =
-    useStow()
+  const {
+    available,
+    state,
+    busyPath,
+    emptying,
+    emptyError,
+    dismissEmptyError,
+    dismissActionError,
+    reveal,
+    trashMany,
+    emptyTrash,
+    noteMoved,
+    refreshVolumeOnceSettled,
+    rescan
+  } = useStow()
   const browse = useBrowse()
   const update = useUpdate()
   const activity = useActivity()
@@ -173,8 +189,17 @@ export function App() {
   const activePlace = !panel && places.some((place) => place.path === browse.stack[0]?.path) ? (browse.stack[0]?.path ?? null) : null
 
   // The details pane shows what went wrong with its own row. Without one there, it goes under the storage bar.
-  const inspecting = !panel && !(showSystem && !browse.current) && Boolean(browse.focus ?? selected)
+  const inspecting = !panel && !(showSystem && !browse.current) && Boolean(group ?? browse.focus ?? selected)
   const unseenError = (inspecting ? null : state.actionError) ?? (showSystem && !browse.current ? browse.error : null)
+
+  // A new click in the list moves on from what went wrong before. Rows also change on their own after a move, and that must not hide why it failed.
+  function moveOn(): void {
+    if (state.actionError) dismissActionError()
+    if (browse.error) browse.fail(null)
+  }
+
+  const showMenu = useContextMenu()
+  const fileMenu = useFileMenu({ busyPath, onOpen: openPath, onReveal: (filePath) => void reveal(filePath), onTrash: setTrashTargets })
 
   const dismissMove = useCallback(() => setLastMove(null), [])
 
@@ -344,10 +369,7 @@ export function App() {
                     type="button"
                     aria-label="Hide this message"
                     title="Hide this message"
-                    onClick={() => {
-                      dismissActionError()
-                      browse.fail(null)
-                    }}
+                    onClick={moveOn}
                     className="hover:bg-fog focus-visible:outline-harbor grid size-6 shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     <X className="size-3.5" aria-hidden />
@@ -383,19 +405,58 @@ export function App() {
               places={places}
               activePlace={activePlace}
               onPlace={(place) => visitPlace(place.path)}
+              onPlaceMenu={(event, place) =>
+                showMenu(event, place.name, [
+                  [
+                    { label: 'Open', icon: FolderOpen, onSelect: () => visitPlace(place.path) },
+                    // Rust only reveals what this window has measured, and an unopened folder may not be.
+                    ...(place.path === activePlace ? [revealAction(() => void reveal(place.path))] : []),
+                    copyPathAction(place.path)
+                  ],
+                  [{ label: 'Remove from sidebar', icon: X, onSelect: () => removePlace(place.path) }]
+                ])
+              }
               onAddPlace={() => void addFolder()}
               onRemovePlace={removePlace}
               suggestions={sidebar.shown.suggested ? suggestions : []}
               onSuggestion={(folder) => visitPlace(folder.path)}
+              onSuggestionMenu={(event, folder) =>
+                showMenu(event, folder.name, [
+                  [{ label: 'Open', icon: FolderOpen, onSelect: () => visitPlace(folder.path) }, copyPathAction(folder.path)],
+                  [{ label: 'Stop suggesting', icon: X, onSelect: () => hideSuggestion(folder.path) }]
+                ])
+              }
               onHideSuggestion={hideSuggestion}
               onHideSuggested={() => sidebar.show('suggested', false)}
               onEmptyTrash={() => setConfirmEmpty(true)}
               onSettings={() => openSettings()}
             />
           )}
-          <main className="group/pane bg-sheet relative flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
+          <main onClickCapture={moveOn} className="group/pane bg-sheet relative flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
             {machine ? (
-              <MachinePane remote={remote} machine={machine} focus={remoteFocus} compact={compact} onFocus={setRemoteFocus} />
+              <MachinePane
+                remote={remote}
+                machine={machine}
+                focus={remoteFocus}
+                compact={compact}
+                onFocus={setRemoteFocus}
+                onMenu={(event, target, onOpen) =>
+                  showMenu(event, target.title, [
+                    [...(onOpen ? [{ label: 'Look inside', icon: FolderOpen, onSelect: onOpen }] : []), copyPathAction(target.path)],
+                    canMove(target)
+                      ? [
+                          {
+                            label: `Move to ${binFor(target.machine.os)}…`,
+                            icon: Trash2,
+                            danger: true,
+                            disabled: !target.machine.online || machineView.moving.includes(target.path),
+                            onSelect: () => setRemoteTrash(target)
+                          }
+                        ]
+                      : []
+                  ])
+                }
+              />
             ) : showTools ? (
               <DevToolsView
                 tools={devTools.tools}
@@ -403,6 +464,13 @@ export function App() {
                 selectedId={toolId}
                 compact={compact}
                 onSelect={setToolId}
+                onMenu={(event, entry) => {
+                  setToolId(entry.id)
+                  showMenu(event, entry.name, [
+                    [{ label: 'Copy command', icon: Copy, onSelect: () => void window.stow?.ask('copy', entry.command) }],
+                    [{ label: 'Clean up…', icon: Eraser, danger: true, disabled: !entry.ready || devTools.cleaning === entry.id, onSelect: () => setConfirmTool(entry.id) }]
+                  ])
+                }}
                 onCheck={() => void devTools.check()}
               />
             ) : showWorktrees ? (
@@ -413,6 +481,24 @@ export function App() {
                 selectedPath={worktreePath}
                 compact={compact}
                 onSelect={setWorktreePath}
+                onMenu={(event, entry) => {
+                  setWorktreePath(entry.path)
+                  const missing = entry.state === 'missing'
+                  showMenu(event, entry.name, [
+                    [...(missing ? [] : [revealAction(() => void window.stow?.revealWorktree(entry.path))]), copyPathAction(entry.path)],
+                    entry.removable
+                      ? [
+                          {
+                            label: missing ? 'Tidy git’s list…' : `Move to ${BIN}…`,
+                            icon: missing ? Eraser : Trash2,
+                            danger: true,
+                            disabled: worktrees.removing === entry.path,
+                            onSelect: () => setConfirmWorktree(entry.path)
+                          }
+                        ]
+                      : []
+                  ])
+                }}
                 onCheck={() => void worktrees.check()}
               />
             ) : showSystem && !browse.current ? (
@@ -423,6 +509,10 @@ export function App() {
                 selectedId={systemPartId}
                 compact={compact}
                 onSelect={setSystemPartId}
+                onMenu={(event, part) => {
+                  setSystemPartId(part.id)
+                  showMenu(event, part.title, [part.path ? [copyPathAction(part.path)] : []])
+                }}
                 onCheck={() => void systemData.check()}
               />
             ) : browse.opening && !browse.current ? (
@@ -437,12 +527,10 @@ export function App() {
                 compact={compact}
                 onCrumb={browse.crumb}
                 onOpen={(entry) => openPath(entry.path, entry.name, entry.summary)}
-                onPick={(entry) => {
-                  dismissActionError()
-                  browse.pick(entry)
-                }}
+                onPick={browse.pick}
                 onGroup={setGroup}
                 onTrashMany={setTrashTargets}
+                menu={fileMenu}
               />
             ) : (
               <ShelfView
@@ -454,14 +542,11 @@ export function App() {
                 loaded={state.loaded}
                 compact={compact}
                 error={browse.error}
-                onSelect={(id) => {
-                  dismissActionError()
-                  browse.fail(null)
-                  setSelectedId(id)
-                }}
+                onSelect={setSelectedId}
                 onOpen={openPath}
                 onGroup={setGroup}
                 onTrashMany={setTrashTargets}
+                menu={fileMenu}
               />
             )}
             {!machine && (
@@ -504,7 +589,18 @@ export function App() {
                 </div>
               ) : group ? (
                 <div key="group" className="fade-in h-full">
-                  <GroupDetails group={group} busyPath={busyPath} actionError={state.actionError} onTrash={setTrashTargets} />
+                  <GroupDetails
+                    group={group}
+                    busyPath={busyPath}
+                    actionError={state.actionError}
+                    onTrash={setTrashTargets}
+                    onMenu={(event, row, onDrop) =>
+                      showMenu(event, row.title, [
+                        [revealAction(() => void reveal(row.path)), copyPathAction(row.path)],
+                        [{ label: 'Take out of selection', icon: X, onSelect: onDrop }]
+                      ])
+                    }
+                  />
                 </div>
               ) : (
                 <div key={browse.focus?.path ?? selected?.id ?? 'none'} className="fade-in h-full">
@@ -516,6 +612,7 @@ export function App() {
                     onReveal={(filePath) => void reveal(filePath)}
                     onTrash={(target) => setTrashTargets([target])}
                     onOpen={openPath}
+                    menu={fileMenu}
                   />
                 </div>
               )}
@@ -574,6 +671,7 @@ export function App() {
           />
         </>
       )}
+      {fileMenu.dialog}
       <GoToDialog open={goingTo} onClose={() => setGoingTo(false)} onGo={goTo} suggestions={suggestions} />
       <CleanToolDialog
         tool={devTools.tools?.find((entry) => entry.id === confirmTool) ?? null}

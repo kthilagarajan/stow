@@ -40,23 +40,32 @@ pub fn apply_trash(items: Vec<StorageItem>, target: &str, known_bytes: u64) -> V
         let freed = freed_bytes(&items, target);
         if freed == 0 { known_bytes } else { freed }
     };
+    let within = format!("{target}/");
+    let went = |path: &str| path == target || path.starts_with(&within);
     items
         .into_iter()
         .filter_map(|mut item| {
-            if item.path == target {
+            if !item.path.is_empty() && went(&item.path) {
                 return None;
+            }
+            // Rows that gather things from all over, like Project dependencies, also lose whatever sat inside the folder that moved.
+            if item.path.is_empty() {
+                let before = item.children.len();
+                let gone: u64 = item.children.iter().filter(|entry| went(&entry.path)).map(|entry| entry.bytes).sum();
+                item.children.retain(|entry| !went(&entry.path));
+                if item.children.len() < before && item.children.is_empty() {
+                    return None;
+                }
+                item.bytes = item.bytes.saturating_sub(gone);
+                return Some(item);
             }
             if item.children.iter().any(|entry| entry.path == target) {
                 let child_bytes = item.children.iter().find(|entry| entry.path == target).map(|entry| entry.bytes).unwrap_or(0);
                 item.children.retain(|entry| entry.path != target);
-                // Rows that only gather others, like Project dependencies, go when their last one does.
-                if item.path.is_empty() && item.children.is_empty() {
-                    return None;
-                }
                 item.bytes = item.bytes.saturating_sub(child_bytes);
                 return Some(item);
             }
-            if !item.shadow && !item.path.is_empty() && target.starts_with(&format!("{}/", item.path)) {
+            if !item.shadow && target.starts_with(&format!("{}/", item.path)) {
                 for entry in &mut item.children {
                     if target.starts_with(&format!("{}/", entry.path)) {
                         entry.bytes = entry.bytes.saturating_sub(bytes);

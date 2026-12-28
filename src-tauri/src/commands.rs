@@ -28,8 +28,15 @@ pub async fn get_volume(state: State<'_, AppState>) -> Result<crate::model::Volu
     if is_demo() {
         return Ok(demo::demo_volume());
     }
-    let _busy = state.activity.begin("volume", None);
-    off_main(read_volume).await?
+    let menubar = state.menubar.clone();
+    // The window reads the disk again often, so only the first reading is worth a line under the shelves.
+    let _busy = (!menubar.has_volume()).then(|| state.activity.begin("volume", None));
+    off_main(move || {
+        let volume = read_volume()?;
+        menubar.note_volume(volume.clone());
+        Ok(volume)
+    })
+    .await?
 }
 
 #[tauri::command(rename = "loadScan")]
@@ -390,7 +397,7 @@ pub async fn remove_worktree(state: State<'_, AppState>, path: Option<serde_json
     let worktrees = state.worktrees.clone();
     let result = off_main(move || worktrees.remove(&path)).await?;
     if let Some(moved) = result.moved.as_deref() {
-        state.scanner.forget_moved(moved);
+        state.scanner.forget_moved(moved, result.bytes);
     }
     Ok(result)
 }
@@ -453,4 +460,36 @@ pub async fn remote_vault() -> Result<Option<String>, String> {
 pub async fn set_remote_vault(value: Option<serde_json::Value>) -> Result<(), String> {
     let Some(value) = string_arg(value.as_ref()).map(str::to_string) else { return Err("Nothing to save.".into()) };
     off_main(move || crate::vault::write(&value)).await?
+}
+
+// Claude: the local MCP server (mcp.rs). Turning it on only lets Claude read and ask; every move is still confirmed here.
+#[tauri::command(rename = "claude")]
+pub async fn claude(state: State<'_, AppState>) -> Result<crate::mcp::ClaudePrefs, String> {
+    let claude = state.claude.clone();
+    off_main(move || claude.prefs()).await
+}
+
+#[tauri::command(rename = "setClaude")]
+pub async fn set_claude(state: State<'_, AppState>, enabled: Option<serde_json::Value>) -> Result<crate::mcp::ClaudePrefs, String> {
+    let enabled = enabled.as_ref().and_then(|value| value.as_bool()).unwrap_or(false);
+    let claude = state.claude.clone();
+    off_main(move || claude.set_enabled(enabled)).await
+}
+
+#[tauri::command(rename = "addClaudeDesktop")]
+pub async fn add_claude_desktop(state: State<'_, AppState>) -> Result<crate::mcp::ClaudePrefs, String> {
+    if is_demo() {
+        return Err("Demo mode does not change anything.".into());
+    }
+    let claude = state.claude.clone();
+    off_main(move || claude.add_to_desktop()).await?
+}
+
+// The person's answer to a Move to Bin request from Claude. Only an id Rust is waiting on is used; the move itself went through trashMany.
+#[tauri::command(rename = "claudeAnswer")]
+pub async fn claude_answer(state: State<'_, AppState>, id: Option<serde_json::Value>, answer: Option<serde_json::Value>) -> Result<(), String> {
+    let Some(id) = id.as_ref().and_then(|value| value.as_u64()) else { return Ok(()) };
+    let answer = answer.and_then(|value| serde_json::from_value::<crate::mcp::Answer>(value).ok()).unwrap_or_default();
+    state.claude.answer(id, answer);
+    Ok(())
 }

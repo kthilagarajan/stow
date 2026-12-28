@@ -47,4 +47,17 @@ assert.equal(bytesOf(binned, 'trash'), 200)
 assert.equal(bytesOf(clearTrash(binned), 'trash'), 0)
 assert.equal(addToTrash(start, 0), start)
 
+// Moving a whole project also takes its rows out of the ones that gather things from all over, and its large files.
+const entry = (path: string, bytes: number) => ({ name: path, path, bytes, verdict: 'clear' as const, summary: '', trashable: true })
+const projects = [
+  item({ id: 'projects', path: '/u/Projects', bytes: 1000 }),
+  item({ id: 'dependencies', path: '', bytes: 500, liftFromParent: true, children: [entry('/u/Projects/a/node_modules', 300), entry('/u/Projects/ab/node_modules', 200)] }),
+  item({ id: 'large', path: '/u/Projects/a/disk.iso', bytes: 100, shadow: true })
+]
+const project = applyTrash(projects, '/u/Projects/a', 450)
+assert.equal(bytesOf(project, 'projects'), 550)
+assert.equal(bytesOf(project, 'dependencies'), 200)
+assert.equal(bytesOf(project, 'large'), undefined)
+assert.equal(bytesOf(applyTrash(project, '/u/Projects/ab', 250), 'dependencies'), undefined)
+
 console.log('trash bookkeeping ok')

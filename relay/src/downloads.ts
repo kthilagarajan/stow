@@ -16,6 +16,9 @@ export interface Latest {
   publishedAt: string
 }
 
+// The newest release from before the bucket. Used until a release uploads latest.json.
+const BEFORE_BUCKET = 'https://github.com/kthilagarajan/stow/releases/download/v1.4.0/Stow_1.4.0_aarch64.dmg'
+
 const VERSIONED = /^v\d+\.\d+\.\d+\/[A-Za-z0-9._-]+$/
 const TYPES: Record<string, string> = {
   dmg: 'application/x-apple-diskimage',
@@ -29,8 +32,7 @@ export async function downloads(request: Request, env: DownloadsEnv, path: strin
   const key = path.replace(/^\/download\/?/, '')
   if (key === '' || key === 'latest' || key === 'mac') {
     const latest = await readLatest(env.RELEASES)
-    if (!latest) return new Response('No release yet.\n', { status: 404 })
-    return new Response(null, { status: 302, headers: { location: `/download/${latest.dmg}`, 'cache-control': 'no-store' } })
+    return new Response(null, { status: 302, headers: { location: latest ? `/download/${latest.dmg}` : BEFORE_BUCKET, 'cache-control': 'no-store' } })
   }
   if (key !== 'latest.json' && !VERSIONED.test(key)) return new Response('Not found.\n', { status: 404 })
   const object = await env.RELEASES.get(key, { range: request.headers, onlyIf: request.headers })

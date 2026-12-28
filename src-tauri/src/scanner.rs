@@ -16,6 +16,7 @@ use crate::describe::{describe_child, file_kind, folder_kind};
 use crate::disk::{self, browse_pool, scan_pool, Profile, Walk};
 use crate::exec::{self, Tracked};
 use crate::guard::{self, TrashRecord};
+use crate::gathered::{self, Found, Gather, GATHERS};
 use crate::items::{add_to_trash, apply_trash, clear_trash, freed_bytes};
 use crate::leftovers;
 use crate::model::{
@@ -285,7 +286,7 @@ impl Scanner {
             return false;
         }
         let (light, heavy): (Vec<_>, Vec<_>) = specs.into_iter().partition(|spec| !is_heavy(spec));
-        let total = (light.len() + heavy.len() + 3) as u32;
+        let total = (light.len() + heavy.len() + 3 + GATHERS.len()) as u32;
         let completed = Arc::new(AtomicU64::new(0));
         let limited = Arc::new(AtomicU64::new(0));
         busy.progress(None, 0, total);
@@ -339,14 +340,26 @@ impl Scanner {
             return false;
         }
         let done = completed.load(Ordering::SeqCst) as u32;
-        busy.progress(Some("Project dependencies".to_string()), done, total);
-        emit(&self.shared, generation, status("Looking for project dependencies".to_string(), done, total));
-        if let Some(dependencies) = find_dependencies(self.shared.clone(), generation).await {
-            publish_item(&self.shared, generation, dependencies);
+        busy.progress(Some("Projects".to_string()), done, total);
+        emit(&self.shared, generation, status("Looking inside your projects".to_string(), done, total));
+        for item in find_projects(self.shared.clone(), generation).await {
+            publish_item(&self.shared, generation, item);
         }
         completed.fetch_add(1, Ordering::SeqCst);
         if !current() {
             return false;
+        }
+        for gather in GATHERS {
+            let done = completed.load(Ordering::SeqCst) as u32;
+            busy.progress(Some(gather.title.to_string()), done, total);
+            emit(&self.shared, generation, status(format!("Looking for {}", gather.title.to_lowercase()), done, total));
+            if let Some(item) = find_gathered(self.shared.clone(), generation, gather).await {
+                publish_item(&self.shared, generation, item);
+            }
+            completed.fetch_add(1, Ordering::SeqCst);
+            if !current() {
+                return false;
+            }
         }
         let done = completed.load(Ordering::SeqCst) as u32;
         busy.progress(Some("Leftovers from removed apps".to_string()), done, total);
@@ -402,6 +415,17 @@ impl Scanner {
         }
     }
 
+    /// Whether Claude may ask about this path: what Move to Bin would allow, less anything Spaera does not recognise. Moves nothing.
+    pub fn bin_candidate(&self, file_path: &str) -> Result<(Verdict, Option<u64>), String> {
+        let approved = self.approve(file_path)?;
+        let inner = lock(&self.shared.inner);
+        let record = guard::lookup_record(&inner.registry, file_path).or_else(|| guard::lookup_record(&inner.registry, &approved.real));
+        match record {
+            Some(record) if record.verdict != Verdict::Keep => Ok((record.verdict, approved.bytes)),
+            _ => Err("Spaera does not recognise this, so only the person can choose to move it, in Spaera.".to_string()),
+        }
+    }
+
     fn approve(&self, file_path: &str) -> Result<Approved, String> {
         let Some(real) = real_path(file_path) else {
             return Err("That path is no longer there.".to_string());
@@ -416,11 +440,7 @@ impl Scanner {
     fn moved(&self, approved: &Approved) {
         let mut inner = lock(&self.shared.inner);
         forget(&mut inner, &self.shared.db, &approved.real);
-        // While a scan runs, its rows are saved at the end, so they follow the move the same way the window's do.
-        let emitted = std::mem::take(&mut inner.emitted);
-        let known = approved.bytes.unwrap_or(0);
-        let freed = freed_bytes(&emitted, &approved.path);
-        inner.emitted = add_to_trash(apply_trash(emitted, &approved.path, known), if freed == 0 { known } else { freed });
+        rows_follow(&mut inner, &approved.path, approved.bytes.unwrap_or(0));
         inner.removed.insert(approved.path.clone());
         inner.removed.insert(approved.real.clone());
     }
@@ -507,10 +527,15 @@ impl Scanner {
     }
 
     /// Something else moved this folder to the Bin, such as a worktree removal, so its measured rows go too.
-    pub fn forget_moved(&self, real_path: &str) {
-        let mut inner = lock(&self.shared.inner);
-        forget(&mut inner, &self.shared.db, real_path);
-        inner.removed.insert(real_path.to_string());
+    pub fn forget_moved(&self, real_path: &str, bytes: u64) {
+        {
+            let mut inner = lock(&self.shared.inner);
+            forget(&mut inner, &self.shared.db, real_path);
+            rows_follow(&mut inner, real_path, bytes);
+            inner.removed.insert(real_path.to_string());
+        }
+        let moved = vec![TrashedPath { path: real_path.to_string(), bytes }];
+        self.shared.db.write(move |store| store.persist_trash(&moved));
     }
 
     pub async fn trash(&self, file_path: &str) -> TrashResult {
@@ -815,8 +840,16 @@ fn register(inner: &mut Inner, item: &StorageItem) {
     if !item.path.is_empty() && !child_paths.contains(&paths::trim_trailing_slash(&item.path)) {
         add_record(inner, &item.path, item.verdict, item.trashable, false);
     }
+    let screened = gathered::screened(&item.id);
     for child in &item.children {
-        add_record(inner, &child.path, child.verdict, child.trashable, false);
+        if screened {
+            // The finder checked this exact file, so its label wins over the folder that holds it.
+            for key in guard::path_keys(&child.path) {
+                inner.registry.insert(key, TrashRecord { verdict: child.verdict, trashable: child.trashable, chosen: false });
+            }
+        } else {
+            add_record(inner, &child.path, child.verdict, child.trashable, false);
+        }
     }
 }
 
@@ -869,6 +902,13 @@ fn remember_listing(inner: &mut Inner, listing: CachedListing) {
 
 fn cached_listing<'a>(inner: &'a Inner, file_path: &str) -> Option<&'a CachedListing> {
     guard::path_keys(file_path).into_iter().find_map(|key| inner.listings.get(&key))
+}
+
+// While a scan runs, its rows are saved at the end, so they follow a move the same way the window's do.
+fn rows_follow(inner: &mut Inner, path: &str, known: u64) {
+    let emitted = std::mem::take(&mut inner.emitted);
+    let freed = freed_bytes(&emitted, path);
+    inner.emitted = add_to_trash(apply_trash(emitted, path, known), if freed == 0 { known } else { freed });
 }
 
 fn forget(inner: &mut Inner, db: &Db, real_path: &str) {
@@ -946,7 +986,7 @@ fn to_folder_entry(inner: &Inner, entry: &MeasuredEntry, parent: &Label, measure
         classified.chosen = known.chosen;
     }
     // Never offer what `trash_decision` would refuse.
-    if classified.trashable && guard::may_move(&entry.path, &inner.home).is_err() {
+    if classified.trashable && guard::movable_place(&entry.path, &inner.home).is_err() {
         classified.trashable = false;
     }
     FolderEntry {
@@ -1500,7 +1540,7 @@ async fn measure_root(shared: Arc<Shared>, spec: RootSpec, generation: u64) -> O
 fn child_of(spec: &RootSpec, entry: &MeasuredEntry, parent: &ParentClass) -> StorageChild {
     let classified = classify_entry(&entry.name, &entry.path, parent);
     let described = describe_child(&spec.id, &entry.name);
-    let trashable = spec.child_trash.map(|check| check(&entry.name)).unwrap_or(classified.trashable) && guard::may_move(&entry.path, &paths::home_dir()).is_ok();
+    let trashable = spec.child_trash.map(|check| check(&entry.name)).unwrap_or(classified.trashable) && guard::movable_place(&entry.path, &paths::home_dir()).is_ok();
     StorageChild {
         name: entry.name.clone(),
         path: entry.path.clone(),
@@ -1537,76 +1577,114 @@ async fn top_level_files(dir: &str) -> Vec<MeasuredEntry> {
     .unwrap_or_default()
 }
 
-async fn find_dependencies(shared: Arc<Shared>, generation: u64) -> Option<StorageItem> {
+/// Dependency and build folders inside projects, from one walk of the home folder, as two rows:
+/// dependencies (optional) and build output (safe to delete).
+async fn find_projects(shared: Arc<Shared>, generation: u64) -> Vec<StorageItem> {
     let home = lock(&shared.inner).home.clone();
-    let mut roots = Vec::new();
-    for name in ["Projects", "Developer", "dev", "code", "src", "repos", "work", "playground"] {
-        let full = paths::join(&[&home, name]);
-        if tokio::fs::metadata(&full).await.is_ok() {
-            roots.push(full);
+    let Ok(found) = tokio::task::spawn_blocking(move || gathered::project_folders(&home)).await else { return Vec::new() };
+    if generation != shared.generation.load(Ordering::SeqCst) {
+        return Vec::new();
+    }
+    let (dependencies, builds): (Vec<Found>, Vec<Found>) = found.into_iter().partition(|entry| entry.verdict == Verdict::Optional);
+    let rows = [
+        Gather {
+            id: "node-modules",
+            title: "Project dependencies",
+            group: "Developer",
+            verdict: Verdict::Optional,
+            summary: "node_modules folders and Python virtual environments inside your projects. The projects stay.",
+            detail: "These are installed dependencies, not your source. Move one project's folder to the Bin if you are not working on it. The next install downloads it again. The space is already inside the folder that holds the project.",
+            find: |_| Vec::new(),
+            min_bytes: 1_000_000,
+            screened: false,
+        },
+        Gather {
+            id: "project-builds",
+            title: "Project build files",
+            group: "Developer",
+            verdict: Verdict::Clear,
+            summary: "Build output and caches inside your projects: Rust target, .next, .turbo and others.",
+            detail: "Build tools write these and make them again on the next build, which takes longer once. Your source stays. The space is already inside the folder that holds the project.",
+            find: |_| Vec::new(),
+            min_bytes: 1_000_000,
+            screened: false,
+        },
+    ];
+    let mut items = Vec::new();
+    for (gather, found) in rows.iter().zip([dependencies, builds]) {
+        if let Some(item) = gathered_item(shared.clone(), generation, gather, found).await {
+            items.push(item);
         }
     }
-    if roots.is_empty() || generation != shared.generation.load(Ordering::SeqCst) {
+    items
+}
+
+async fn find_gathered(shared: Arc<Shared>, generation: u64, gather: &Gather) -> Option<StorageItem> {
+    let home = lock(&shared.inner).home.clone();
+    let find = gather.find;
+    let found = tokio::task::spawn_blocking(move || find(&home)).await.ok()?;
+    gathered_item(shared, generation, gather, found).await
+}
+
+const GATHERED_MEASURED: usize = 160;
+const GATHERED_SHOWN: usize = 80;
+
+/// Measures what a finder offered and words it as one row whose children are the folders and files themselves.
+async fn gathered_item(shared: Arc<Shared>, generation: u64, gather: &Gather, found: Vec<Found>) -> Option<StorageItem> {
+    if found.is_empty() || generation != shared.generation.load(Ordering::SeqCst) {
         return None;
     }
-    let mut args = roots;
-    args.extend(["-maxdepth".into(), "5".into(), "-type".into(), "d".into(), "-name".into(), "node_modules".into(), "-prune".into(), "-print".into()]);
-    let shared_find = shared.clone();
-    let found = tokio::task::spawn_blocking(move || {
-        exec::run_command("find", &args, Duration::from_secs(20), &shared_find.processes, || generation == shared_find.generation.load(Ordering::SeqCst))
-    })
-    .await
-    .ok()?;
-    let paths: Vec<String> = found.stdout.lines().map(str::trim).filter(|line| !line.is_empty() && !line.contains("/Library/")).take(40).map(str::to_string).collect();
+    let min_bytes = gather.min_bytes;
     let children = Arc::new(Mutex::new(Vec::new()));
-    pool(paths, 3, {
+    pool(found.into_iter().take(GATHERED_MEASURED).collect(), 4, {
         let shared = shared.clone();
         let children = children.clone();
-        move |folder: String| {
+        move |entry: Found| {
             let shared = shared.clone();
             let children = children.clone();
             async move {
                 if generation != shared.generation.load(Ordering::SeqCst) {
                     return;
                 }
-                let bytes = directory_bytes(shared.clone(), &folder, generation).await;
-                if bytes < 1_000_000 {
+                let file = tokio::fs::symlink_metadata(&entry.path).await.is_ok_and(|meta| meta.is_file());
+                let bytes = directory_bytes(shared.clone(), &entry.path, generation).await;
+                if bytes < min_bytes {
                     return;
                 }
-                let project = paths::basename(&paths::dirname(&folder));
                 lock(&children).push(StorageChild {
-                    name: format!("{project}/node_modules"),
-                    path: folder,
+                    name: entry.name,
+                    path: entry.path,
                     bytes,
-                    kind: Some(EntryKind::Folder),
-                    verdict: Verdict::Optional,
-                    summary: describe_child("node-modules", &project),
-                    trashable: true,
+                    kind: Some(if file { EntryKind::File } else { EntryKind::Folder }),
+                    verdict: entry.verdict,
+                    summary: entry.summary,
+                    trashable: entry.trashable,
                 });
             }
         }
     })
     .await;
     let mut children = lock(&children).clone();
-    if children.is_empty() {
+    if children.is_empty() || generation != shared.generation.load(Ordering::SeqCst) {
         return None;
     }
-    children.sort_by(|a, b| b.bytes.cmp(&a.bytes));
+    children.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| cmp_name(&a.name, &b.name)));
+    children.truncate(GATHERED_SHOWN);
     let bytes = children.iter().map(|child| child.bytes).sum();
     Some(StorageItem {
-        id: "node-modules".to_string(),
-        title: "Project dependencies".to_string(),
+        id: gather.id.to_string(),
+        title: gather.title.to_string(),
         path: String::new(),
         bytes,
-        verdict: Verdict::Optional,
-        group: "Developer".to_string(),
-        summary: "node_modules folders inside your projects. The projects stay.".to_string(),
-        detail: "These are installed dependencies, not your source. Move one project’s folder to the Trash if you are not working on it. The next install downloads it again. The space is already inside the folder that holds the project.".to_string(),
+        verdict: gather.verdict,
+        group: gather.group.to_string(),
+        summary: gather.summary.to_string(),
+        detail: gather.detail.to_string(),
         children,
         trashable: false,
         lift_from_parent: true,
         shadow: false,
-        complete: !found.timed_out,
+        complete: true,
         limited: false,
     })
 }
@@ -1728,7 +1806,7 @@ async fn find_large_files(shared: Arc<Shared>, generation: u64) -> Vec<StorageIt
                     return;
                 }
                 let classified = classify_large_file(&file_path);
-                let movable = guard::may_move(&file_path, &paths::home_dir()).is_ok();
+                let movable = guard::movable_place(&file_path, &paths::home_dir()).is_ok();
                 lock(&files).push(StorageItem {
                     id: format!("large:{file_path}"),
                     title: paths::basename(&file_path),

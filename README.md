@@ -35,6 +35,8 @@ The storage bar across the top splits the disk into five groups. Click a group t
 | **Mandatory** | What the account needs: keychains, preferences, mail. | No |
 | **Not sorted** | Mostly macOS itself, plus folders the scan does not open. | No |
 
+Spaera also gathers things that are spread around: **project dependencies and build output** (`node_modules`, virtual environments, Rust `target`, `.next`, `.turbo` and more) in any project folder, **AI models** (Hugging Face, Ollama, LM Studio, PyTorch), package and build caches beyond `~/Library/Caches`, test browsers from Playwright, Cypress and Puppeteer, Android emulators that are not running, **old toolchains** (spare Rust, Node and Python versions), replaced editor extensions, Claude Code and Codex chats untouched for 30 days, WhatsApp and Telegram media (with Full Disk Access), **screenshots older than three months**, and unfinished downloads. Anything that is yours sits on Optional, so it is never ticked for you.
+
 **Large files** lists anything over 500 MB, wherever it sits. **Leftovers from removed apps**, on the Optional shelf, lists Library folders named after apps that are no longer installed.
 
 Click **Not sorted** on the storage bar to see the parts of System Data macOS lets Spaera name: Time Machine snapshots, swap, the sleep image, and temporary files and caches. Spaera explains them and moves none of them.
@@ -51,6 +53,7 @@ Click **Not sorted** on the storage bar to see the parts of System Data macOS le
 - **Leave alone** in the details pane (or Settings › Left alone) keeps a folder, and everything inside it, out of every Move to Bin.
 - **Settings** (the gear in the header, or ⌘,) switches between **light, dark, and matching macOS**, between a roomy and a **compact** layout, and can **scan automatically** when Spaera opens, daily, or weekly. Compact tightens the whole window: the storage bar, sidebar, lists and details pane.
 
+- **Claude** in Settings lets Claude on this Mac use Spaera through a local MCP server: ask what is filling the disk, and Claude answers from Spaera's scan. Claude can ask to move things to the Bin, but Spaera shows its own Move to Bin dialog and nothing moves until you confirm. **Add to Claude** sets up Claude's desktop app; Claude Code gets a command to copy.
 - **Menu bar** in Settings shows free space in the menu bar, and Spaera sends one notification when free space drops under 10 GB (or 20 or 50, or never).
 
 Moving to the Bin is always the way out. After a move, **Put back** returns it from Spaera; Settings › Recently moved lists the last 30 days. Finder's Put Back works too. **Empty Bin** is the only permanent step, and Spaera asks first.
@@ -75,7 +78,7 @@ Spaera was called Stow until version 1.5.0. Stow updates to Spaera like any othe
 
 ### Privacy
 
-Scanning, sizes and file details stay on your Mac. The only network requests Spaera makes are reading public release information from GitHub, and downloading an update when you ask for one.
+Scanning, sizes and file details stay on your Mac. Claude, when you turn it on, talks to Spaera on your Mac through a socket only your account can open. The only network requests Spaera makes are reading public release information from GitHub, and downloading an update when you ask for one.
 
 ## Develop
 

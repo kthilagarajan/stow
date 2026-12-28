@@ -101,7 +101,7 @@ pub fn may_put_back(item: &MovedItem, home: &str, exists: impl Fn(&str) -> bool,
     if !in_bin || item.bin.contains("/../") {
         return Err("Spaera only puts back what it moved to your Bin.".to_string());
     }
-    guard::may_move(&item.path, home)?;
+    guard::movable_place(&item.path, home)?;
     if exists(&item.path) {
         return Err(format!("Something new is already at {}’s old place.", item.name));
     }

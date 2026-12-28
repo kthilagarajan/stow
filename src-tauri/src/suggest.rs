@@ -47,7 +47,7 @@ pub fn pick(home: &str, screenshots: Option<&str>, exists: impl Fn(&str) -> bool
 }
 
 // The screenshot folder chosen in the Screenshot app, if any. Without one macOS uses the Desktop.
-fn screenshot_location(home: &str) -> Option<String> {
+pub(crate) fn screenshot_location(home: &str) -> Option<String> {
     let output = Command::new("/usr/bin/defaults").args(["read", "com.apple.screencapture", "location"]).output().ok()?;
     if !output.status.success() {
         return None;

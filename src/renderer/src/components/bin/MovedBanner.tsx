@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, RefreshCw, Undo2, X } from 'lucide-react'
+import { Check, RefreshCw, Trash2, Undo2, X } from 'lucide-react'
 import type { PutBackResult } from '@shared/types'
 import { BIN } from '@/lib/bin'
 import { formatBytes } from '@/lib/format'
@@ -13,15 +13,17 @@ export interface LastMove {
 
 const SHOWN_FOR_MS = 15_000
 
-// A quiet note after a move to the Bin, with Put back while the note is up.
+// A quiet note after a move to the Bin, with Put back while the note is up. Moving frees nothing yet, so it says what does.
 export function MovedBanner({
   move,
   onPutBack,
+  onEmpty,
   onScan,
   onDismiss
 }: {
   move: LastMove | null
   onPutBack: (ids: number[]) => Promise<PutBackResult>
+  onEmpty: () => void
   onScan: () => void
   onDismiss: () => void
 }) {
@@ -65,16 +67,23 @@ export function MovedBanner({
         <span className="grid size-5 shrink-0 place-items-center rounded-full bg-white/12" aria-hidden>
           <Check className="size-3" strokeWidth={3} />
         </span>
-        <span className="min-w-0 truncate pl-1.5 text-sm font-semibold tracking-tight">
-          {error ?? (phase === 'back' ? `Put back. Scan again to see ${many ? 'them' : 'it'} on the shelves.` : `Moved ${what} to the ${BIN}`)}
+        <span className="min-w-0 pr-2 pl-1.5">
+          <span className="block truncate text-sm font-semibold tracking-tight">
+            {error ?? (phase === 'back' ? `Put back. Scan again to see ${many ? 'them' : 'it'} on the shelves.` : `Moved ${what} to the ${BIN}`)}
+          </span>
+          {phase !== 'back' && !error && (
+            <span className="block truncate text-[11px] text-white/70">
+              {move.bytes > 0 ? `Empty the ${BIN} to free ${formatBytes(move.bytes)}` : `Empty the ${BIN} to free the space`}
+            </span>
+          )}
         </span>
-        {phase !== 'back' && !error && move.bytes > 0 && <span className="pr-2 pl-1.5 font-mono text-[11px] text-white/60">{formatBytes(move.bytes)}</span>}
         {phase === 'back' ? (
           <BannerButton onClick={onScan} icon={RefreshCw} label="Scan again" />
         ) : (
           move.ids.length > 0 &&
           !error && <BannerButton onClick={() => void putBack()} icon={Undo2} label={phase === 'putting' ? 'Putting back…' : 'Put back'} disabled={phase === 'putting'} />
         )}
+        {phase === 'moved' && !error && <BannerButton onClick={onEmpty} icon={Trash2} label={`Empty ${BIN}`} />}
         <button
           type="button"
           onClick={onDismiss}

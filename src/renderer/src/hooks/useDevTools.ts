@@ -18,14 +18,16 @@ export function useDevTools() {
     }
   }
 
-  async function clean(id: DevToolId): Promise<void> {
-    if (!window.stow || cleaning) return
+  // Resolves to true when the cleanup ran.
+  async function clean(id: DevToolId): Promise<boolean> {
+    if (!window.stow || cleaning) return false
     setCleaning(id)
     try {
       const result = await window.stow.cleanDevTool(id)
       setResults((existing) => ({ ...existing, [id]: result }))
       const fresh = result.tool
       if (fresh) setTools((existing) => existing?.map((tool) => (tool.id === fresh.id ? fresh : tool)) ?? existing)
+      return result.ok
     } finally {
       setCleaning(null)
     }

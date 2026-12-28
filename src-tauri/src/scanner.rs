@@ -517,10 +517,14 @@ impl Scanner {
     }
 
     /// Something else moved this folder to the Bin, such as a worktree removal, so its measured rows go too.
-    pub fn forget_moved(&self, real_path: &str) {
-        let mut inner = lock(&self.shared.inner);
-        forget(&mut inner, &self.shared.db, real_path);
-        inner.removed.insert(real_path.to_string());
+    pub fn forget_moved(&self, real_path: &str, bytes: u64) {
+        {
+            let mut inner = lock(&self.shared.inner);
+            forget(&mut inner, &self.shared.db, real_path);
+            inner.removed.insert(real_path.to_string());
+        }
+        let moved = vec![TrashedPath { path: real_path.to_string(), bytes }];
+        self.shared.db.write(move |store| store.persist_trash(&moved));
     }
 
     pub async fn trash(&self, file_path: &str) -> TrashResult {

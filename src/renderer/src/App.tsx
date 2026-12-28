@@ -64,7 +64,8 @@ import { REMOTE_ENABLED, statusLine } from '@/lib/remote'
 import { shelves, type ShelfId } from '@/lib/verdicts'
 
 export function App() {
-  const { available, state, busyPath, emptying, emptyError, dismissEmptyError, reveal, trashMany, emptyTrash, rescan } = useStow()
+  const { available, state, busyPath, emptying, emptyError, dismissEmptyError, reveal, trashMany, emptyTrash, noteMoved, refreshVolumeOnceSettled, rescan } =
+    useStow()
   const browse = useBrowse()
   const update = useUpdate()
   const activity = useActivity()
@@ -424,6 +425,7 @@ export function App() {
               <MovedBanner
                 move={lastMove}
                 onPutBack={moved.putBack}
+                onEmpty={() => setConfirmEmpty(true)}
                 onScan={() => {
                   setLastMove(null)
                   rescan()
@@ -536,7 +538,10 @@ export function App() {
         onConfirm={() => {
           const id = confirmTool
           setConfirmTool(null)
-          if (id) void devTools.clean(id)
+          if (!id) return
+          void devTools.clean(id).then((cleaned) => {
+            if (cleaned) refreshVolumeOnceSettled()
+          })
         }}
       />
       <RemoveWorktreeDialog
@@ -546,9 +551,10 @@ export function App() {
           const target = confirmWorktree
           setConfirmWorktree(null)
           if (!target) return
-          void worktrees.remove(target).then((removed) => {
-            if (removed) {
+          void worktrees.remove(target).then((bytes) => {
+            if (bytes !== null) {
               setWorktreePath(null)
+              if (bytes > 0) noteMoved(target, bytes)
               browse.forget([target])
             }
           })

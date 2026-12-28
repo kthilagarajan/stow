@@ -115,12 +115,21 @@ impl MenuBar {
         self.show_numbers();
     }
 
+    /// A newer reading of the disk, from here or from the window, so both show the same number.
+    pub fn note_volume(&self, volume: VolumeInfo) {
+        *lock(&self.volume) = Some(volume);
+        self.show_numbers();
+    }
+
+    pub fn has_volume(&self) -> bool {
+        lock(&self.volume).is_some()
+    }
+
     fn refresh(&self) {
         let Ok(volume) = crate::volume::read_volume() else { return };
         let free = volume.free_bytes;
         let name = volume.name.clone();
-        *lock(&self.volume) = Some(volume);
-        self.show_numbers();
+        self.note_volume(volume);
         self.maybe_warn(free, &name);
     }
 

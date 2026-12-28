@@ -94,7 +94,7 @@ agent/         Machines: the npx agent that runs on a paired Windows, Linux or M
 | `components/browse` | `ShelfView` (a shelf with its filter), `ItemList`, `FolderBrowser`, `SelectionBar` |
 | `components/worktrees` | `WorktreesView` (worktrees grouped by repository) and `WorktreeDetails` (what git says, and Move to Bin) |
 | `components/tools` | `DevToolsView` (the developer tools list) and `DevToolDetails` (its details pane, with Clean up) |
-| `components/inspector` | `Inspector` (the details pane), `Metadata` |
+| `components/inspector` | `Inspector` (the details pane), `GroupDetails` (the pane while several rows are picked), `Metadata` |
 | `components/remote` | Machines (only with `VITE_STOW_REMOTE=1`): `MachineSwitcher` (the header pill), `MachinesView` (`RemoteNav` sidebar and `MachinePane`), `MachineDetails` with `ScheduleSection` (scheduled cleanup), `MachinesSettings` with `PlusPanel` (trial and licence) and the low-space level, `FleetDialog` (All machines), `PairDialog`, `RemoteTrashDialog`. Low-space notes for paired machines are `hooks/useMachineAlerts.ts`. State and the relay connection are in `hooks/useRemote.ts`; the messages are typed in `src/shared/remote/protocol.ts` |
 | `components/settings` | `SettingsDialog`: Appearance (theme, row density), Sidebar (show or hide Developer tools, Git worktrees and Suggested folders), Scanning (automatic scans), Menu bar (`MenuBarSettings`), Recently moved, Left alone (`LeftAloneSettings`) and, with `VITE_STOW_REMOTE=1`, Machines, opened from Settings at the foot of the sidebar or Settings… (⌘,) in the app menu |
 | `components/bin` | `MovedBanner` (the note after a move, with Put back and Empty Bin) and `RecentlyMoved` (Settings › Recently moved) |
@@ -103,7 +103,7 @@ agent/         Machines: the npx agent that runs on a paired Windows, Linux or M
 | `components/dialogs` | Move to Bin, Empty Bin, Go to folder, Clean up a developer tool, Remove a worktree, Ask AI, Update |
 | `components/common` | Shared pieces: `ListRow` and `IconAction`, `Skeleton`s, `FileIcon`, `ActionTile` |
 | `components/ui` | Unstyled-to-themed primitives in the shadcn/ui style. Keep these generic. |
-| `hooks` | `useStow` (scan state and actions), `useBrowse` (folder navigation), `useSelection` (⌘-click picking), `useSteadyRows` (rows that hold still under the pointer and slide into place), `useUpdate` (release checks and download), `useActivity` (background work), `useDevTools` (developer tool reports and cleanups), `useWorktrees` (git worktrees and their removal), `usePlaces` (the sidebar's Folders), `useTheme`, `useAutoScan` (the automatic scan choice and its timer), `useShortcut`, `useStoredFlag`, `useFileIcons` |
+| `hooks` | `useStow` (scan state and actions), `useBrowse` (folder navigation), `useSelection` (⌘-click picking, and telling the details pane which rows are picked together), `useSteadyRows` (rows that hold still under the pointer and slide into place), `useUpdate` (release checks and download), `useActivity` (background work), `useDevTools` (developer tool reports and cleanups), `useWorktrees` (git worktrees and their removal), `usePlaces` (the sidebar's Folders), `useTheme`, `useAutoScan` (the automatic scan choice and its timer), `useShortcut`, `useStoredFlag`, `useFileIcons` |
 | `lib` | Pure helpers: formatting, verdict styles and shelves, theme, the Bin/Trash word, browse helpers |
 | `state.ts` | The reducer for scan state. The window applies Bin moves optimistically through `@shared/items`; `useStow` reads the real disk totals again on every scan, after emptying the Bin or a tool cleanup, and when the window regains focus. |
 
@@ -134,7 +134,7 @@ To refresh the screenshots, run `npm run demo` and capture the window. Screensho
 - **Colours come from theme tokens only** (`fog`, `sheet`, `raised`, `chrome`, `ink`, `harbor`, `mist`, `line`, `coral`, `amber`, `kelp`, `well`), defined for light and dark mode in `src/renderer/src/index.css`. Do not hard-code hex values or `bg-white` in components. Add a token instead. The only fixed colours are the verdict hues in `lib/verdicts.ts`.
 - **Show loading.** Use `Skeleton`, `RowSkeletons` or `FolderSkeleton` from `components/common/Skeletons.tsx` instead of blank space or "Loading…" text.
 - **Motion** uses the classes in `index.css`: `rise` (staggered rows; pass `index`), `fade-in`, `selection-bar`, and the dialog `pop`. Every animation must be switched off under `prefers-reduced-motion`.
-- **Interaction**: a click selects, a click on the selected row clears it, ⌘-click adds to the selection, and the arrow opens a folder. Only the details pane and the multi-select bar offer Move to Bin; list rows do not.
+- **Interaction**: a click selects, a click on the selected row clears it, ⌘-click adds to the selection (two or more show together in the details pane), and the arrow opens a folder. Only the details pane and the multi-select bar offer Move to Bin; list rows do not.
 - **Wording** is plain and calm. Say what will happen and whether there is a way back. Use `BIN` from `lib/bin.ts` for every user-facing "Bin" or "Trash".
 - Fonts are Geist and Geist Mono. Sizes and paths use the mono face.
 - Every clickable element gets a pointer cursor (set globally in `index.css`) and a visible focus ring.

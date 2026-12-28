@@ -71,3 +71,57 @@ html {
     animation: none;
   }
 }
+
+/* Shared by the landing page and others. */
+@utility btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.8rem;
+  background: var(--primary);
+  padding: 0.7rem 1.25rem;
+  font-weight: 500;
+  color: white;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 10px 30px -10px color-mix(in srgb, var(--primary) 70%, transparent);
+  transition: transform 150ms, filter 150ms;
+  &:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+  }
+}
+
+@utility btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.8rem;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--sheet) 80%, transparent);
+  padding: 0.7rem 1.25rem;
+  font-weight: 500;
+  backdrop-filter: blur(8px);
+  transition: background-color 150ms, transform 150ms;
+  &:hover {
+    background: var(--raised);
+    transform: translateY(-1px);
+  }
+}
+
+@utility eyebrow {
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--harbor);
+}
+
+@utility section-title {
+  margin-top: 0.75rem;
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}

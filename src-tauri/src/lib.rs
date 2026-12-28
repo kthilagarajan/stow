@@ -4,6 +4,7 @@ compile_error!("Spaera runs on macOS.");
 mod activity;
 mod assistant;
 mod bin;
+mod bridge;
 mod catalog;
 mod changes;
 mod classify;
@@ -19,6 +20,7 @@ mod info;
 mod items;
 mod gathered;
 mod leftovers;
+mod mcp;
 mod menu;
 mod menubar;
 mod model;
@@ -43,6 +45,7 @@ use crate::activity::Activity;
 use crate::demo::is_demo;
 use crate::devtools::DevTools;
 use crate::icons::Icons;
+use crate::mcp::Claude;
 use crate::menubar::MenuBar;
 use crate::scanner::Scanner;
 use crate::store::{Db, Store};
@@ -58,7 +61,13 @@ pub struct AppState {
     pub devtools: Arc<DevTools>,
     pub worktrees: Arc<Worktrees>,
     pub menubar: Arc<MenuBar>,
+    pub claude: Arc<Claude>,
     db: Db,
+}
+
+/// `Spaera --mcp`, which Claude runs: a pipe to the running app. See bridge.rs.
+pub fn run_mcp() {
+    bridge::run()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -114,6 +123,8 @@ pub fn run() {
             let warming = icons.clone();
             std::thread::spawn(move || warming.warm());
             let menubar = MenuBar::new(app.handle().clone(), db.clone());
+            let claude = Claude::new(app.handle().clone(), db.clone());
+            claude.listen();
             app.manage(AppState {
                 scanner,
                 icons,
@@ -122,6 +133,7 @@ pub fn run() {
                 devtools: Arc::new(DevTools::new()),
                 worktrees: Arc::new(Worktrees::new()),
                 menubar,
+                claude,
                 db,
             });
             menu::install_menu(app.handle())?;
@@ -173,6 +185,10 @@ pub fn run() {
             commands::remote_vault,
             commands::notify_machine_low,
             commands::set_remote_vault,
+            commands::claude,
+            commands::set_claude,
+            commands::add_claude_desktop,
+            commands::claude_answer,
         ])
         .build(tauri::generate_context!())
         .expect("error while running Spaera")
@@ -186,6 +202,7 @@ pub fn run() {
                     state.icons.stop();
                     state.devtools.stop();
                     state.worktrees.stop();
+                    state.claude.stop();
                 }
             }
         });

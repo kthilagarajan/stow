@@ -106,6 +106,19 @@ impl Scanner {
         tauri::async_runtime::spawn(keep_shelves_current(self.shared.clone(), watcher));
     }
 
+    /// The window now shows this folder. Claude opens folders too, which must not take the window's place.
+    pub fn viewed(&self, result: FolderResult) -> FolderResult {
+        if let Some(listing) = &result.listing {
+            let folder = Some(plain(&listing.path));
+            let mut inner = lock(&self.shared.inner);
+            if inner.viewing != folder {
+                inner.viewing = folder;
+                self.shared.sight.opened.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+        result
+    }
+
     /// The window came to the front, or went behind another app or out of sight.
     pub fn in_front(&self, front: bool) {
         self.shared.sight.front.store(front, Ordering::SeqCst);

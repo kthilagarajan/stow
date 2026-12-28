@@ -97,7 +97,7 @@ agent/         Machines: the npx agent that runs on a paired Windows, Linux or M
 | `components/inspector` | `Inspector` (the details pane), `Metadata` |
 | `components/remote` | Machines (only with `VITE_STOW_REMOTE=1`): `MachineSwitcher` (the header pill), `MachinesView` (`RemoteNav` sidebar and `MachinePane`), `MachineDetails` with `ScheduleSection` (scheduled cleanup), `MachinesSettings` with `PlusPanel` (trial and licence) and the low-space level, `FleetDialog` (All machines), `PairDialog`, `RemoteTrashDialog`. Low-space notes for paired machines are `hooks/useMachineAlerts.ts`. State and the relay connection are in `hooks/useRemote.ts`; the messages are typed in `src/shared/remote/protocol.ts` |
 | `components/settings` | `SettingsDialog`: Appearance (theme, row density), Sidebar (show or hide Developer tools, Git worktrees and Suggested folders), Scanning (automatic scans), Menu bar (`MenuBarSettings`), Recently moved, Left alone (`LeftAloneSettings`) and, with `VITE_STOW_REMOTE=1`, Machines, opened from Settings at the foot of the sidebar or Settings… (⌘,) in the app menu |
-| `components/bin` | `MovedBanner` (the note after a move, with Put back) and `RecentlyMoved` (Settings › Recently moved) |
+| `components/bin` | `MovedBanner` (the note after a move, with Put back and Empty Bin) and `RecentlyMoved` (Settings › Recently moved) |
 | `components/ready` | `ReadyNote` (the line under the storage bar) and `ReadyDialog` (the review list) |
 | `components/system` | `SystemDataView` and `SystemPartDetails`, shown when Not sorted is picked on the storage bar |
 | `components/dialogs` | Move to Bin, Empty Bin, Go to folder, Clean up a developer tool, Remove a worktree, Ask AI, Update |
@@ -105,7 +105,7 @@ agent/         Machines: the npx agent that runs on a paired Windows, Linux or M
 | `components/ui` | Unstyled-to-themed primitives in the shadcn/ui style. Keep these generic. |
 | `hooks` | `useStow` (scan state and actions), `useBrowse` (folder navigation), `useSelection` (⌘-click picking), `useSteadyRows` (rows that hold still under the pointer and slide into place), `useUpdate` (release checks and download), `useActivity` (background work), `useDevTools` (developer tool reports and cleanups), `useWorktrees` (git worktrees and their removal), `usePlaces` (the sidebar's Folders), `useTheme`, `useAutoScan` (the automatic scan choice and its timer), `useShortcut`, `useStoredFlag`, `useFileIcons` |
 | `lib` | Pure helpers: formatting, verdict styles and shelves, theme, the Bin/Trash word, browse helpers |
-| `state.ts` | The reducer for scan state. The window applies Bin moves optimistically through `@shared/items`. |
+| `state.ts` | The reducer for scan state. The window applies Bin moves optimistically through `@shared/items`; `useStow` reads the real disk totals again on every scan, after emptying the Bin or a tool cleanup, and when the window regains focus. |
 
 Path aliases: `@/` is `src/renderer/src`, and `@shared/` is `src/shared`.
 

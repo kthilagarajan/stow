@@ -20,15 +20,15 @@ export function useWorktrees() {
     }
   }
 
-  // Resolves to true when the row is gone.
-  async function remove(filePath: string): Promise<boolean> {
-    if (!window.stow || removing) return false
+  // Resolves to the bytes that moved to the Bin once the row is gone, or null when it stayed.
+  async function remove(filePath: string): Promise<number | null> {
+    if (!window.stow || removing) return null
     setRemoving(filePath)
     try {
       const result = await window.stow.removeWorktree(filePath)
       setResults((existing) => ({ ...existing, [filePath]: result }))
       if (result.ok) setReport((existing) => (existing ? { ...existing, worktrees: withoutGone(existing.worktrees, result.gone) } : existing))
-      return result.ok
+      return result.ok ? result.bytes : null
     } finally {
       setRemoving(null)
     }

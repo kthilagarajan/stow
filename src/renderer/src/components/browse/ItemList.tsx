@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react'
+import { useEffect, type MouseEvent } from 'react'
 import type { StorageItem, TrashTarget, Verdict } from '@shared/types'
 import { ChevronRight } from 'lucide-react'
 import { FileIcon } from '@/components/common/FileIcon'
@@ -7,7 +7,7 @@ import { SelectionBar } from '@/components/browse/SelectionBar'
 import { RowSkeletons } from '@/components/common/Skeletons'
 import { useFileIcons } from '@/hooks/useFileIcons'
 import { useLeftAlone } from '@/hooks/useLeftAlone'
-import { isMultiClick, useSelection } from '@/hooks/useSelection'
+import { isMultiClick, useReportGroup, useSelection, type PickedGroup } from '@/hooks/useSelection'
 import { formatBytes } from '@/lib/format'
 import { canLookInside, diskName, tagFor } from '@/lib/browse'
 import { shelves, verdictOrder, verdicts, type ShelfId } from '@/lib/verdicts'
@@ -74,6 +74,10 @@ function barColor(verdict: Verdict): string {
   return verdicts[verdict].bin
 }
 
+function toTarget(item: StorageItem): TrashTarget {
+  return { path: item.path, title: diskName(item.path, item.title), verdict: item.verdict, summary: item.summary, bytes: item.bytes }
+}
+
 export function ItemList({
   items,
   shelf,
@@ -85,6 +89,7 @@ export function ItemList({
   compact,
   onSelect,
   onOpen,
+  onGroup,
   onTrashMany
 }: {
   items: StorageItem[]
@@ -97,6 +102,7 @@ export function ItemList({
   compact: boolean
   onSelect: (id: string | null) => void
   onOpen: (filePath: string, label: string, summary: string) => void
+  onGroup: (group: PickedGroup | null) => void
   onTrashMany: (targets: TrashTarget[]) => void
 }) {
   const visible = itemsForShelf(items, shelf, query)
@@ -105,8 +111,18 @@ export function ItemList({
   const icons = useFileIcons(visible.map((item) => item.path))
   const alone = useLeftAlone()
   const trashable = visible.filter((item) => item.trashable && item.path && !alone.blocks(item.path))
-  const selection = useSelection(trashable.map((item) => item.id))
+  const selection = useSelection(trashable.map((item) => item.id), selectedId, onSelect)
   const picked = trashable.filter((item) => selection.has(item.id))
+  useReportGroup(
+    picked.map((item) => ({ ...toTarget(item), key: item.id, bytes: item.bytes, kind: canLookInside(item.path) ? 'folder' : 'file', measuring: false })),
+    selection,
+    onGroup
+  )
+  // A fresh scan replaces every row; ones picked before must not come back picked as it finds them again.
+  const empty = items.length === 0
+  useEffect(() => {
+    if (empty) selection.forget()
+  }, [empty])
   let index = 0
 
   if (!loaded || (scanning && visible.length === 0 && !query)) {
@@ -129,18 +145,10 @@ export function ItemList({
 
   function click(event: MouseEvent, item: StorageItem): void {
     if (isMultiClick(event) && item.trashable && item.path && !alone.blocks(item.path)) {
-      selection.toggle(item.id, selectedId)
-      onSelect(item.id)
+      selection.toggle(item.id)
       return
     }
-    // Clicking the only selected row again lets it go.
-    const again = picked.length < 2 && item.id === selectedId
-    selection.clear()
-    onSelect(again ? null : item.id)
-  }
-
-  function toTarget(item: StorageItem): TrashTarget {
-    return { path: item.path, title: diskName(item.path, item.title), verdict: item.verdict, summary: item.summary, bytes: item.bytes }
+    selection.pick(item.id)
   }
 
   return (

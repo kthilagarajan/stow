@@ -3,6 +3,7 @@ import { Search } from 'lucide-react'
 import type { StorageItem, TrashTarget } from '@shared/types'
 import { ItemList } from '@/components/browse/ItemList'
 import { MultiHint } from '@/components/browse/SelectionBar'
+import type { PickedGroup } from '@/hooks/useSelection'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import type { Shelf } from '@/lib/verdicts'
 
@@ -18,6 +19,7 @@ export function ShelfView({
   error,
   onSelect,
   onOpen,
+  onGroup,
   onTrashMany
 }: {
   shelf: Shelf
@@ -30,6 +32,7 @@ export function ShelfView({
   error: string | null
   onSelect: (id: string | null) => void
   onOpen: (filePath: string, label: string, summary: string) => void
+  onGroup: (group: PickedGroup | null) => void
   onTrashMany: (targets: TrashTarget[]) => void
 }) {
   const [query, setQuery] = useState('')
@@ -64,7 +67,9 @@ export function ShelfView({
       <div className="min-h-0 flex-1 overflow-hidden">
         <ScrollArea className="h-full">
           <div className="px-3 pb-4 compact:px-2 compact:pb-2">
+            {/* A shelf of its own starts with nothing picked. */}
             <ItemList
+              key={shelf.id}
               items={items}
               shelf={shelf.id}
               query={query}
@@ -75,6 +80,7 @@ export function ShelfView({
               compact={compact}
               onSelect={onSelect}
               onOpen={onOpen}
+              onGroup={onGroup}
               onTrashMany={onTrashMany}
             />
           </div>

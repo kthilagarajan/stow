@@ -14,6 +14,7 @@ import { GoToDialog } from '@/components/dialogs/GoToDialog'
 import { RemoveWorktreeDialog } from '@/components/dialogs/RemoveWorktreeDialog'
 import { TrashDialog } from '@/components/dialogs/TrashDialog'
 import { UpdateDialog } from '@/components/dialogs/UpdateDialog'
+import { GroupDetails } from '@/components/inspector/GroupDetails'
 import { Inspector } from '@/components/inspector/Inspector'
 import { AccessNote } from '@/components/layout/AccessNote'
 import { ReadyDialog } from '@/components/ready/ReadyDialog'
@@ -53,6 +54,7 @@ import { useMenuBar } from '@/hooks/useMenuBar'
 import { useMoved } from '@/hooks/useMoved'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useRemote } from '@/hooks/useRemote'
+import type { PickedGroup } from '@/hooks/useSelection'
 import { useShortcut } from '@/hooks/useShortcut'
 import { useCompact, useSidebarSections } from '@/hooks/useStoredFlag'
 import { useStow } from '@/hooks/useStow'
@@ -96,6 +98,8 @@ export function App() {
   const { places, suggestions, add: addPlace, remove: removePlace, hideSuggestion } = usePlaces()
   const [shelf, setShelf] = useState<ShelfId>('everything')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // Two or more rows picked in the middle pane; the details pane shows them together.
+  const [group, setGroup] = useState<PickedGroup | null>(null)
   const [trashTargets, setTrashTargets] = useState<TrashTarget[] | null>(null)
   const [confirmEmpty, setConfirmEmpty] = useState(false)
   const [goingTo, setGoingTo] = useState(false)
@@ -182,8 +186,14 @@ export function App() {
   const activePlace = !panel && places.some((place) => place.path === browse.stack[0]?.path) ? (browse.stack[0]?.path ?? null) : null
 
   // The details pane shows what went wrong with its own row. Without one there, it goes under the storage bar.
-  const inspecting = !panel && !(showSystem && !browse.current) && Boolean(browse.focus ?? selected)
+  const inspecting = !panel && !(showSystem && !browse.current) && Boolean(group ?? browse.focus ?? selected)
   const unseenError = (inspecting ? null : state.actionError) ?? (showSystem && !browse.current ? browse.error : null)
+
+  // A new click in the list moves on from what went wrong before. Rows also change on their own after a move, and that must not hide why it failed.
+  function moveOn(): void {
+    if (state.actionError) dismissActionError()
+    if (browse.error) browse.fail(null)
+  }
 
   const dismissMove = useCallback(() => setLastMove(null), [])
 
@@ -353,10 +363,7 @@ export function App() {
                     type="button"
                     aria-label="Hide this message"
                     title="Hide this message"
-                    onClick={() => {
-                      dismissActionError()
-                      browse.fail(null)
-                    }}
+                    onClick={moveOn}
                     className="hover:bg-fog focus-visible:outline-harbor grid size-6 shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
                     <X className="size-3.5" aria-hidden />
@@ -402,7 +409,7 @@ export function App() {
               onSettings={() => openSettings()}
             />
           )}
-          <main className="group/pane bg-sheet relative flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
+          <main onClickCapture={moveOn} className="group/pane bg-sheet relative flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
             {machine ? (
               <MachinePane remote={remote} machine={machine} focus={remoteFocus} compact={compact} onFocus={setRemoteFocus} />
             ) : showTools ? (
@@ -446,10 +453,8 @@ export function App() {
                 compact={compact}
                 onCrumb={browse.crumb}
                 onOpen={(entry) => openPath(entry.path, entry.name, entry.summary)}
-                onPick={(entry) => {
-                  dismissActionError()
-                  browse.pick(entry)
-                }}
+                onPick={browse.pick}
+                onGroup={setGroup}
                 onTrashMany={setTrashTargets}
               />
             ) : (
@@ -462,12 +467,9 @@ export function App() {
                 loaded={state.loaded}
                 compact={compact}
                 error={browse.error}
-                onSelect={(id) => {
-                  dismissActionError()
-                  browse.fail(null)
-                  setSelectedId(id)
-                }}
+                onSelect={setSelectedId}
                 onOpen={openPath}
+                onGroup={setGroup}
                 onTrashMany={setTrashTargets}
               />
             )}
@@ -512,6 +514,10 @@ export function App() {
               ) : showSystem && !browse.current ? (
                 <div key={systemPartId ?? 'none'} className="fade-in h-full">
                   <SystemPartDetails part={systemData.parts?.find((part) => part.id === systemPartId) ?? null} />
+                </div>
+              ) : group ? (
+                <div key="group" className="fade-in h-full">
+                  <GroupDetails group={group} busyPath={busyPath} actionError={state.actionError} onTrash={setTrashTargets} />
                 </div>
               ) : (
                 <div key={browse.focus?.path ?? selected?.id ?? 'none'} className="fade-in h-full">

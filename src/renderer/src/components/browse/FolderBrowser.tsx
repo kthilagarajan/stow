@@ -8,12 +8,16 @@ import { MultiHint, SelectionBar } from '@/components/browse/SelectionBar'
 import { RowSkeletons, Skeleton } from '@/components/common/Skeletons'
 import { useFileIcons } from '@/hooks/useFileIcons'
 import { useLeftAlone } from '@/hooks/useLeftAlone'
-import { isMultiClick, useSelection } from '@/hooks/useSelection'
+import { isMultiClick, useReportGroup, useSelection, type PickedGroup } from '@/hooks/useSelection'
 import { useSteadyRows } from '@/hooks/useSteadyRows'
 import { formatBytes } from '@/lib/format'
 import { canLookInside, type BrowseFrame } from '@/lib/browse'
 import { verdicts } from '@/lib/verdicts'
 import { cn } from '@/lib/utils'
+
+function toTarget(entry: FolderEntry): TrashTarget {
+  return { path: entry.path, title: entry.name, verdict: entry.verdict, summary: entry.summary, bytes: entry.bytes }
+}
 
 export function FolderBrowser({
   stack,
@@ -25,6 +29,7 @@ export function FolderBrowser({
   onCrumb,
   onOpen,
   onPick,
+  onGroup,
   onTrashMany
 }: {
   stack: BrowseFrame[]
@@ -36,6 +41,7 @@ export function FolderBrowser({
   onCrumb: (index: number) => void
   onOpen: (entry: FolderEntry) => void
   onPick: (entry: FolderEntry | null) => void
+  onGroup: (group: PickedGroup | null) => void
   onTrashMany: (targets: TrashTarget[]) => void
 }) {
   const frame = stack[stack.length - 1]
@@ -44,10 +50,6 @@ export function FolderBrowser({
   const q = query.trim().toLowerCase()
   const framePath = frame?.path
 
-  // The browser stays mounted while you move between folders; only the filter starts fresh.
-  useEffect(() => {
-    setQuery('')
-  }, [framePath])
   const entries = useMemo(() => {
     if (!frame) return []
     if (!q) return frame.entries
@@ -56,16 +58,26 @@ export function FolderBrowser({
 
   const alone = useLeftAlone()
   const trashable = entries.filter((entry) => entry.trashable && !alone.blocks(entry.path))
-  const selection = useSelection(trashable.map((entry) => entry.path))
+  const selection = useSelection(
+    trashable.map((entry) => entry.path),
+    pickedPath,
+    (path) => onPick(entries.find((entry) => entry.path === path) ?? null)
+  )
+  const picked = trashable.filter((entry) => selection.has(entry.path))
+  useReportGroup(
+    picked.map((entry) => ({ ...toTarget(entry), key: entry.path, bytes: entry.bytes, kind: entry.kind, measuring: !entry.measured })),
+    selection,
+    onGroup
+  )
   const steady = useSteadyRows(entries, Boolean(frame?.measuring))
 
+  // The browser stays mounted while you move between folders; the filter and the picked rows start fresh.
+  useEffect(() => {
+    setQuery('')
+    selection.forget()
+  }, [framePath])
+
   if (!frame) return null
-
-  const picked = trashable.filter((entry) => selection.has(entry.path))
-
-  function toTarget(entry: FolderEntry): TrashTarget {
-    return { path: entry.path, title: entry.name, verdict: entry.verdict, summary: entry.summary, bytes: entry.bytes }
-  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -172,13 +184,10 @@ export function FolderBrowser({
                   index={index}
                     onClick={(event) => {
                       if (isMultiClick(event) && entry.trashable && !alone.blocks(entry.path)) {
-                        selection.toggle(entry.path, pickedPath)
-                        onPick(entry)
+                        selection.toggle(entry.path)
                         return
                       }
-                      const again = picked.length < 2 && entry.path === pickedPath
-                      selection.clear()
-                      onPick(again ? null : entry)
+                      selection.pick(entry.path)
                     }}
                     actions={
                       <>

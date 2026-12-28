@@ -13,6 +13,7 @@ import { GoToDialog } from '@/components/dialogs/GoToDialog'
 import { RemoveWorktreeDialog } from '@/components/dialogs/RemoveWorktreeDialog'
 import { TrashDialog } from '@/components/dialogs/TrashDialog'
 import { UpdateDialog } from '@/components/dialogs/UpdateDialog'
+import { GroupDetails } from '@/components/inspector/GroupDetails'
 import { Inspector } from '@/components/inspector/Inspector'
 import { AccessNote } from '@/components/layout/AccessNote'
 import { ReadyDialog } from '@/components/ready/ReadyDialog'
@@ -50,6 +51,7 @@ import { useMenuBar } from '@/hooks/useMenuBar'
 import { useMoved } from '@/hooks/useMoved'
 import { usePlaces } from '@/hooks/usePlaces'
 import { useRemote } from '@/hooks/useRemote'
+import type { PickedGroup } from '@/hooks/useSelection'
 import { useShortcut } from '@/hooks/useShortcut'
 import { useCompact, useSidebarSections } from '@/hooks/useStoredFlag'
 import { useStow } from '@/hooks/useStow'
@@ -78,6 +80,8 @@ export function App() {
   const { places, suggestions, add: addPlace, remove: removePlace, hideSuggestion } = usePlaces()
   const [shelf, setShelf] = useState<ShelfId>('everything')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  // Two or more rows picked in the middle pane; the details pane shows them together.
+  const [group, setGroup] = useState<PickedGroup | null>(null)
   const [trashTargets, setTrashTargets] = useState<TrashTarget[] | null>(null)
   const [confirmEmpty, setConfirmEmpty] = useState(false)
   const [goingTo, setGoingTo] = useState(false)
@@ -386,6 +390,7 @@ export function App() {
                 onCrumb={browse.crumb}
                 onOpen={(entry) => openPath(entry.path, entry.name, entry.summary)}
                 onPick={browse.pick}
+                onGroup={setGroup}
                 onTrashMany={setTrashTargets}
               />
             ) : (
@@ -400,6 +405,7 @@ export function App() {
                 error={browse.error}
                 onSelect={setSelectedId}
                 onOpen={openPath}
+                onGroup={setGroup}
                 onTrashMany={setTrashTargets}
               />
             )}
@@ -443,6 +449,10 @@ export function App() {
               ) : showSystem && !browse.current ? (
                 <div key={systemPartId ?? 'none'} className="fade-in h-full">
                   <SystemPartDetails part={systemData.parts?.find((part) => part.id === systemPartId) ?? null} />
+                </div>
+              ) : group ? (
+                <div key="group" className="fade-in h-full">
+                  <GroupDetails group={group} busyPath={busyPath} actionError={state.actionError} onTrash={setTrashTargets} />
                 </div>
               ) : (
                 <div key={browse.focus?.path ?? selected?.id ?? 'none'} className="fade-in h-full">

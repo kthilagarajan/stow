@@ -7,6 +7,7 @@ import { IconAction, ListRow } from '@/components/common/ListRow'
 import { MultiHint, SelectionBar } from '@/components/browse/SelectionBar'
 import { RowSkeletons, Skeleton } from '@/components/common/Skeletons'
 import { useFileIcons } from '@/hooks/useFileIcons'
+import type { FileMenu } from '@/hooks/useFileMenu'
 import { useLeftAlone } from '@/hooks/useLeftAlone'
 import { isMultiClick, useReportGroup, useSelection, type PickedGroup } from '@/hooks/useSelection'
 import { useSteadyRows } from '@/hooks/useSteadyRows'
@@ -30,7 +31,8 @@ export function FolderBrowser({
   onOpen,
   onPick,
   onGroup,
-  onTrashMany
+  onTrashMany,
+  menu
 }: {
   stack: BrowseFrame[]
   shelfLabel: string
@@ -43,6 +45,7 @@ export function FolderBrowser({
   onPick: (entry: FolderEntry | null) => void
   onGroup: (group: PickedGroup | null) => void
   onTrashMany: (targets: TrashTarget[]) => void
+  menu: FileMenu
 }) {
   const frame = stack[stack.length - 1]
   const [query, setQuery] = useState('')
@@ -188,6 +191,10 @@ export function FolderBrowser({
                         return
                       }
                       selection.pick(entry.path)
+                    }}
+                    onMenu={(event) => {
+                      if (selection.aim(entry.path)) menu.showGroup(event, picked.map(toTarget), selection.clear)
+                      else menu.show(event, { ...toTarget(entry), bytes: entry.bytes, canOpen: openable, trashable: entry.trashable })
                     }}
                     actions={
                       <>

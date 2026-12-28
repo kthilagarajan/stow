@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import type { SystemPart } from '@shared/types'
 import { Cpu, RefreshCw } from 'lucide-react'
 import { ListRow } from '@/components/common/ListRow'
@@ -16,6 +17,7 @@ export function SystemDataView({
   selectedId,
   compact,
   onSelect,
+  onMenu,
   onCheck
 }: {
   parts: SystemPart[] | null
@@ -25,6 +27,7 @@ export function SystemDataView({
   selectedId: string | null
   compact: boolean
   onSelect: (id: string | null) => void
+  onMenu: (event: MouseEvent, part: SystemPart) => void
   onCheck: () => void
 }) {
   const named = parts?.reduce((sum, part) => sum + (part.bytes ?? 0), 0) ?? 0
@@ -66,6 +69,7 @@ export function SystemDataView({
                       selected={part.id === selectedId}
                       compact={compact}
                       onClick={() => onSelect(part.id === selectedId ? null : part.id)}
+                      onMenu={(event) => onMenu(event, part)}
                     />
                   ))}
                 </ul>

@@ -5,6 +5,7 @@ mod activity;
 mod assistant;
 mod bin;
 mod catalog;
+mod changes;
 mod classify;
 mod commands;
 mod demo;
@@ -30,6 +31,7 @@ mod updates;
 mod vault;
 mod version;
 mod volume;
+mod watch;
 mod window;
 mod worktrees;
 
@@ -98,6 +100,7 @@ pub fn run() {
                     let folders = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| db.read(|store| store.read_folders()))).unwrap_or_default();
                     scanner.hydrate_folders(folders);
                     scanner.ready();
+                    scanner.follow();
                 });
             }
             let icons = Arc::new(Icons::new());
@@ -132,6 +135,7 @@ pub fn run() {
             commands::trash,
             commands::trash_many,
             commands::open_folder,
+            commands::refresh_folder,
             commands::go_to,
             commands::pick_folder,
             commands::suggested_folders,

@@ -54,7 +54,8 @@ export interface StorageItem {
 }
 
 export interface ScanEvent {
-  type: 'start' | 'status' | 'item' | 'done' | 'error'
+  // `item` also arrives between scans, when a row changed on disk; `gone` when what a row showed is no longer there.
+  type: 'start' | 'status' | 'item' | 'gone' | 'done' | 'error'
   total?: number
   completed?: number
   message?: string
@@ -187,6 +188,12 @@ export interface FolderUpdate {
 export interface FileIconSet {
   light: string
   dark: string
+}
+
+// An open folder measured again. Without a listing it is either gone, or worth asking about again a little later.
+export interface FolderRefresh {
+  gone: boolean
+  listing?: FolderListing
 }
 
 export type FolderResult = { ok: true; listing: FolderListing } | { ok: false; error: string }
@@ -357,6 +364,10 @@ export interface StowApi {
   openFolder: (filePath: string) => Promise<FolderResult>
   goTo: (filePath: string) => Promise<FolderResult>
   onFolderUpdate: (listener: (update: FolderUpdate) => void) => () => void
+  // Measures again only what changed on disk since the folder was last measured.
+  refreshFolder: (path: string) => Promise<FolderRefresh>
+  // The folder opened last, or something inside it, changed on disk.
+  onFolderChanged: (listener: (path: string) => void) => () => void
   pickFolder: () => Promise<string | null>
   // Common folders on this Mac that exist, like Downloads and Desktop, for the sidebar to offer.
   suggestedFolders: () => Promise<SuggestedFolder[]>

@@ -70,6 +70,8 @@ function applyEvent(state: AppState, event: ScanEvent): AppState {
     case 'item':
       if (!event.item) return state
       return { ...state, items: [...state.items.filter((item) => item.id !== event.item?.id), event.item] }
+    case 'gone':
+      return { ...state, items: state.items.filter((item) => item.id !== event.item?.id) }
     case 'done':
       return {
         ...state,

@@ -1,16 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ItemInfo } from '@shared/types'
 import { Skeleton } from '@/components/common/Skeletons'
 import { formatDate } from '@/lib/format'
 
-export function Metadata({ path }: { path: string }) {
+// `bytes` is only a sign that the thing changed, so its dates and item count are read again.
+export function Metadata({ path, bytes }: { path: string; bytes: number }) {
+  const read = useRef<string | null>(null)
   const [info, setInfo] = useState<ItemInfo | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     let live = true
-    setInfo(null)
-    setLoading(Boolean(path && window.stow))
+    // The same thing read again keeps showing what it had until the new facts arrive.
+    if (read.current !== path) {
+      setInfo(null)
+      setLoading(Boolean(path && window.stow))
+    }
+    read.current = path
     if (path && window.stow) {
       void window.stow.info(path).then((result) => {
         if (!live) return
@@ -21,7 +27,7 @@ export function Metadata({ path }: { path: string }) {
     return () => {
       live = false
     }
-  }, [path])
+  }, [path, bytes])
 
   if (loading) {
     return (

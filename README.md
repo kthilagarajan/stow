@@ -43,7 +43,7 @@ Click **Not sorted** on the storage bar to see the parts of System Data macOS le
 
 ## Using it
 
-- **Scan** measures the Mac. The result is saved, so the next launch opens straight onto it.
+- **Scan** measures the Mac. The result is saved, so the next launch opens straight onto it. Between scans Spaera follows what changes on disk, so an open folder and the shelves stay current on their own.
 - **Click** a row to see why it is on its shelf, when it was modified, created and last opened, and what is inside.
 - Use a folder's **arrow** to look inside it.
 - **⌘-click** to select several rows. The details pane lists them with their total size and moves them to the Bin together. **⌘A** selects every row that can go and **Esc** clears the selection.

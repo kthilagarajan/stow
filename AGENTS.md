@@ -53,7 +53,7 @@ agent/         Machines: the npx agent that runs on a paired Windows, Linux or M
 ### Shared (`src/shared`)
 
 - `types.ts` holds every type that crosses the command boundary, including `StowApi`, the shape of `window.stow`.
-- `ipc.ts` lists the event names the bridge listens for (`scan:event`, `folder:update`, `update:progress`, `update:requested`, `settings:requested`, `activity:update`).
+- `ipc.ts` lists the event names the bridge listens for (`scan:event`, `folder:update`, `folder:changed`, `update:progress`, `update:requested`, `settings:requested`, `activity:update`).
 - `segments.ts` splits the disk into the storage bar's groups. `items.ts` does the Bin bookkeeping (`applyTrash`, `addToTrash`, `clearTrash`). `version.ts` compares release versions. `listing.ts` shapes a folder listing for the window. `places.ts` keeps the sidebar's Folders list and filters its suggestions. `detail.ts` words a folder row's own facts (what it is, what makes up its size, item count, last change) for roomy rows. `autoscan.ts` decides when an automatic scan is due. `ready.ts` picks what Ready to free offers. `alone.ts` checks paths against the Left alone list. `worktrees.ts` groups git worktrees by repository. All are pure functions with tests beside them.
 
 ### Rust (`src-tauri/src`)
@@ -66,6 +66,7 @@ agent/         Machines: the npx agent that runs on a paired Windows, Linux or M
 | `commands.rs` | Every Tauri command, with argument checks. |
 | `catalog.rs` | The places Spaera knows about (`RootSpec`): path, verdict, group and wording. |
 | `scanner.rs` | Streams `ScanEvent`s to the window, opens folders, moves things to the Bin, and keeps the registry of measured paths. All of its state sits behind one lock (`Inner`), including folders being measured, so there is no lock order to get wrong. |
+| `watch.rs`, `changes.rs`, `scanner/live.rs` | Keeping up between scans. `watch.rs` hears from macOS (FSEvents) which folders changed; it is told folder names only and stores nothing. `Changes` works out which measured folders and shelf rows that makes stale. The window asks for the open folder again on `folder:changed` (`refresh_folder`, which measures only the changed rows), and `keep_shelves_current` measures one stale shelf row at a time while the window is on screen, resting 40 times as long as each row took. Hold a `Moving` while anything moves to or from the Bin, or a row measured meanwhile counts it twice. |
 | `disk.rs` | `Walk`: measures folders in parallel on `rayon` pools, counted like `du -k`. Browsing has its own pool so an opened folder never waits behind the scan. |
 | `activity.rs` | The list of background work (`activity:update`). Hold a `Busy` from `Activity::begin` while work runs; the window words it in `components/layout/ActivityStatus.tsx`. |
 | `classify.rs`, `describe.rs` | Verdicts and summaries for entries found inside a folder, and what a folder or file is from its contents (`folder_kind`, `file_kind`). A row whose summary only repeats its folder's (`EntryClass::generic`) gets an `EntryDetail` from the walk that measured it. |
@@ -103,7 +104,7 @@ agent/         Machines: the npx agent that runs on a paired Windows, Linux or M
 | `components/dialogs` | Move to Bin, Empty Bin, Go to folder, Clean up a developer tool, Remove a worktree, Ask AI, Update |
 | `components/common` | Shared pieces: `ListRow` and `IconAction`, `Skeleton`s, `FileIcon`, `ActionTile` |
 | `components/ui` | Unstyled-to-themed primitives in the shadcn/ui style. Keep these generic. |
-| `hooks` | `useStow` (scan state and actions), `useBrowse` (folder navigation), `useSelection` (⌘-click picking, and telling the details pane which rows are picked together), `useSteadyRows` (rows that hold still under the pointer and slide into place), `useUpdate` (release checks and download), `useActivity` (background work), `useDevTools` (developer tool reports and cleanups), `useWorktrees` (git worktrees and their removal), `usePlaces` (the sidebar's Folders), `useTheme`, `useAutoScan` (the automatic scan choice and its timer), `useShortcut`, `useStoredFlag`, `useFileIcons` |
+| `hooks` | `useStow` (scan state and actions), `useBrowse` (folder navigation, and reading the open folder again when it changes), `useSelection` (⌘-click picking, and telling the details pane which rows are picked together), `useSteadyRows` (rows that hold still under the pointer and slide into place), `useUpdate` (release checks and download), `useActivity` (background work), `useDevTools` (developer tool reports and cleanups), `useWorktrees` (git worktrees and their removal), `usePlaces` (the sidebar's Folders), `useTheme`, `useAutoScan` (the automatic scan choice and its timer), `useShortcut`, `useStoredFlag`, `useFileIcons` |
 | `lib` | Pure helpers: formatting, verdict styles and shelves, theme, the Bin/Trash word, browse helpers |
 | `state.ts` | The reducer for scan state. The window applies Bin moves optimistically through `@shared/items`; `useStow` reads the real disk totals again on every scan, after emptying the Bin or a tool cleanup, and when the window regains focus. |
 

@@ -59,7 +59,6 @@ export function SystemDataView({
                       title={part.title}
                       bytes={part.bytes ?? 0}
                       sizeText={part.bytes === null ? 'size not shared' : undefined}
-                      pending={checking}
                       summary={part.summary}
                       color={NOT_SORTED_COLOR}
                       icon={<Cpu className="text-mist size-5 shrink-0" aria-hidden />}

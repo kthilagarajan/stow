@@ -58,9 +58,17 @@ export function useStow() {
     const api = window.stow
     if (!api) return
     let cancelled = false
+    let scanning = false
     const unsubscribe = api.onEvent((event) => {
       dispatch({ type: 'event', event })
-      if (event.type === 'start' || event.type === 'done') void refreshVolume()
+      if (event.type === 'start' || event.type === 'done') {
+        scanning = event.type === 'start'
+        void refreshVolume()
+        return
+      }
+      // A row that changed between scans took space or gave some back.
+      const changed = !scanning && (event.type === 'item' || event.type === 'gone')
+      if (changed && Date.now() - volumeRead.current.at >= FOCUS_EVERY_MS) void refreshVolume()
     })
     // Independent reads, so the shelves fill in as soon as each one answers.
     api

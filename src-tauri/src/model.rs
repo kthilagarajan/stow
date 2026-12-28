@@ -270,6 +270,31 @@ impl FolderResult {
     }
 }
 
+/// An open folder measured again. Without a listing it is either gone, or worth asking about again a little later.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderRefresh {
+    pub gone: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub listing: Option<FolderListing>,
+}
+
+impl FolderRefresh {
+    pub fn gone() -> Self {
+        Self { gone: true, listing: None }
+    }
+
+    pub fn later() -> Self {
+        Self::default()
+    }
+}
+
+impl From<FolderResult> for FolderRefresh {
+    fn from(result: FolderResult) -> Self {
+        Self { gone: false, listing: result.listing }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AssistantResult {

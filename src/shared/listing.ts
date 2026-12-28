@@ -115,3 +115,15 @@ export function applyFolderProgress(listing: FolderListing, progress: FolderProg
     })
   }
 }
+
+// Something moved away. Sizes kept for a visit would otherwise bring its row back the next time any size arrives.
+export function forgetInProgress(progress: FolderProgress, target: string): FolderProgress {
+  const inside = (path: string): boolean => path === target || path.startsWith(`${target}/`)
+  const removed = progress.entries?.filter((entry) => inside(entry.path)) ?? []
+  if (removed.length === 0) return progress
+  return {
+    ...progress,
+    bytes: Math.max(0, progress.bytes - removed.reduce((sum, entry) => sum + entry.bytes, 0)),
+    entries: progress.entries?.filter((entry) => !inside(entry.path)) ?? null
+  }
+}

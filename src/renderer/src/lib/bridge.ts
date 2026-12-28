@@ -8,6 +8,7 @@ import type {
   DevCleanResult,
   DevTool,
   FileIconSet,
+  FolderRefresh,
   FolderResult,
   FolderUpdate,
   ItemInfo,
@@ -53,6 +54,7 @@ function hub<T>(event: string): (listener: Listener<T>) => () => void {
 
 const onEvent = hub<ScanEvent>('scan:event')
 const onFolderUpdate = hub<FolderUpdate>('folder:update')
+const onFolderChanged = hub<string>('folder:changed')
 const onUpdateProgress = hub<UpdateProgress>('update:progress')
 const onUpdateRequested = hub<undefined>('update:requested')
 const onSettingsRequested = hub<undefined>('settings:requested')
@@ -70,6 +72,8 @@ const api: StowApi = {
   openFolder: (filePath) => invoke<FolderResult>('openFolder', { path: filePath }),
   goTo: (filePath) => invoke<FolderResult>('goTo', { path: filePath }),
   onFolderUpdate,
+  refreshFolder: (filePath) => invoke<FolderRefresh>('refreshFolder', { path: filePath }),
+  onFolderChanged,
   pickFolder: () => invoke<string | null>('pickFolder'),
   suggestedFolders: () => invoke<SuggestedFolder[]>('suggestedFolders'),
   info: (filePath) => invoke<ItemInfo | null>('info', { path: filePath }),

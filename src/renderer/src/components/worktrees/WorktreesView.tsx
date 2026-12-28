@@ -98,7 +98,6 @@ export function WorktreesView({
                             title={worktree.name}
                             tag={branchLabel(worktree) === worktree.name ? undefined : branchLabel(worktree)}
                             bytes={worktree.bytes}
-                            pending={checking}
                             summary={worktree.madeBy ? `${worktree.madeBy} · ${worktree.summary}` : worktree.summary}
                             color={verdictFor(worktree).color}
                             icon={<RowIcon worktree={worktree} />}

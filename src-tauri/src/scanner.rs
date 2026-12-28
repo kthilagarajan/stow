@@ -10,6 +10,7 @@ use tokio::sync::watch;
 
 use crate::activity::{Activity, Busy};
 use crate::bin::{self, MovedItem, PutBackResult};
+use crate::changes::{holds, plain, Change, Changes, Stale};
 use crate::catalog::{discover_roots, is_heavy, RootSpec};
 use crate::classify::{classify_entry, classify_large_file, ParentClass};
 use crate::describe::{describe_child, file_kind, folder_kind};
@@ -25,6 +26,10 @@ use crate::model::{
 };
 use crate::paths::{self, cmp_name};
 use crate::store::{Db, TrashedPath};
+
+mod live;
+
+use live::{give_back, keep_taken, take_out, Moving};
 
 const LARGE_FILE_BYTES: u64 = 500_000_000;
 const PREVIEW_CHILDREN: usize = 16;
@@ -108,6 +113,19 @@ struct Inner {
     listing_tokens: HashMap<String, u64>,
     // Folders the person asked Spaera never to offer for the Bin, with everything inside them.
     left_alone: Vec<String>,
+    // What changed on disk since it was measured.
+    changes: Changes,
+    // The folder the window opened last.
+    viewing: Option<String>,
+    scanning: bool,
+    // Moves to or from the Bin under way, a count that every start and end of one raises, and when the last one ended.
+    moving: u32,
+    moves: u64,
+    moved_at: Option<Instant>,
+    // Something was added or removed next to a place Spaera knows about.
+    roots_changed: bool,
+    // Rows a move took off the shelves, with the path that moved, for Put back.
+    taken: Vec<(String, StorageItem)>,
 }
 
 struct Shared {
@@ -163,6 +181,14 @@ impl Scanner {
                     home: paths::home_dir(),
                     listing_tokens: HashMap::new(),
                     left_alone: Vec::new(),
+                    changes: Changes::default(),
+                    viewing: None,
+                    scanning: false,
+                    moving: 0,
+                    moves: 0,
+                    moved_at: None,
+                    roots_changed: false,
+                    taken: Vec::new(),
                 }),
                 processes: Mutex::new(Vec::new()),
                 generation: AtomicU64::new(0),
@@ -173,9 +199,10 @@ impl Scanner {
 
     pub fn hydrate(&self, items: Vec<StorageItem>) {
         let mut inner = lock(&self.shared.inner);
-        for item in items {
-            register(&mut inner, &item);
+        for item in &items {
+            register(&mut inner, item);
         }
+        inner.emitted = items;
     }
 
     pub fn hydrate_folders(&self, saved: Vec<SavedFolder>) {
@@ -215,6 +242,8 @@ impl Scanner {
                     note_size(&mut inner, &entry.path, entry.bytes);
                 }
             }
+            // Nobody watched the disk while Spaera was closed, so what was saved shows first and is then checked.
+            inner.changes.stale(&plain(&listing.path), Stale::everything());
             remember_folder(&mut inner, listing);
         }
     }
@@ -273,6 +302,10 @@ impl Scanner {
             inner.sizes.clear();
             inner.emitted.clear();
             inner.removed.clear();
+            inner.changes.clear();
+            inner.taken.clear();
+            inner.viewing = None;
+            inner.scanning = true;
             inner.home = paths::home_dir();
             inner.home.clone()
         };
@@ -379,7 +412,11 @@ impl Scanner {
         }
         completed.fetch_add(1, Ordering::SeqCst);
         let (mut snapshot, removed, limited_count) = {
-            let inner = lock(&self.shared.inner);
+            let mut inner = lock(&self.shared.inner);
+            if !current() {
+                return false;
+            }
+            inner.scanning = false;
             (inner.emitted.clone(), inner.removed.clone(), limited.load(Ordering::SeqCst) as u32)
         };
         for path in removed {
@@ -428,8 +465,9 @@ impl Scanner {
 
     fn moved(&self, approved: &Approved) {
         let mut inner = lock(&self.shared.inner);
-        forget(&mut inner, &self.shared.db, &approved.real);
-        // While a scan runs, its rows are saved at the end, so they follow the move the same way the window's do.
+        forget(&mut inner, &self.shared.db, &approved.real, approved.bytes.unwrap_or(0));
+        keep_taken(&mut inner, &approved.path);
+        // These rows are what the next look at the disk is compared with, so they follow the move the same way the window's do.
         let emitted = std::mem::take(&mut inner.emitted);
         let known = approved.bytes.unwrap_or(0);
         let freed = freed_bytes(&emitted, &approved.path);
@@ -467,6 +505,7 @@ impl Scanner {
     /// Puts things Spaera moved back where they were. Only ids from Spaera's own list are accepted, and each one is checked again.
     pub async fn put_back(&self, ids: Vec<i64>) -> PutBackResult {
         let _busy = self.shared.activity.begin("put-back", None);
+        let _moving = Moving::begin(&self.shared);
         let home = lock(&self.shared.inner).home.clone();
         let db = self.shared.db.clone();
         let result = tokio::task::spawn_blocking(move || {
@@ -513,7 +552,10 @@ impl Scanner {
             for path in &restored {
                 inner.removed.remove(path);
                 // The folders it is back in were listed without it.
-                forget_folders(&mut inner, &self.shared.db, path);
+                let change = Change { path: plain(&paths::dirname(path)), deep: false };
+                let Inner { changes, folders, .. } = &mut *inner;
+                changes.note_folders(&change, |folder| folders.contains_key(folder), Vec::new);
+                give_back(&self.shared, &mut inner, path);
             }
         }
         PutBackResult { restored, error }
@@ -523,7 +565,10 @@ impl Scanner {
     pub fn forget_moved(&self, real_path: &str, bytes: u64) {
         {
             let mut inner = lock(&self.shared.inner);
-            forget(&mut inner, &self.shared.db, real_path);
+            forget(&mut inner, &self.shared.db, real_path, bytes);
+            let emitted = std::mem::take(&mut inner.emitted);
+            let freed = freed_bytes(&emitted, real_path);
+            inner.emitted = add_to_trash(apply_trash(emitted, real_path, bytes), if freed == 0 { bytes } else { freed });
             inner.removed.insert(real_path.to_string());
         }
         let moved = vec![TrashedPath { path: real_path.to_string(), bytes }];
@@ -536,6 +581,7 @@ impl Scanner {
             Ok(approved) => approved,
             Err(error) => return TrashResult::err(error),
         };
+        let _moving = Moving::begin(&self.shared);
         let reals = vec![approved.real.clone()];
         let results = tokio::task::spawn_blocking(move || move_to_bin(&reals)).await.unwrap_or_default();
         let Some((true, place)) = results.into_iter().next() else {
@@ -578,6 +624,7 @@ impl Scanner {
                 }
             }
         }
+        let _moving = Moving::begin(&self.shared);
         let reals: Vec<String> = approved.iter().map(|item| item.real.clone()).collect();
         let count = reals.len();
         let results = tokio::task::spawn_blocking(move || move_to_bin(&reals)).await.unwrap_or_else(|_| vec![(false, None); count]);
@@ -610,6 +657,7 @@ impl Scanner {
 
     pub async fn empty_trash(&self) -> TrashResult {
         let _busy = self.shared.activity.begin("empty-bin", None);
+        let _moving = Moving::begin(&self.shared);
         let result = {
             let shared = self.shared.clone();
             tokio::task::spawn_blocking(move || {
@@ -635,7 +683,7 @@ impl Scanner {
         }
         let mut inner = lock(&self.shared.inner);
         let trash_path = paths::join(&[&inner.home, ".Trash"]);
-        forget(&mut inner, &self.shared.db, &trash_path);
+        forget(&mut inner, &self.shared.db, &trash_path, 0);
         inner.emitted = clear_trash(std::mem::take(&mut inner.emitted));
         TrashResult::ok(None)
     }
@@ -695,27 +743,21 @@ impl Scanner {
         let generation = self.shared.generation.load(Ordering::SeqCst);
         let (class, saved, known) = {
             let mut inner = lock(&self.shared.inner);
-            let Some(owned) = owner(&inner, &real) else {
-                return FolderResult::err("Spaera has not measured that folder yet.");
+            let Some(class) = folder_label(&mut inner, &real).filter(|_| directory) else {
+                return FolderResult::err(if directory { "Spaera has not measured that folder yet." } else { "That is a file. Reveal it in Finder to open it." });
             };
-            if !directory {
-                return FolderResult::err("That is a file. Reveal it in Finder to open it.");
-            }
-            let class = if owned.exact {
-                Label { verdict: owned.verdict, trashable: owned.trashable, chosen: owned.chosen, summary: "Files and folders inside this one, largest first.".to_string() }
-            } else {
-                let classified = classify_entry(&paths::basename(&real), &real, &ParentClass { verdict: owned.verdict, trashable: owned.trashable, chosen: owned.chosen });
-                add_record(&mut inner, &real, classified.verdict, classified.trashable, classified.chosen);
-                Label { verdict: classified.verdict, trashable: classified.trashable, chosen: classified.chosen, summary: classified.summary.to_string() }
-            };
+            inner.viewing = Some(plain(&real));
             if let Some(job) = inner.running.get(&real).filter(|job| job.generation == generation) {
                 return listing_from_job(&inner, job);
             }
             let saved = folder_listing(&inner, &real).cloned();
             if let Some(saved) = saved.as_ref().filter(|saved| saved.full && saved.complete) {
                 register_entries(&mut inner, &saved.entries, &class);
-                return listing_result(&inner, &real, &class, saved, false, 0);
+                let token = inner.listing_tokens.get(&real).copied().unwrap_or(0);
+                return listing_result(&inner, &real, &class, saved, false, token);
             }
+            // Everything still unmeasured is about to be read, so only what changes from here on matters.
+            inner.changes.take_folder(&real);
             let known = saved.as_ref().map(|listing| listing.bytes).filter(|bytes| *bytes > 0).or_else(|| known_size(&inner, &real)).unwrap_or(0);
             (class, saved, known)
         };
@@ -734,12 +776,11 @@ impl Scanner {
             return listing_from_job(&inner, job);
         }
         if preview.is_empty() {
-            let listing = CachedListing { path: real.clone(), bytes: known, entries: Vec::new(), limited: false, complete: true, full: true };
+            let listing = CachedListing { path: real.clone(), bytes: 0, entries: Vec::new(), limited: false, complete: true, full: true };
             return listing_result(&inner, &real, &class, &listing, false, 0);
         }
         abandon_unrelated(&self.shared, &mut inner, &real);
-        let token = inner.listing_tokens.get(&real).copied().unwrap_or(0) + 1;
-        inner.listing_tokens.insert(real.clone(), token);
+        let token = next_token(&mut inner, &real);
         let cancel = Arc::new(AtomicBool::new(false));
         let job = RunningJob {
             path: real.clone(),
@@ -758,6 +799,25 @@ impl Scanner {
         tokio::spawn(measure_folder(self.shared.clone(), real, token, generation, cancel));
         result
     }
+}
+
+/// How the folder itself is labelled, or None when Spaera never measured it or a folder above it.
+fn folder_label(inner: &mut Inner, real: &str) -> Option<Label> {
+    let owned = owner(inner, real)?;
+    if owned.exact {
+        let summary = "Files and folders inside this one, largest first.".to_string();
+        return Some(Label { verdict: owned.verdict, trashable: owned.trashable, chosen: owned.chosen, summary });
+    }
+    let classified = classify_entry(&paths::basename(real), real, &ParentClass { verdict: owned.verdict, trashable: owned.trashable, chosen: owned.chosen });
+    add_record(inner, real, classified.verdict, classified.trashable, classified.chosen);
+    Some(Label { verdict: classified.verdict, trashable: classified.trashable, chosen: classified.chosen, summary: classified.summary.to_string() })
+}
+
+// A listing that differs from what the window last got needs a new token, or sizes from the older one are laid over it.
+fn next_token(inner: &mut Inner, folder: &str) -> u64 {
+    let token = inner.listing_tokens.get(folder).copied().unwrap_or(0) + 1;
+    inner.listing_tokens.insert(folder.to_string(), token);
+    token
 }
 
 struct Owner {
@@ -896,7 +956,7 @@ fn cached_listing<'a>(inner: &'a Inner, file_path: &str) -> Option<&'a CachedLis
     guard::path_keys(file_path).into_iter().find_map(|key| inner.listings.get(&key))
 }
 
-fn forget(inner: &mut Inner, db: &Db, real_path: &str) {
+fn forget(inner: &mut Inner, db: &Db, real_path: &str, bytes: u64) {
     let keys: HashSet<String> = guard::path_keys(real_path).into_iter().collect();
     inner.registry.retain(|key, _| {
         !(keys.contains(key) || key.starts_with(&format!("{real_path}/")) || keys.iter().any(|form| key.starts_with(&format!("{form}/"))))
@@ -910,15 +970,32 @@ fn forget(inner: &mut Inner, db: &Db, real_path: &str) {
             inner.listings.remove(&key);
         }
     }
-    forget_folders(inner, db, real_path);
+    forget_folders(inner, db, real_path, bytes);
 }
 
-// Drops the listings of a folder, of what is inside it, and of the folders above it, which count it.
-fn forget_folders(inner: &mut Inner, db: &Db, real_path: &str) {
-    inner.folders.retain(|_, listing| !related(&listing.path, real_path));
+// Drops the listings of a folder that went and of what was inside it, and takes it out of the folders above.
+fn forget_folders(inner: &mut Inner, db: &Db, real_path: &str, bytes: u64) {
     drop_running(inner, Some(real_path));
     let path = real_path.to_string();
     db.write(move |store| store.delete_folder(&path));
+    let mut above = Vec::new();
+    inner.folders.retain(|key, listing| {
+        if !related(&listing.path, real_path) {
+            return true;
+        }
+        if !listing.complete || holds(real_path, &listing.path) {
+            return false;
+        }
+        take_out(listing, real_path, bytes);
+        if *key == plain(key) {
+            above.push(listing.clone());
+        }
+        true
+    });
+    for listing in above {
+        next_token(inner, &listing.path);
+        db.write(move |store| store.save_folder(&saved_folder(&listing)));
+    }
 }
 
 fn related(a: &str, b: &str) -> bool {
@@ -1335,7 +1412,12 @@ fn bubble(shared: &Shared, child_path: &str, bytes: u64) {
 }
 
 fn save(shared: &Shared, listing: &CachedListing) {
-    let folder = SavedFolder {
+    let folder = saved_folder(listing);
+    shared.db.write(move |store| store.save_folder(&folder));
+}
+
+fn saved_folder(listing: &CachedListing) -> SavedFolder {
+    SavedFolder {
         path: listing.path.clone(),
         bytes: listing.bytes,
         limited: listing.limited,
@@ -1352,8 +1434,7 @@ fn save(shared: &Shared, listing: &CachedListing) {
                 detail: entry.detail.clone(),
             })
             .collect(),
-    };
-    shared.db.write(move |store| store.save_folder(&folder));
+    }
 }
 
 fn emit(shared: &Shared, generation: u64, event: ScanEvent) {

@@ -121,7 +121,7 @@ export function Inspector({
       </CardHeader>
       <CardContent className="flex flex-col gap-4 compact:gap-3">
         <p className="text-mist break-all font-mono text-[11px] leading-relaxed">{pathLabel}</p>
-        {canReveal && <Metadata path={item.path} />}
+        {canReveal && <Metadata path={item.path} bytes={item.bytes} />}
         <Separator />
         {item.children.length > 0 ? (
           <Tabs defaultValue="inside">
@@ -266,7 +266,7 @@ function DetailCard({
       </CardHeader>
       <CardContent className="flex flex-col gap-4 compact:gap-3">
         <p className="text-mist break-all font-mono text-[11px] leading-relaxed">{path}</p>
-        <Metadata path={path} />
+        <Metadata path={path} bytes={bytes} />
         <Separator />
         <p className="text-sm leading-relaxed">{detail || summary}</p>
         <Actions

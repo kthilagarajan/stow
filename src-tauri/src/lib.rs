@@ -16,6 +16,7 @@ mod guard;
 mod icons;
 mod info;
 mod items;
+mod gathered;
 mod leftovers;
 mod menu;
 mod menubar;

@@ -618,21 +618,21 @@ mod tests {
     fn measures_only_what_changed() {
         let root = std::env::temp_dir().join(format!("spaera-live-{}", std::process::id()));
         let folder = root.to_string_lossy().into_owned();
-        for name in ["big", "small"] {
+        for name in ["big/deep", "small"] {
             std::fs::create_dir_all(root.join(name)).unwrap();
         }
-        write(&root.join("big/a"), 400_000);
+        write(&root.join("big/deep/a"), 400_000);
         write(&root.join("small/a"), 40_000);
         write(&root.join("note.txt"), 9_000);
         let empty = CachedListing { path: folder.clone(), bytes: 0, entries: Vec::new(), limited: false, complete: true, full: true };
         let first = measure_again(&folder, &empty, &Stale::everything(), &|| false).unwrap();
         assert_eq!(names(&first), ["big", "small", "note.txt"]);
 
-        // A new folder, a grown one and a deleted file, with the change inside `big` not reported.
+        // A new folder, a grown one and a deleted file, with the change deep inside `big` not reported.
         std::fs::create_dir_all(root.join("new")).unwrap();
         write(&root.join("new/a"), 200_000);
         write(&root.join("small/b"), 900_000);
-        write(&root.join("big/b"), 900_000);
+        write(&root.join("big/deep/b"), 900_000);
         std::fs::remove_file(root.join("note.txt")).unwrap();
         let stale = Stale { list: true, all: false, rows: HashSet::from([format!("{folder}/small")]) };
         let second = measure_again(&folder, &first, &stale, &|| false).unwrap();
@@ -640,6 +640,12 @@ mod tests {
         assert_eq!(second.entries[1].bytes, first.entries[0].bytes);
         assert_eq!(second.bytes, second.entries.iter().map(|entry| entry.bytes).sum::<u64>());
         assert!(measure_again(&folder, &first, &stale, &|| true).is_none());
+
+        // Something added at the top of `big` shows in its own date, so it is noticed without a report.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        write(&root.join("big/c"), 10_000);
+        let third = measure_again(&folder, &second, &Stale { list: true, all: false, rows: HashSet::new() }, &|| false).unwrap();
+        assert_eq!(names(&third), ["big", "small", "new"]);
 
         std::fs::remove_dir_all(&root).unwrap();
         assert!(measure_again(&folder, &first, &stale, &|| false).is_none());

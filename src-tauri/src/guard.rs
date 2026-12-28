@@ -103,6 +103,10 @@ pub fn trash_decision(real_path: &str, home: &str, record: Option<TrashRecord>) 
     if relative.is_empty() {
         return Err("That is your home folder.".to_string());
     }
+    // Group Containers stay closed, except the chat media folders the scan measured and offered (`gathered::is_chat_media`).
+    if crate::gathered::is_chat_media(&relative) {
+        return Ok(());
+    }
     protected(&relative)
 }
 
@@ -169,6 +173,16 @@ mod tests {
         assert!(not_left_alone(&["/Users/alex/Library/Caches/Keeper"], &alone).is_ok());
         assert!(not_left_alone(&["/Users/alex/Library/Caches"], &alone).is_err());
         assert!(not_left_alone(&["/Users/alex/Library/Logs"], &alone).is_ok());
+    }
+
+    #[test]
+    fn opens_group_containers_only_for_measured_chat_media() {
+        let media = "/Users/alex/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media";
+        assert!(trash_decision(media, "/Users/alex", Some(TrashRecord { verdict: Verdict::Optional, trashable: true, chosen: false })).is_ok());
+        assert!(trash_decision(media, "/Users/alex", None).is_err());
+        let notes = "/Users/alex/Library/Group Containers/group.com.apple.notes";
+        assert!(trash_decision(notes, "/Users/alex", Some(TrashRecord { verdict: Verdict::Optional, trashable: true, chosen: false })).is_err());
+        assert!(!can_choose(media, "/Users/alex"));
     }
 
     #[test]

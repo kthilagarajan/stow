@@ -199,6 +199,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<Items> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "tray-open" => show_main(app),
+            // Demo mode never reads the real disk.
+            "tray-scan" if crate::demo::is_demo() => {}
             "tray-scan" => {
                 if let Some(state) = app.try_state::<crate::AppState>() {
                     let scanner = state.scanner.clone();

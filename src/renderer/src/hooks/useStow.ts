@@ -170,6 +170,7 @@ export function useStow() {
     emptying,
     emptyError,
     dismissEmptyError: () => setEmptyError(null),
+    dismissActionError: () => dispatch({ type: 'action-error', message: null }),
     reveal,
     trash,
     trashMany,

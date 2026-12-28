@@ -160,6 +160,18 @@ export function useRemote(active: boolean) {
           if (sorted.changed) await saveVault(account).catch((error: Error) => setNotice(error.message))
           if (stopped) return
           machinesRef.current = sorted.trusted
+          // A machine that went offline will not answer what it was asked.
+          for (const [id, request] of pending.current) {
+            const machine = sorted.trusted.find((entry) => entry.id === request.machineId)
+            if (!machine || machine.online) continue
+            pending.current.delete(id)
+            patch(machine.id, (view) => ({
+              scanning: false,
+              moving: [],
+              savingCleanup: false,
+              error: request.op === 'cleanup' ? view.error : `${machine.name} went offline before it answered. Try again once it is back.`
+            }))
+          }
           setMachines(sorted.trusted)
           setUnverified(sorted.unverified)
         })
@@ -234,7 +246,7 @@ export function useRemote(active: boolean) {
         // Requests in flight will never be answered on this connection.
         for (const [id, request] of pending.current) {
           pending.current.delete(id)
-          patch(request.machineId, (view) => ({ scanning: false, moving: [], error: view.error ?? 'The connection dropped. Try again.' }))
+          patch(request.machineId, (view) => ({ scanning: false, moving: [], savingCleanup: false, error: view.error ?? 'The connection dropped. Try again.' }))
         }
         if (stopped) return
         setLink('unreachable')

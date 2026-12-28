@@ -17,6 +17,7 @@ use crate::version::is_newer;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 
+const UNCHECKED: &str = "Spaera could not reach GitHub to check. Check the connection and try again.";
 const STOPPED: &str = "The download stopped. Check the connection and try again.";
 
 pub struct Updates {
@@ -51,29 +52,35 @@ impl Updates {
         self.staged.clone()
     }
 
-    pub async fn fetch(repo: &str) -> Option<UpdateInfo> {
+    /// The newer release, or None when this is the latest. An error means GitHub could not be asked, which is not the same.
+    pub async fn fetch(repo: &str) -> Result<Option<UpdateInfo>, String> {
+        let unreachable = |_| UNCHECKED.to_string();
         let version = app_version();
         let url = format!("https://api.github.com/repos/{repo}/releases/latest");
-        let client = reqwest::Client::builder().connect_timeout(CONNECT_TIMEOUT).timeout(Duration::from_secs(20)).build().ok()?;
+        let client = reqwest::Client::builder().connect_timeout(CONNECT_TIMEOUT).timeout(Duration::from_secs(20)).build().map_err(unreachable)?;
         let response = client
             .get(url)
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", format!("Spaera/{version}"))
             .send()
             .await
-            .ok()?;
-        if !response.status().is_success() {
-            return None;
+            .map_err(unreachable)?;
+        // A repository without a published release answers 404.
+        if response.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
         }
-        let release: serde_json::Value = response.json().await.ok()?;
+        if !response.status().is_success() {
+            return Err(UNCHECKED.to_string());
+        }
+        let release: serde_json::Value = response.json().await.map_err(unreachable)?;
         if release.get("draft").and_then(|value| value.as_bool()).unwrap_or(false)
             || release.get("prerelease").and_then(|value| value.as_bool()).unwrap_or(false)
         {
-            return None;
+            return Ok(None);
         }
         let tag = release.get("tag_name").and_then(|value| value.as_str()).unwrap_or("");
         if !is_newer(tag, &version) {
-            return None;
+            return Ok(None);
         }
         let assets = release.get("assets").and_then(|value| value.as_array());
         let asset = assets.and_then(|assets| pick_asset(assets));
@@ -83,7 +90,7 @@ impl Updates {
             page_url: release.get("html_url").and_then(|value| value.as_str()).unwrap_or("").to_string(),
             asset,
         };
-        Some(info)
+        Ok(Some(info))
     }
 
     /// Downloads the release's zipped app for this chip, checks it, and unpacks it next to the download.

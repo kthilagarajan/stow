@@ -83,7 +83,7 @@ pub async fn put_back(state: State<'_, AppState>, ids: Option<serde_json::Value>
     let Some(list) = ids.as_ref().and_then(|value| value.as_array()) else {
         return Ok(fail("Nothing was picked."));
     };
-    let ids: Vec<i64> = list.iter().filter_map(|value| value.as_i64()).take(200).collect();
+    let ids: Vec<i64> = list.iter().filter_map(|value| value.as_i64()).take(crate::scanner::MOVE_AT_ONCE).collect();
     if ids.is_empty() {
         return Ok(fail("Nothing was picked."));
     }
@@ -257,7 +257,8 @@ pub async fn check_update(state: State<'_, AppState>) -> Result<Option<crate::mo
     let repo = state.updates.lock().unwrap_or_else(|poison| poison.into_inner()).repo();
     let Some(repo) = repo else { return Ok(None) };
     let _busy = state.activity.begin("update", None);
-    let info = crate::updates::Updates::fetch(&repo).await;
+    // A check that failed keeps what the last one found.
+    let info = crate::updates::Updates::fetch(&repo).await?;
     state.updates.lock().unwrap_or_else(|poison| poison.into_inner()).set_latest(info.clone());
     Ok(info)
 }
@@ -385,6 +386,12 @@ pub async fn remove_worktree(state: State<'_, AppState>, path: Option<serde_json
     };
     if is_demo() {
         return Ok(fail("Demo mode does not change anything."));
+    }
+    // Left alone wins here too. A worktree whose folder is gone has nothing to move, so git's note may still go.
+    if let Ok(real) = std::fs::canonicalize(&path) {
+        if let Err(reason) = crate::guard::not_left_alone(&[path.as_str(), &real.to_string_lossy()], &state.scanner.left_alone()) {
+            return Ok(fail(&reason));
+        }
     }
     let _busy = state.activity.begin("worktree-remove", Some(crate::paths::basename(&path)));
     let worktrees = state.worktrees.clone();

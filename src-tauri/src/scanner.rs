@@ -16,8 +16,8 @@ use crate::describe::{describe_child, file_kind, folder_kind};
 use crate::disk::{self, browse_pool, scan_pool, Profile, Walk};
 use crate::exec::{self, Tracked};
 use crate::guard::{self, TrashRecord};
-use crate::items::apply_trash;
 use crate::gathered::{self, Found, Gather, GATHERS};
+use crate::items::{add_to_trash, apply_trash, clear_trash, freed_bytes};
 use crate::leftovers;
 use crate::model::{
     now_ms, EntryDetail, EntryKind, FolderEntry, FolderListing, FolderResult, FolderUpdate, SavedFolder, SavedFolderEntry, SavedScan, ScanEvent, SizeUpdate,
@@ -29,6 +29,8 @@ use crate::store::{Db, TrashedPath};
 const LARGE_FILE_BYTES: u64 = 500_000_000;
 const PREVIEW_CHILDREN: usize = 16;
 const SHOW_CAP: usize = 500;
+/// Every row a folder can show may be picked and moved together.
+pub const MOVE_AT_ONCE: usize = SHOW_CAP;
 const FILE_ROOTS: &[&str] = &["downloads", "desktop", "trash"];
 const FLUSH_EVERY: Duration = Duration::from_millis(100);
 const SAVE_EVERY: Duration = Duration::from_secs(1);
@@ -255,12 +257,17 @@ impl Scanner {
     }
 
     pub async fn start(&self) -> bool {
+        // Saved folder listings must not arrive after this scan cleared them.
+        self.hydrated().await;
         self.stop();
         let generation = self.shared.generation.load(Ordering::SeqCst);
         let home = {
             let mut inner = lock(&self.shared.inner);
             inner.registry.clear();
             inner.listings.clear();
+            // Folders opened before this scan are measured afresh the next time they open.
+            inner.folders.clear();
+            self.shared.db.write(|store| store.clear_folders());
             inner.listing_tokens.clear();
             drop_running(&mut inner, None);
             inner.sizes.clear();
@@ -422,6 +429,11 @@ impl Scanner {
     fn moved(&self, approved: &Approved) {
         let mut inner = lock(&self.shared.inner);
         forget(&mut inner, &self.shared.db, &approved.real);
+        // While a scan runs, its rows are saved at the end, so they follow the move the same way the window's do.
+        let emitted = std::mem::take(&mut inner.emitted);
+        let known = approved.bytes.unwrap_or(0);
+        let freed = freed_bytes(&emitted, &approved.path);
+        inner.emitted = add_to_trash(apply_trash(emitted, &approved.path, known), if freed == 0 { known } else { freed });
         inner.removed.insert(approved.path.clone());
         inner.removed.insert(approved.real.clone());
     }
@@ -500,6 +512,8 @@ impl Scanner {
             let mut inner = lock(&self.shared.inner);
             for path in &restored {
                 inner.removed.remove(path);
+                // The folders it is back in were listed without it.
+                forget_folders(&mut inner, &self.shared.db, path);
             }
         }
         PutBackResult { restored, error }
@@ -535,21 +549,23 @@ impl Scanner {
 
     pub async fn trash_many(&self, paths: Vec<String>) -> TrashBatchResult {
         let mut unique = Vec::new();
+        let mut left_over = false;
         for path in paths {
             if path.is_empty() || path.len() > 4096 || unique.contains(&path) {
                 continue;
             }
-            unique.push(path);
-            if unique.len() == 200 {
+            if unique.len() == MOVE_AT_ONCE {
+                left_over = true;
                 break;
             }
+            unique.push(path);
         }
         unique.sort_by_key(|path| path.len());
         let busy = self.shared.activity.begin("trash", None);
         busy.progress(None, 0, unique.len() as u32);
         let mut approved: Vec<Approved> = Vec::new();
         let mut inside: Vec<(String, usize)> = Vec::new();
-        let mut error = None;
+        let mut error = left_over.then(|| format!("Spaera moves up to {MOVE_AT_ONCE} things at once. Pick the rest again to move them."));
         for path in unique {
             if let Some(parent) = approved.iter().position(|item| path == item.path || path.starts_with(&format!("{}/", item.path))) {
                 inside.push((path, parent));
@@ -620,6 +636,7 @@ impl Scanner {
         let mut inner = lock(&self.shared.inner);
         let trash_path = paths::join(&[&inner.home, ".Trash"]);
         forget(&mut inner, &self.shared.db, &trash_path);
+        inner.emitted = clear_trash(std::mem::take(&mut inner.emitted));
         TrashResult::ok(None)
     }
 
@@ -893,13 +910,12 @@ fn forget(inner: &mut Inner, db: &Db, real_path: &str) {
             inner.listings.remove(&key);
         }
     }
-    let folder_keys: Vec<String> = inner.folders.keys().cloned().collect();
-    for key in folder_keys {
-        let Some(listing) = inner.folders.get(&key) else { continue };
-        if listing.path == real_path || listing.path.starts_with(&format!("{real_path}/")) || real_path.starts_with(&format!("{}/", listing.path)) {
-            inner.folders.remove(&key);
-        }
-    }
+    forget_folders(inner, db, real_path);
+}
+
+// Drops the listings of a folder, of what is inside it, and of the folders above it, which count it.
+fn forget_folders(inner: &mut Inner, db: &Db, real_path: &str) {
+    inner.folders.retain(|_, listing| !related(&listing.path, real_path));
     drop_running(inner, Some(real_path));
     let path = real_path.to_string();
     db.write(move |store| store.delete_folder(&path));
@@ -954,7 +970,8 @@ fn to_folder_entry(inner: &Inner, entry: &MeasuredEntry, parent: &Label, measure
         classified.trashable = known.trashable;
         classified.chosen = known.chosen;
     }
-    if classified.chosen && !guard::can_choose(&entry.path, &inner.home) {
+    // Never offer what `trash_decision` would refuse.
+    if classified.trashable && guard::may_move(&entry.path, &inner.home).is_err() {
         classified.trashable = false;
     }
     FolderEntry {
@@ -1508,7 +1525,7 @@ async fn measure_root(shared: Arc<Shared>, spec: RootSpec, generation: u64) -> O
 fn child_of(spec: &RootSpec, entry: &MeasuredEntry, parent: &ParentClass) -> StorageChild {
     let classified = classify_entry(&entry.name, &entry.path, parent);
     let described = describe_child(&spec.id, &entry.name);
-    let trashable = spec.child_trash.map(|check| check(&entry.name)).unwrap_or(classified.trashable);
+    let trashable = spec.child_trash.map(|check| check(&entry.name)).unwrap_or(classified.trashable) && guard::may_move(&entry.path, &paths::home_dir()).is_ok();
     StorageChild {
         name: entry.name.clone(),
         path: entry.path.clone(),
@@ -1774,6 +1791,7 @@ async fn find_large_files(shared: Arc<Shared>, generation: u64) -> Vec<StorageIt
                     return;
                 }
                 let classified = classify_large_file(&file_path);
+                let movable = guard::may_move(&file_path, &paths::home_dir()).is_ok();
                 lock(&files).push(StorageItem {
                     id: format!("large:{file_path}"),
                     title: paths::basename(&file_path),
@@ -1784,7 +1802,7 @@ async fn find_large_files(shared: Arc<Shared>, generation: u64) -> Vec<StorageIt
                     summary: classified.summary,
                     detail: classified.detail,
                     children: Vec::new(),
-                    trashable: classified.trashable,
+                    trashable: classified.trashable && movable,
                     lift_from_parent: false,
                     shadow: true,
                     complete: true,

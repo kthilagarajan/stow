@@ -20,6 +20,7 @@ export function ListRow({
   deferred,
   index = 0,
   onClick,
+  onMenu,
   actions
 }: {
   title: string
@@ -41,6 +42,8 @@ export function ListRow({
   // Position in the list, used to stagger the entrance.
   index?: number
   onClick: (event: MouseEvent<HTMLButtonElement>) => void
+  // A right-click anywhere on the row.
+  onMenu?: (event: MouseEvent) => void
   actions?: ReactNode
 }) {
   return (
@@ -51,6 +54,7 @@ export function ListRow({
         selected ? 'bg-raised shadow-[0_4px_16px_rgba(21,32,51,0.10)] ring-1 ring-harbor/20' : 'bg-fog/35 hover:bg-fog/80',
         deferred && (compact ? 'item-deferred-compact' : 'item-deferred')
       )}
+      onContextMenu={onMenu}
       style={{ '--i': index } as CSSProperties}
     >
       <button

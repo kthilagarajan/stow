@@ -21,7 +21,7 @@ export function AskButton({ subject }: { subject: PromptSubject }) {
   )
 }
 
-function AskDialog({ subject, open, onClose }: { subject: PromptSubject; open: boolean; onClose: () => void }) {
+export function AskDialog({ subject, open, onClose }: { subject: PromptSubject; open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)

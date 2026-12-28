@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import type { DevTool, DevToolId } from '@shared/types'
 import { RefreshCw, TerminalSquare } from 'lucide-react'
 import { ListRow } from '@/components/common/ListRow'
@@ -13,6 +14,7 @@ export function DevToolsView({
   selectedId,
   compact,
   onSelect,
+  onMenu,
   onCheck
 }: {
   tools: DevTool[] | null
@@ -20,6 +22,7 @@ export function DevToolsView({
   selectedId: DevToolId | null
   compact: boolean
   onSelect: (id: DevToolId | null) => void
+  onMenu: (event: MouseEvent, tool: DevTool) => void
   onCheck: () => void
 }) {
   const found = tools?.filter((tool) => tool.installed).sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0)) ?? []
@@ -64,6 +67,7 @@ export function DevToolsView({
                       selected={tool.id === selectedId}
                       compact={compact}
                       onClick={() => onSelect(tool.id === selectedId ? null : tool.id)}
+                      onMenu={(event) => onMenu(event, tool)}
                     />
                   ))}
                 </ul>

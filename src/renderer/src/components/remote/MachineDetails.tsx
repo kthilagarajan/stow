@@ -11,7 +11,7 @@ import { formatBytes, formatDate } from '@/lib/format'
 import { binFor, OS_LABEL, statusLine } from '@/lib/remote'
 import { verdicts } from '@/lib/verdicts'
 import { ScheduleSection } from './ScheduleSection'
-import { clearable, entryTarget, placeTarget, type RemoteFocus, type RemoteTarget } from './focus'
+import { canMove, clearable, entryTarget, placeTarget, type RemoteFocus, type RemoteTarget } from './focus'
 
 // The details pane while a paired machine shows: the machine itself, or the row picked on it.
 export function MachineDetails({
@@ -98,7 +98,7 @@ function MachineCard({ machine, remote, onManage }: { machine: RemoteMachine; re
 function TargetDetails({ target, moving, onTrash }: { target: RemoteTarget; moving: boolean; onTrash: () => void }) {
   const note = remoteCriticalNote(target.path, target.machine.os)
   const style = verdicts[target.verdict]
-  const allowed = target.trashable && (target.verdict === 'clear' || target.verdict === 'optional')
+  const allowed = canMove(target)
   const bin = binFor(target.machine.os)
   return (
     <Card className="h-full">

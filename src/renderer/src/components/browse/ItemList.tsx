@@ -6,6 +6,7 @@ import { IconAction, ListRow } from '@/components/common/ListRow'
 import { SelectionBar } from '@/components/browse/SelectionBar'
 import { RowSkeletons } from '@/components/common/Skeletons'
 import { useFileIcons } from '@/hooks/useFileIcons'
+import type { FileMenu } from '@/hooks/useFileMenu'
 import { useLeftAlone } from '@/hooks/useLeftAlone'
 import { isMultiClick, useReportGroup, useSelection, type PickedGroup } from '@/hooks/useSelection'
 import { formatBytes } from '@/lib/format'
@@ -90,7 +91,8 @@ export function ItemList({
   onSelect,
   onOpen,
   onGroup,
-  onTrashMany
+  onTrashMany,
+  menu
 }: {
   items: StorageItem[]
   shelf: ShelfId
@@ -104,6 +106,7 @@ export function ItemList({
   onOpen: (filePath: string, label: string, summary: string) => void
   onGroup: (group: PickedGroup | null) => void
   onTrashMany: (targets: TrashTarget[]) => void
+  menu: FileMenu
 }) {
   const visible = itemsForShelf(items, shelf, query)
   const groups = groupsFor(visible, shelf)
@@ -151,6 +154,11 @@ export function ItemList({
     selection.pick(item.id)
   }
 
+  function rightClick(event: MouseEvent, item: StorageItem): void {
+    if (selection.aim(item.id)) menu.showGroup(event, picked.map(toTarget), selection.clear)
+    else menu.show(event, { ...toTarget(item), bytes: item.bytes, detail: item.detail, entries: item.children, canOpen: canLookInside(item.path), trashable: item.trashable })
+  }
+
   return (
     <>
       <div className={cn('flex flex-col', compact ? 'gap-3' : 'gap-5', picked.length > 1 && 'pb-16')}>
@@ -183,6 +191,7 @@ export function ItemList({
                     deferred={deferred}
                     index={index - 1}
                     onClick={(event) => click(event, item)}
+                    onMenu={(event) => rightClick(event, item)}
                     actions={
                       <>
                         {openable ? (

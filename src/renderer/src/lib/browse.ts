@@ -1,6 +1,8 @@
 import type { FolderEntry, FolderListing, StorageItem, Verdict } from '@shared/types'
 
-const FILE_EXT = /\.(dmg|pkg|iso|zip|tar|gz|tgz|7z|rar|pdf|mp4|mov|mkv|avi|png|jpe?g|gif|heic|webp|ipa|apk|txt|csv|json|mp3|wav|aiff)$/i
+// Endings only files have. Ones folders use too, such as .db, stay out, and so do dot-folders like node_modules/.bin.
+const FILE_EXT =
+  /[^/]\.(dmg|pkg|xip|iso|img|raw|qcow2|vmdk|vdi|vhdx?|zip|tar|gz|tgz|bz2|xz|zst|7z|rar|pdf|mp4|m4v|mov|mkv|avi|webm|png|jpe?g|gif|heic|webp|tiff?|psd|ipa|apk|txt|csv|json|log|sql|sqlite|bin|gguf|safetensors|mp3|m4a|wav|aiff|flac)$/i
 
 export function canLookInside(filePath: string): boolean {
   if (!filePath) return false

@@ -125,6 +125,9 @@ pub fn may_move(real_path: &str, home: &str) -> Result<(), String> {
 }
 
 fn protected(relative: &str) -> Result<(), String> {
+    if relative == "/.Trash" || relative.starts_with("/.Trash/") {
+        return Err("That is already in the Bin.".to_string());
+    }
     if NEVER_EXACT.contains(&relative)
         || NEVER_PREFIX.iter().any(|fragment| relative == *fragment || relative.starts_with(&format!("{fragment}/")))
     {
@@ -169,6 +172,13 @@ mod tests {
         assert!(not_left_alone(&["/Users/alex/Library/Caches/Keeper"], &alone).is_ok());
         assert!(not_left_alone(&["/Users/alex/Library/Caches"], &alone).is_err());
         assert!(not_left_alone(&["/Users/alex/Library/Logs"], &alone).is_ok());
+    }
+
+    #[test]
+    fn what_is_in_the_bin_does_not_move_there_again() {
+        assert_eq!(trash_decision("/Users/alex/.Trash/Old.dmg", HOME, Some(allow(Verdict::Optional))).unwrap_err(), "That is already in the Bin.");
+        assert!(may_move("/Users/alex/.Trash", HOME).is_err());
+        assert!(may_move("/Users/alex/.Trashed", HOME).is_ok());
     }
 
     #[test]

@@ -73,7 +73,7 @@ export function GoToDialog({
             Go to a folder
           </h2>
           <p className="text-mist mt-2 text-sm leading-relaxed">
-            Spaera measures it and lists what is inside. Outside the usual places, only caches, installers, and dependencies can go to the {BIN}.
+            Spaera measures it and lists what is inside. What it does not recognise there can still go to the {BIN}, with a stronger warning first.
           </p>
           <label htmlFor="goto-path" className="sr-only">
             Folder path

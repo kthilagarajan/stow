@@ -150,9 +150,18 @@ const PERSONAL: &[&str] = &[
     "/library/mobile documents/",
 ];
 
-fn cache_kind(name: &str) -> Option<Verdict> {
+// Where apps keep the extensions they downloaded. Elsewhere the word is as likely to name someone's own project.
+const EXTENSION_HOMES: &[&str] = &["/library/", "/.vscode/extensions/", "/.vscode-insiders/extensions/", "/.cursor/extensions/", "/.windsurf/extensions/"];
+
+fn cache_kind(name: &str, lower_path: &str) -> Option<Verdict> {
     let normalized = name.to_lowercase();
-    if normalized.contains("extension") {
+    if PERSONAL.iter().any(|fragment| lower_path.contains(fragment)) {
+        // Among someone's own files only names that apps alone use count: "Logs" or "Dawn" may well be theirs.
+        let app_only = ["cache", "caches", "cacheddata", "gpucache", "code cache", "cachestorage"].contains(&normalized.as_str());
+        return app_only.then_some(Verdict::Clear);
+    }
+    let place = format!("{lower_path}/");
+    if normalized.contains("extension") && EXTENSION_HOMES.iter().any(|home| place.contains(home)) {
         return Some(Verdict::Optional);
     }
     if normalized == "cache"
@@ -166,7 +175,7 @@ fn cache_kind(name: &str) -> Option<Verdict> {
         || normalized == "crashpad"
         || normalized.ends_with(" cache")
         || normalized.contains("gpucache")
-        || normalized.starts_with("dawn")
+        || (normalized.starts_with("dawn") && normalized.ends_with("cache"))
     {
         return Some(Verdict::Clear);
     }
@@ -193,7 +202,7 @@ pub fn classify_entry(name: &str, full_path: &str, parent: &ParentClass) -> Entr
         return EntryClass { generic: false, chosen: false, verdict: Verdict::Optional, trashable: true, summary: "Downloaded Rust crates. The next build fetches them again." };
     }
 
-    if let Some(cache) = cache_kind(name) {
+    if let Some(cache) = cache_kind(name, &lower_path) {
         if cache == Verdict::Clear {
             return EntryClass { generic: false, chosen: false, verdict: Verdict::Clear, trashable: true, summary: "A cache. The app rebuilds it. Your documents stay." };
         }
@@ -300,6 +309,30 @@ mod tests {
         let crates = classify_entry("registry", "/Users/alex/.cargo/registry", &parent(Verdict::Optional, false));
         assert_eq!(crates.verdict, Verdict::Optional);
         assert!(crates.trashable);
+    }
+
+    #[test]
+    fn own_files_are_not_taken_for_app_leftovers() {
+        let keep = parent(Verdict::Keep, false);
+        for (name, path) in [
+            ("Dawn wedding", "/Users/alex/Desktop/Dawn wedding"),
+            ("Logs", "/Users/alex/Documents/Logs"),
+            ("House extension", "/Users/alex/Documents/House extension"),
+            ("tab-extension", "/Users/alex/Projects/tab-extension"),
+            ("dawn", "/Users/alex/Projects/dawn"),
+        ] {
+            let entry = classify_entry(name, path, &keep);
+            assert_eq!(entry.verdict, Verdict::Keep, "{path}");
+            assert!(!entry.trashable, "{path}");
+        }
+        for (name, path) in [
+            ("DawnWebGPUCache", "/Users/alex/Library/Application Support/App/DawnWebGPUCache"),
+            ("CachedExtensionVSIXs", "/Users/alex/Library/Application Support/Code/CachedExtensionVSIXs"),
+            ("extensions", "/Users/alex/.vscode/extensions"),
+            ("Cache", "/Users/alex/Movies/Editor/Cache"),
+        ] {
+            assert!(classify_entry(name, path, &keep).trashable, "{path}");
+        }
     }
 
     #[test]

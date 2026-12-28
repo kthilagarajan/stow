@@ -116,5 +116,5 @@ export function useStow() {
     void window.stow?.scan()
   }
 
-  return { available, state, busyPath, emptying, emptyError, dismissEmptyError: () => setEmptyError(null), reveal, trash, trashMany, emptyTrash, rescan }
+  return { available, state, busyPath, emptying, emptyError, dismissEmptyError: () => setEmptyError(null), dismissActionError: () => dispatch({ type: 'action-error', message: null }), reveal, trash, trashMany, emptyTrash, rescan }
 }

@@ -236,14 +236,20 @@ impl Store {
         );
     }
 
+    // Also drops the folders above it: their saved rows still list what is gone.
     pub fn delete_folder(&self, folder_path: &str) {
         if folder_path.is_empty() {
             return;
         }
         let _ = self.conn.execute(
-            "DELETE FROM folder WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/'",
+            "DELETE FROM folder WHERE path = ?1 OR substr(path, 1, length(?1) + 1) = ?1 || '/' OR substr(?1, 1, length(path) + 1) = path || '/'",
             params![folder_path],
         );
+    }
+
+    // A new scan starts over, so no folder keeps a listing from before it.
+    pub fn clear_folders(&mut self) {
+        let _ = self.conn.execute("DELETE FROM folder", []);
     }
 
     pub fn persist_trash(&mut self, moved: &[TrashedPath]) {
@@ -265,7 +271,8 @@ impl Store {
 
 // What Spaera moved to the Bin stays listed for 30 days, or until the Bin is emptied.
 const MOVED_FOR_MS: i64 = 30 * 24 * 60 * 60 * 1000;
-const MOVED_KEPT: i64 = 200;
+// At least one full move, so everything in it can be put back.
+const MOVED_KEPT: i64 = crate::scanner::MOVE_AT_ONCE as i64;
 
 impl Store {
     pub fn add_moved(&mut self, items: &[MovedItem]) {
@@ -425,4 +432,31 @@ fn parse_entries(raw: &str) -> Vec<SavedFolderEntry> {
             Some(SavedFolderEntry { name, path, bytes, kind, sized, detail })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(path: &str) -> SavedFolder {
+        SavedFolder { path: path.to_string(), bytes: 10, limited: false, complete: true, entries: Vec::new() }
+    }
+
+    fn paths(store: &Store) -> Vec<String> {
+        let mut paths: Vec<String> = store.read_folders().into_iter().map(|folder| folder.path).collect();
+        paths.sort();
+        paths
+    }
+
+    #[test]
+    fn a_moved_folder_takes_the_listings_around_it_along() {
+        let mut store = Store::open(Path::new(":memory:")).unwrap();
+        for path in ["/u/a", "/u/a/b", "/u/a/b/c", "/u/a/bc", "/u/d"] {
+            store.save_folder(&folder(path));
+        }
+        store.delete_folder("/u/a/b");
+        assert_eq!(paths(&store), vec!["/u/a/bc", "/u/d"]);
+        store.clear_folders();
+        assert!(paths(&store).is_empty());
+    }
 }

@@ -14,14 +14,14 @@ use crate::changes::{holds, plain, Change, Changes, Stale};
 use crate::catalog::{discover_roots, is_heavy, RootSpec};
 use crate::classify::{classify_entry, classify_large_file, ParentClass};
 use crate::describe::{describe_child, file_kind, folder_kind};
-use crate::disk::{self, browse_pool, scan_pool, Profile, Walk};
+use crate::disk::{self, browse_pool, quiet_pool, scan_pool, Profile, Walk};
 use crate::exec::{self, Tracked};
 use crate::guard::{self, TrashRecord};
 use crate::gathered::{self, Found, Gather, GATHERS};
 use crate::items::{add_to_trash, apply_trash, clear_trash, freed_bytes};
 use crate::leftovers;
 use crate::model::{
-    now_ms, EntryDetail, EntryKind, FolderEntry, FolderListing, FolderResult, FolderUpdate, SavedFolder, SavedFolderEntry, SavedScan, ScanEvent, SizeUpdate,
+    RootParts,    now_ms, EntryDetail, EntryKind, FolderEntry, FolderListing, FolderResult, FolderUpdate, SavedFolder, SavedFolderEntry, SavedScan, ScanEvent, SizeUpdate,
     LargestPart, StorageChild, StorageItem, TrashBatchResult, TrashResult, Verdict,
 };
 use crate::paths::{self, cmp_name};
@@ -126,6 +126,8 @@ struct Inner {
     roots_changed: bool,
     // Rows a move took off the shelves, with the path that moved, for Put back.
     taken: Vec<(String, StorageItem)>,
+    // What each shelf row's folder is made of.
+    parts: HashMap<String, RootParts>,
 }
 
 struct Shared {
@@ -136,6 +138,7 @@ struct Shared {
     processes: Mutex<Vec<Tracked>>,
     generation: AtomicU64,
     hydrated: watch::Sender<bool>,
+    sight: live::Sight,
 }
 
 #[derive(Clone)]
@@ -189,10 +192,12 @@ impl Scanner {
                     moved_at: None,
                     roots_changed: false,
                     taken: Vec::new(),
+                    parts: HashMap::new(),
                 }),
                 processes: Mutex::new(Vec::new()),
                 generation: AtomicU64::new(0),
                 hydrated: watch::Sender::new(false),
+                sight: live::Sight::default(),
             }),
         }
     }
@@ -242,9 +247,17 @@ impl Scanner {
                     note_size(&mut inner, &entry.path, entry.bytes);
                 }
             }
-            // Nobody watched the disk while Spaera was closed, so what was saved shows first and is then checked.
-            inner.changes.stale(&plain(&listing.path), Stale::everything());
+            // Nobody watched the disk while Spaera was closed, so what was saved shows first and its rows are then checked.
+            inner.changes.stale(&plain(&listing.path), Stale { list: true, ..Stale::default() });
             remember_folder(&mut inner, listing);
+        }
+    }
+
+    pub fn load_parts(&self, saved: Vec<(String, RootParts)>) {
+        let mut inner = lock(&self.shared.inner);
+        for (path, parts) in saved {
+            // A scan that started meanwhile knows better.
+            inner.parts.entry(path).or_insert(parts);
         }
     }
 
@@ -304,6 +317,7 @@ impl Scanner {
             inner.removed.clear();
             inner.changes.clear();
             inner.taken.clear();
+            inner.parts.clear();
             inner.viewing = None;
             inner.scanning = true;
             inner.home = paths::home_dir();
@@ -345,7 +359,7 @@ impl Scanner {
                     let done = completed.load(Ordering::SeqCst) as u32;
                     busy.progress(Some(spec.title.clone()), done, total);
                     emit(&shared, generation, status(format!("Measuring {}", spec.title), done, total));
-                    match measure_root(shared.clone(), spec, generation).await {
+                    match measure_root(shared.clone(), spec, generation, scan_pool()).await {
                         Some(item) => {
                             if generation != shared.generation.load(Ordering::SeqCst) {
                                 return;
@@ -747,6 +761,7 @@ impl Scanner {
                 return FolderResult::err(if directory { "Spaera has not measured that folder yet." } else { "That is a file. Reveal it in Finder to open it." });
             };
             inner.viewing = Some(plain(&real));
+            self.shared.sight.opened.fetch_add(1, Ordering::SeqCst);
             if let Some(job) = inner.running.get(&real).filter(|job| job.generation == generation) {
                 return listing_from_job(&inner, job);
             }
@@ -1523,7 +1538,7 @@ where
     }
 }
 
-async fn measure_root(shared: Arc<Shared>, spec: RootSpec, generation: u64) -> Option<StorageItem> {
+async fn measure_root(shared: Arc<Shared>, spec: RootSpec, generation: u64, threads: &'static rayon::ThreadPool) -> Option<StorageItem> {
     let deadline = Instant::now() + Duration::from_millis(spec.timeout_ms);
     let walker = shared.clone();
     let root = spec.path.clone();
@@ -1531,7 +1546,7 @@ async fn measure_root(shared: Arc<Shared>, spec: RootSpec, generation: u64) -> O
     let (total, dirs, limited, timed_out) = tokio::task::spawn_blocking(move || {
         let stop = || generation != walker.generation.load(Ordering::SeqCst);
         let walk = Walk::new(&stop, Some(deadline));
-        let (total, dirs) = scan_pool().install(|| {
+        let (total, dirs) = threads.install(|| {
             if expand {
                 let tree = walk.tree(Path::new(&root));
                 (tree.total, tree.dirs)
@@ -1550,6 +1565,22 @@ async fn measure_root(shared: Arc<Shared>, spec: RootSpec, generation: u64) -> O
     if generation != shared.generation.load(Ordering::SeqCst) {
         return None;
     }
+    if spec.expand && !timed_out {
+        let dirs: HashMap<String, u64> = dirs.iter().cloned().collect();
+        let parts = RootParts { loose: total.saturating_sub(dirs.values().sum()), dirs };
+        keep_parts(&shared, &spec.path, parts);
+    }
+    Some(root_item(&shared, spec, total, dirs, file_children, limited, timed_out))
+}
+
+fn keep_parts(shared: &Shared, path: &str, parts: RootParts) {
+    lock(&shared.inner).parts.insert(path.to_string(), parts.clone());
+    let path = path.to_string();
+    shared.db.write(move |store| store.save_parts(&path, &parts));
+}
+
+/// Words a measured place as its shelf row, with its biggest parts.
+fn root_item(shared: &Shared, spec: RootSpec, total: u64, dirs: Vec<(String, u64)>, file_children: Vec<MeasuredEntry>, limited: bool, timed_out: bool) -> StorageItem {
     let mut merged: HashMap<String, MeasuredEntry> = HashMap::new();
     for (dir_path, bytes) in dirs {
         let name = paths::basename(&dir_path);
@@ -1585,7 +1616,7 @@ async fn measure_root(shared: Arc<Shared>, spec: RootSpec, generation: u64) -> O
     } else if limited {
         detail.push_str(" macOS hid some files here, so this size may be low.");
     }
-    Some(StorageItem {
+    StorageItem {
         id: spec.id,
         title: spec.title,
         path: spec.path,
@@ -1600,7 +1631,7 @@ async fn measure_root(shared: Arc<Shared>, spec: RootSpec, generation: u64) -> O
         shadow: false,
         complete: !timed_out,
         limited,
-    })
+    }
 }
 
 fn child_of(spec: &RootSpec, entry: &MeasuredEntry, parent: &ParentClass) -> StorageChild {

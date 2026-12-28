@@ -69,6 +69,11 @@ pub fn run() {
         }))
         // With the menu bar item on, closing the window keeps Spaera running there. Open Spaera or the Dock icon brings it back.
         .on_window_event(|window, event| {
+            if let (tauri::WindowEvent::Focused(front), "main") = (event, window.label()) {
+                if let Some(state) = window.app_handle().try_state::<AppState>() {
+                    state.scanner.in_front(*front);
+                }
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let kept = window.app_handle().try_state::<AppState>().is_some_and(|state| state.menubar.prefs().shown);
                 if kept {
@@ -97,6 +102,8 @@ pub fn run() {
                 std::thread::spawn(move || {
                     let alone = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| db.read(|store| store.read_left_alone()))).unwrap_or_default();
                     scanner.load_left_alone(alone);
+                    let parts = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| db.read(|store| store.read_parts()))).unwrap_or_default();
+                    scanner.load_parts(parts);
                     let folders = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| db.read(|store| store.read_folders()))).unwrap_or_default();
                     scanner.hydrate_folders(folders);
                     scanner.ready();

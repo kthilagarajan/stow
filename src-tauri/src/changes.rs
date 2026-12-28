@@ -36,9 +36,11 @@ impl Stale {
     }
 }
 
-// A row is measured again right after its first change. While changes keep coming it waits this many times as long as
+// A row is measured again soon after its first change. While changes keep coming it waits this many times as long as
 // measuring it took, so a big folder that is always busy, like Application Support, costs little.
-const REST: u32 = 40;
+const REST: u32 = 60;
+// And after any row, all of them wait this many times as long, so together they work about a thirtieth of the time.
+const REST_ALL: u32 = 30;
 const REST_LEAST: Duration = Duration::from_secs(5);
 const REST_MOST: Duration = Duration::from_secs(15 * 60);
 
@@ -48,6 +50,7 @@ pub struct Changes {
     // Shelf rows by id, with the things that changed in a row that gathers several.
     items: HashMap<String, HashSet<String>>,
     resting: HashMap<String, Instant>,
+    all_rest: Option<Instant>,
 }
 
 /// The path without the data volume's prefix or a trailing slash, which is how measured folders are kept.
@@ -161,6 +164,9 @@ impl Changes {
 
     /// The next row worth measuring, with what changed in it. Quick rows come first.
     pub fn next_item(&mut self, now: Instant) -> Option<(String, HashSet<String>)> {
+        if self.all_rest.is_some_and(|until| until > now) {
+            return None;
+        }
         let id = self
             .items
             .keys()
@@ -174,11 +180,13 @@ impl Changes {
     /// Lets a row rest after it was measured, for longer the longer that took.
     pub fn rest(&mut self, id: &str, now: Instant, took: Duration) {
         self.resting.insert(id.to_string(), now + (took * REST).clamp(REST_LEAST, REST_MOST));
+        self.all_rest = Some(now + (took * REST_ALL).min(REST_MOST));
     }
 
     /// The person just did something that changes sizes, so what changes next is measured without waiting.
     pub fn hurry(&mut self) {
         self.resting.clear();
+        self.all_rest = None;
     }
 }
 
@@ -256,8 +264,11 @@ mod tests {
         assert!(changes.next_item(now).is_none());
         changes.rest("caches", now, Duration::from_secs(3));
         changes.note_item("caches", None);
-        assert!(changes.next_item(now + Duration::from_secs(60)).is_none());
-        assert!(changes.next_item(now + Duration::from_secs(121)).is_some());
+        changes.note_item("npm", None);
+        assert!(changes.next_item(now + Duration::from_secs(80)).is_none());
+        assert_eq!(changes.next_item(now + Duration::from_secs(91)).unwrap().0, "npm");
+        assert!(changes.next_item(now + Duration::from_secs(170)).is_none());
+        assert!(changes.next_item(now + Duration::from_secs(181)).is_some());
         changes.rest("caches", now, Duration::from_secs(3600));
         changes.note_item("caches", None);
         assert!(changes.next_item(now + REST_MOST).is_some());

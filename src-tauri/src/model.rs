@@ -270,6 +270,19 @@ impl FolderResult {
     }
 }
 
+/// What a shelf row's folder is made of: each folder directly inside, and everything else at the top.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct RootParts {
+    pub loose: u64,
+    pub dirs: std::collections::HashMap<String, u64>,
+}
+
+impl RootParts {
+    pub fn total(&self) -> u64 {
+        self.loose + self.dirs.values().sum::<u64>()
+    }
+}
+
 /// An open folder measured again. Without a listing it is either gone, or worth asking about again a little later.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]

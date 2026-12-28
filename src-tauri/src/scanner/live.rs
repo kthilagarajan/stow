@@ -1,10 +1,13 @@
 //! Keeps what the window shows in step with the disk between scans. macOS says which folders changed (`watch.rs`) and
 //! `Changes` keeps what that makes stale. The open folder is measured again when the window asks (`refresh_folder`);
 //! shelf rows are measured again one at a time in the background (`keep_shelves_current`).
+//!
+//! Staying light matters more than being instant. Nothing is watched or measured while the window is hidden, shelf rows
+//! wait until Spaera is in front, only the part of a place that changed is measured, and it all runs on `quiet_pool`.
 
 use std::collections::HashSet;
 use std::path::Path;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -12,15 +15,28 @@ use super::*;
 use crate::catalog::static_roots;
 use crate::changes::{holds, plain, touches, Change, Index, Stale};
 use crate::model::FolderRefresh;
-use crate::watch;
+use crate::watch::Watcher;
 
 const LOOK_EVERY: Duration = Duration::from_secs(1);
+// Behind other apps only the open folder is kept current, and this only notices the window being hidden.
+const LOOK_BEHIND: Duration = Duration::from_secs(10);
+const LOOK_HIDDEN: Duration = Duration::from_secs(60);
 // Finder reports a move a moment after it is done, so rows are not measured while one is still settling.
-const SETTLE: Duration = Duration::from_millis(1500);
+const SETTLE: Duration = Duration::from_secs(3);
 const MEASURE_FOR: Duration = Duration::from_secs(60);
 // Rows that only list what nobody has touched for a while. Something used again leaves them.
 const UNTOUCHED: &[&str] = &["unfinished-downloads", "agent-chats"];
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// Whether anyone can see the window, and which folder it shows.
+#[derive(Default)]
+pub(super) struct Sight {
+    front: AtomicBool,
+    visible: AtomicBool,
+    /// Counts the folders opened, so work for one that was left stops.
+    pub(super) opened: AtomicU64,
+    changed: tokio::sync::Notify,
+}
 
 /// Marks a move to or from the Bin under way. Nothing measured meanwhile is shown, because it may count the thing twice.
 pub struct Moving(Arc<Shared>);
@@ -45,6 +61,17 @@ impl Drop for Moving {
     }
 }
 
+#[derive(Clone)]
+enum Part {
+    Path(String),
+    Inside(String),
+}
+
+fn part_of(root: &str, changed: &str) -> String {
+    let name = changed.strip_prefix(root).and_then(|rest| rest.strip_prefix('/')).and_then(|rest| rest.split('/').next());
+    name.filter(|name| !name.is_empty()).map_or_else(|| root.to_string(), |name| format!("{root}/{name}"))
+}
+
 enum Fresh {
     Row(StorageItem),
     Gone,
@@ -63,7 +90,7 @@ impl Scanner {
         let mut above: HashSet<String> = static_roots(&home).iter().map(|spec| paths::dirname(&spec.path)).collect();
         above.insert(paths::join(&[&home, "Library/Developer/Xcode"]));
         let scanner = self.clone();
-        watch::watch("/", move |changes| {
+        let watcher = Watcher::new("/", move |changes| {
             let changes: Vec<Change> = changes
                 .into_iter()
                 .map(|change| Change { path: plain(&change.path), deep: change.deep })
@@ -72,7 +99,17 @@ impl Scanner {
             scanner.note_changes(&changes, &above);
         });
         self.note_missing();
-        tauri::async_runtime::spawn(keep_shelves_current(self.shared.clone()));
+        // The window may have come to the front before anything listened for it.
+        if self.shared.app.get_webview_window("main").is_some_and(|window| window.is_focused().unwrap_or(false)) {
+            self.in_front(true);
+        }
+        tauri::async_runtime::spawn(keep_shelves_current(self.shared.clone(), watcher));
+    }
+
+    /// The window came to the front, or went behind another app or out of sight.
+    pub fn in_front(&self, front: bool) {
+        self.shared.sight.front.store(front, Ordering::SeqCst);
+        self.shared.sight.changed.notify_one();
     }
 
     // Things deleted while Spaera was closed leave the shelves now. Sizes that changed wait for the next scan or change.
@@ -108,15 +145,20 @@ impl Scanner {
             let mut guard = lock(&self.shared.inner);
             let inner = &mut *guard;
             let rows = Index::new(inner.emitted.iter().flat_map(|item| {
-                let parts = item.children.iter().filter(|_| item.path.is_empty()).map(|child| (plain(&child.path), (item.id.clone(), Some(child.path.clone()))));
-                let whole = (!item.path.is_empty()).then(|| (plain(&item.path), (item.id.clone(), None)));
+                let parts = item.children.iter().filter(|_| item.path.is_empty()).map(|child| (plain(&child.path), (item.id.clone(), Part::Path(child.path.clone()))));
+                let whole = (!item.path.is_empty()).then(|| (plain(&item.path), (item.id.clone(), Part::Inside(plain(&item.path)))));
                 parts.chain(whole).collect::<Vec<_>>()
             }));
             for change in changes {
                 let folders = &inner.folders;
                 inner.changes.note_folders(change, |path| folders.contains_key(path), || folders.keys().map(|path| plain(path)).collect());
                 for (id, part) in rows.reached(change, went_or_grew) {
-                    inner.changes.note_item(&id, part.as_deref());
+                    // For a place of its own, the part is the folder directly inside it that changed, or the place itself.
+                    let part = match part {
+                        Part::Path(path) => path,
+                        Part::Inside(root) => part_of(&root, &change.path),
+                    };
+                    inner.changes.note_item(&id, Some(&part));
                 }
                 inner.roots_changed |= above_roots.contains(&change.path);
             }
@@ -160,10 +202,12 @@ impl Scanner {
         let Some(saved) = saved else { return FolderRefresh::from(self.open_folder(&real).await) };
 
         let shared = self.shared.clone();
+        let opened = self.shared.sight.opened.load(Ordering::SeqCst);
         let folder = real.clone();
         let wanted = stale.clone();
         let measured = tokio::task::spawn_blocking(move || {
-            let halt = || generation != shared.generation.load(Ordering::Relaxed);
+            let sight = &shared.sight;
+            let halt = || generation != shared.generation.load(Ordering::Relaxed) || opened != sight.opened.load(Ordering::Relaxed) || !sight.visible.load(Ordering::Relaxed);
             measure_again(&folder, &saved, &wanted, &halt)
         })
         .await
@@ -197,10 +241,10 @@ pub(super) fn measure_again(folder: &str, saved: &CachedListing, stale: &Stale, 
     let mut entries = preview_entries(folder)?;
     let prior: HashMap<&str, &MeasuredEntry> = saved.entries.iter().map(|entry| (entry.path.as_str(), entry)).collect();
     let walk = Walk::new(halt, None);
-    browse_pool().install(|| {
+    quiet_pool().install(|| {
         entries.par_iter_mut().for_each(|entry| {
             let kept = prior.get(entry.path.as_str()).filter(|old| {
-                old.sized && old.kind == entry.kind && !stale.all && !stale.rows.contains(&plain(&entry.path)) && (entry.kind != EntryKind::File || !stale.list)
+                old.sized && old.kind == entry.kind && !stale.all && !stale.rows.contains(&plain(&entry.path)) && (!stale.list || (entry.kind != EntryKind::File && !newer_than_measured(old)))
             });
             if let Some(old) = kept {
                 *entry = (*old).clone();
@@ -223,6 +267,13 @@ pub(super) fn measure_again(folder: &str, saved: &CachedListing, stale: &Stale, 
     entries.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| cmp_name(&a.name, &b.name)));
     let bytes = entries.iter().map(|entry| entry.bytes).sum();
     Some(CachedListing { path: saved.path.clone(), bytes, entries, limited: saved.limited || walk.denied(), complete: true, full: true })
+}
+
+// Cheap to ask, and enough to notice what was added or removed at the top of a folder while nobody was watching.
+fn newer_than_measured(row: &MeasuredEntry) -> bool {
+    let Some(newest) = row.detail.as_ref().and_then(|detail| detail.modified) else { return false };
+    let modified = std::fs::symlink_metadata(&row.path).ok().and_then(|meta| meta.modified().ok());
+    modified.and_then(|at| at.duration_since(SystemTime::UNIX_EPOCH).ok()).is_some_and(|age| age.as_millis() as u64 > newest)
 }
 
 /// Takes something that moved out of a listing that holds it, so the folder above need not be measured again.
@@ -282,9 +333,19 @@ pub(super) fn give_back(shared: &Shared, inner: &mut Inner, path: &str) {
     }
 }
 
-async fn keep_shelves_current(shared: Arc<Shared>) {
+async fn keep_shelves_current(shared: Arc<Shared>, mut watcher: Watcher) {
     loop {
-        tokio::time::sleep(LOOK_EVERY).await;
+        let sight = &shared.sight;
+        let front = sight.front.load(Ordering::SeqCst);
+        let visible = front || on_screen(&shared);
+        sight.visible.store(visible, Ordering::SeqCst);
+        watcher.set(visible);
+        let wait = if front { LOOK_EVERY } else if visible { LOOK_BEHIND } else { LOOK_HIDDEN };
+        let _ = tokio::time::timeout(wait, sight.changed.notified()).await;
+        // Someone working in another app gets the whole machine. The changes stay noted until they are back.
+        if !front || !sight.front.load(Ordering::SeqCst) {
+            continue;
+        }
         let generation = shared.generation.load(Ordering::SeqCst);
         let (due, roots, moves) = {
             let mut inner = lock(&shared.inner);
@@ -299,11 +360,6 @@ async fn keep_shelves_current(shared: Arc<Shared>) {
             find_new_roots(&shared).await;
         }
         let Some((id, parts)) = due else { continue };
-        // Nobody is looking, so the change waits until someone is.
-        if !on_screen(&shared) {
-            put_off(&mut lock(&shared.inner), &id, &parts);
-            continue;
-        }
         let Some(old) = lock(&shared.inner).emitted.iter().find(|item| item.id == id).cloned() else { continue };
         let began = Instant::now();
         let fresh = measure_row(&shared, &old, &parts, generation).await;
@@ -380,7 +436,7 @@ async fn find_new_roots(shared: &Arc<Shared>) {
         if known {
             continue;
         }
-        let Some(item) = measure_root(shared.clone(), spec, generation).await else { return };
+        let Some(item) = measure_root(shared.clone(), spec, generation, quiet_pool()).await else { return };
         let mut inner = lock(&shared.inner);
         if generation != shared.generation.load(Ordering::SeqCst) {
             return;
@@ -415,7 +471,17 @@ async fn measure_row(shared: &Arc<Shared>, old: &StorageItem, parts: &HashSet<St
     let id = old.id.clone();
     let spec = tokio::task::spawn_blocking(move || discover_roots(&home).into_iter().find(|spec| spec.id == id)).await.ok().flatten();
     let Some(spec) = spec else { return Fresh::Unknown };
-    match measure_root(shared.clone(), spec, generation).await {
+    let known = lock(&shared.inner).parts.get(&spec.path).cloned();
+    if spec.expand && !parts.is_empty() {
+        if let Some(known) = known {
+            return measure_parts(shared, spec, old, known, parts, generation).await;
+        }
+        // Only a scan reads a whole big place. The next one notes its parts.
+        if is_heavy(&spec) {
+            return Fresh::Unknown;
+        }
+    }
+    match measure_root(shared.clone(), spec, generation, quiet_pool()).await {
         // Without Full Disk Access the Bin reads as empty, and what Spaera moved there is the better number.
         Some(item) if item.id == "trash" && item.limited => Fresh::Unknown,
         // Cut short, so the last full measurement is the better number.
@@ -423,6 +489,56 @@ async fn measure_row(shared: &Arc<Shared>, old: &StorageItem, parts: &HashSet<St
         Some(item) => Fresh::Row(item),
         None => Fresh::Unknown,
     }
+}
+
+// Measures only the folders in a place that changed, and adds the rest up from what is known.
+async fn measure_parts(shared: &Arc<Shared>, spec: RootSpec, old: &StorageItem, mut known: RootParts, changed: &HashSet<String>, generation: u64) -> Fresh {
+    let walker = shared.clone();
+    let root = spec.path.clone();
+    let changed = changed.clone();
+    let measured = tokio::task::spawn_blocking(move || {
+        let stop = || generation != walker.generation.load(Ordering::SeqCst);
+        let walk = Walk::new(&stop, Some(Instant::now() + MEASURE_FOR));
+        let again = quiet_pool().install(|| update_parts(&walk, &root, &mut known, &changed));
+        (again && !walk.halted()).then(|| (known, walk.denied()))
+    })
+    .await
+    .ok()
+    .flatten();
+    let Some((parts, denied)) = measured else { return Fresh::Unknown };
+    if old.id == "trash" && denied {
+        return Fresh::Unknown;
+    }
+    let files = if FILE_ROOTS.contains(&spec.id.as_str()) { top_level_files(&spec.path).await } else { Vec::new() };
+    if generation != shared.generation.load(Ordering::SeqCst) {
+        return Fresh::Unknown;
+    }
+    let total = parts.total();
+    let dirs = parts.dirs.iter().map(|(path, bytes)| (path.clone(), *bytes)).collect();
+    keep_parts(shared, &spec.path, parts);
+    Fresh::Row(root_item(shared, spec, total, dirs, files, old.limited || denied, false))
+}
+
+/// False when the place could not be read.
+fn update_parts(walk: &Walk, root: &str, parts: &mut RootParts, changed: &HashSet<String>) -> bool {
+    let mut measure: Vec<String> = changed.iter().filter(|path| parts.dirs.contains_key(*path)).cloned().collect();
+    if changed.contains(root) {
+        let Some((loose, dirs)) = walk.top(Path::new(root)) else { return false };
+        let there: HashSet<String> = dirs.into_iter().collect();
+        parts.loose = loose;
+        parts.dirs.retain(|path, _| there.contains(path));
+        measure.retain(|path| there.contains(path));
+        measure.extend(there.into_iter().filter(|path| !parts.dirs.contains_key(path)));
+    }
+    for path in measure {
+        if std::fs::symlink_metadata(&path).is_err() {
+            parts.dirs.remove(&path);
+            continue;
+        }
+        let bytes = walk.size(Path::new(&path));
+        parts.dirs.insert(path, bytes);
+    }
+    true
 }
 
 // A gathered row keeps what its finder offered: things that went leave it, and the ones that changed are measured again.
@@ -463,7 +579,7 @@ async fn fresh_bytes(shared: &Arc<Shared>, path: &str, generation: u64) -> Optio
     let bytes = tokio::task::spawn_blocking(move || {
         let stop = || generation != walker.generation.load(Ordering::SeqCst);
         let walk = Walk::new(&stop, Some(Instant::now() + MEASURE_FOR));
-        let bytes = scan_pool().install(|| walk.size(Path::new(&root)));
+        let bytes = quiet_pool().install(|| walk.size(Path::new(&root)));
         (!walk.halted()).then_some(bytes)
     })
     .await
@@ -514,6 +630,39 @@ mod tests {
 
         std::fs::remove_dir_all(&root).unwrap();
         assert!(measure_again(&folder, &first, &stale, &|| false).is_none());
+    }
+
+    #[test]
+    fn a_place_is_added_up_from_the_parts_that_changed() {
+        let root = std::env::temp_dir().join(format!("spaera-parts-{}", std::process::id()));
+        let folder = root.to_string_lossy().into_owned();
+        for name in ["a", "b", "c"] {
+            std::fs::create_dir_all(root.join(name)).unwrap();
+            write(&root.join(name).join("x"), 100_000);
+        }
+        write(&root.join("loose"), 50_000);
+        let never = || false;
+        let mut parts = RootParts::default();
+        assert!(update_parts(&Walk::new(&never, None), &folder, &mut parts, &HashSet::from([folder.clone()])));
+        assert_eq!(parts.total(), Walk::new(&never, None).size(&root));
+
+        write(&root.join("a/y"), 300_000);
+        std::fs::remove_dir_all(root.join("b")).unwrap();
+        std::fs::create_dir_all(root.join("d")).unwrap();
+        write(&root.join("d/x"), 70_000);
+        std::fs::remove_file(root.join("loose")).unwrap();
+        assert!(update_parts(&Walk::new(&never, None), &folder, &mut parts, &HashSet::from([folder.clone(), format!("{folder}/a")])));
+        assert_eq!(parts.total(), Walk::new(&never, None).size(&root));
+        assert_eq!(parts.dirs.len(), 3);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(!update_parts(&Walk::new(&never, None), &folder, &mut parts, &HashSet::from([folder.clone()])));
+    }
+
+    #[test]
+    fn a_change_names_the_part_it_is_in() {
+        assert_eq!(part_of("/u/Caches", "/u/Caches/Google/Chrome/x"), "/u/Caches/Google");
+        assert_eq!(part_of("/u/Caches", "/u/Caches"), "/u/Caches");
+        assert_eq!(part_of("/u/Caches", "/u"), "/u/Caches");
     }
 
     #[test]

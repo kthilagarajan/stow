@@ -4,11 +4,11 @@ import type { Place } from '@shared/places'
 import { applyFolderProgress, forgetInProgress, mergeListing, noteFolderUpdate, orderEntries, type FolderProgress } from '@shared/listing'
 import { applyBrowseTrash, canLookInside, type BrowseFrame, type FocusDetail } from '@/lib/browse'
 
-// How soon the open folder is read again after it changes. While changes keep coming it waits ten times as long as the
+// How soon the open folder is read again after it changes. While changes keep coming it waits twenty times as long as the
 // last read took, so a big busy folder does not keep the disk working.
 const SOON_MS = 150
-const LEAST_MS = 1_000
-const MOST_MS = 60_000
+const LEAST_MS = 2_000
+const MOST_MS = 5 * 60_000
 const RETRY_MS = 2_000
 
 function paint(frame: BrowseFrame, progress: Map<string, FolderProgress>): BrowseFrame {
@@ -85,7 +85,7 @@ export function useBrowse() {
     } finally {
       state.reading = false
       const took = Date.now() - began
-      state.restUntil = Date.now() + (retry ? RETRY_MS : Math.min(MOST_MS, Math.max(LEAST_MS, took * 10)))
+      state.restUntil = Date.now() + (retry ? RETRY_MS : Math.min(MOST_MS, Math.max(LEAST_MS, took * 20)))
       // The person may have opened another folder meanwhile, which should not wait for this one's rest.
       const moved = shown.current?.path !== folder
       if (state.again || retry || moved) {

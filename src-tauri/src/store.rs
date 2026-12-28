@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::items::{add_to_trash, apply_trash, clear_trash, freed_bytes};
 use crate::bin::MovedItem;
-use crate::model::{now_ms, EntryKind, SavedFolder, SavedFolderEntry, SavedScan, StorageChild, StorageItem, Verdict};
+use crate::model::{RootParts, now_ms, EntryKind, SavedFolder, SavedFolderEntry, SavedScan, StorageChild, StorageItem, Verdict};
 
 pub struct Store {
     conn: Connection,
@@ -91,6 +91,10 @@ impl Store {
               limited INTEGER NOT NULL,
               children TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS root_parts (
+                path TEXT PRIMARY KEY,
+                parts TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS moved (
               id INTEGER PRIMARY KEY,
               path TEXT NOT NULL,
@@ -168,6 +172,18 @@ impl Store {
         }
     }
 
+    /// What a shelf row's folder is made of, so a later change inside it needs only that part measured.
+    pub fn save_parts(&self, path: &str, parts: &RootParts) {
+        let Ok(text) = serde_json::to_string(parts) else { return };
+        let _ = self.conn.execute("INSERT OR REPLACE INTO root_parts (path, parts) VALUES (?1, ?2)", params![path, text]);
+    }
+
+    pub fn read_parts(&self) -> Vec<(String, RootParts)> {
+        let Ok(mut statement) = self.conn.prepare("SELECT path, parts FROM root_parts") else { return Vec::new() };
+        let Ok(rows) = statement.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))) else { return Vec::new() };
+        rows.flatten().filter_map(|(path, text)| Some((path, serde_json::from_str(&text).ok()?))).collect()
+    }
+
     pub fn clear_measured_trash(&mut self) {
         let Some(current) = self.read_scan() else { return };
         let items = clear_trash(current.items);
@@ -237,6 +253,7 @@ impl Store {
     // A new scan starts over, so no folder keeps a listing from before it.
     pub fn clear_folders(&mut self) {
         let _ = self.conn.execute("DELETE FROM folder", []);
+        let _ = self.conn.execute("DELETE FROM root_parts", []);
     }
 
     pub fn persist_trash(&mut self, moved: &[TrashedPath]) {

@@ -192,22 +192,21 @@ export function App() {
       setSelectedId(null)
     }
     setShelf(id)
-    if (id === 'other') void systemData.check()
+    if (id === 'other') systemData.checkIfOld()
   }
 
   function openTools(): void {
     setPanel('tools')
     browse.reset()
     setSelectedId(null)
-    // What it found last time shows at once, and is checked again in case a tool ran since.
-    void devTools.check()
+    devTools.checkIfOld()
   }
 
   function openWorktrees(): void {
     setPanel('worktrees')
     browse.reset()
     setSelectedId(null)
-    void worktrees.check()
+    worktrees.checkIfOld()
   }
 
   // From the sidebar, where no dialog is open to show what went wrong.

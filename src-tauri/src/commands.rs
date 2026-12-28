@@ -28,8 +28,15 @@ pub async fn get_volume(state: State<'_, AppState>) -> Result<crate::model::Volu
     if is_demo() {
         return Ok(demo::demo_volume());
     }
-    let _busy = state.activity.begin("volume", None);
-    off_main(read_volume).await?
+    let menubar = state.menubar.clone();
+    // The window reads the disk again often, so only the first reading is worth a line under the shelves.
+    let _busy = (!menubar.has_volume()).then(|| state.activity.begin("volume", None));
+    off_main(move || {
+        let volume = read_volume()?;
+        menubar.note_volume(volume.clone());
+        Ok(volume)
+    })
+    .await?
 }
 
 #[tauri::command(rename = "loadScan")]
@@ -383,7 +390,7 @@ pub async fn remove_worktree(state: State<'_, AppState>, path: Option<serde_json
     let worktrees = state.worktrees.clone();
     let result = off_main(move || worktrees.remove(&path)).await?;
     if let Some(moved) = result.moved.as_deref() {
-        state.scanner.forget_moved(moved);
+        state.scanner.forget_moved(moved, result.bytes);
     }
     Ok(result)
 }

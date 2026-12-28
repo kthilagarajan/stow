@@ -62,6 +62,10 @@ const questions = [
     a: 'Without Full Disk Access, macOS does not let apps see what is in the Bin, so Spaera shows nothing rather than a wrong number. Empty Bin still works.'
   },
   {
+    q: 'I emptied the Bin. Why did free space not grow by as much?',
+    a: 'macOS can take a moment to hand space back. If you use Time Machine, it also keeps local snapshots that hold on to deleted files for about a day. Pick Not sorted on the storage bar to see snapshots under System Data.'
+  },
+  {
     q: 'Does Spaera send anything about my Mac anywhere?',
     a: PLUS_LIVE
       ? 'No. There is no account and no analytics. Spaera reads public release information from GitHub to tell you about new versions. If you pair other machines, Spaera also talks to its relay about those machines, never about this Mac; see What leaves your machines on the Spaera Plus page.'
@@ -250,6 +254,10 @@ const questions = [
         <p>
           <strong>Empty Bin</strong>, at the foot of the sidebar, is the only permanent step. Spaera asks before it does it
           and tells you there is no way back. After that, Recently moved starts empty.
+        </p>
+        <p>
+          Things in the Bin still take up space, so the free space at the top only grows once the Bin is emptied. Spaera
+          reads the disk again after that, on every scan, and when you come back to its window.
         </p>
       </section>
 

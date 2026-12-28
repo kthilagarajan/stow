@@ -1,7 +1,7 @@
 import type { SegmentTotals } from '@shared/segments'
 import type { Place } from '@shared/places'
 import type { ActivityTask, StorageItem, SuggestedFolder } from '@shared/types'
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { EyeOff, Folder, FolderPlus, GitBranch, Plus, Settings, TerminalSquare, Trash2, X } from 'lucide-react'
 import { IconAction } from '@/components/common/ListRow'
 import { Skeleton } from '@/components/common/Skeletons'
@@ -41,10 +41,12 @@ export function ShelfNav({
   places,
   activePlace,
   onPlace,
+  onPlaceMenu,
   onAddPlace,
   onRemovePlace,
   suggestions,
   onSuggestion,
+  onSuggestionMenu,
   onHideSuggestion,
   onHideSuggested,
   onEmptyTrash,
@@ -76,11 +78,13 @@ export function ShelfNav({
   // The sidebar folder open in the middle pane, if any.
   activePlace: string | null
   onPlace: (place: Place) => void
+  onPlaceMenu: (event: MouseEvent, place: Place) => void
   onAddPlace: () => void
   onRemovePlace: (filePath: string) => void
   // Common folders on this Mac that are not in the sidebar yet.
   suggestions: SuggestedFolder[]
   onSuggestion: (folder: SuggestedFolder) => void
+  onSuggestionMenu: (event: MouseEvent, folder: SuggestedFolder) => void
   onHideSuggestion: (filePath: string) => void
   onHideSuggested: () => void
   onEmptyTrash: () => void
@@ -144,7 +148,7 @@ export function ShelfNav({
           ) : (
             <ul className="mt-1 flex flex-col gap-1">
               {places.map((place) => (
-                <li key={place.path} className="group/place relative">
+                <li key={place.path} className="group/place relative" onContextMenu={(event) => onPlaceMenu(event, place)}>
                   <NavButton selected={activePlace === place.path} onClick={() => onPlace(place)} title={place.path}>
                     <span className="text-mist grid size-6 shrink-0 place-items-center" aria-hidden>
                       <Folder className="size-3.5" />
@@ -168,7 +172,7 @@ export function ShelfNav({
               </div>
               <ul className="mt-1 flex flex-col gap-1">
                 {suggestions.slice(0, SIDEBAR_SUGGESTIONS).map((folder) => (
-                  <li key={folder.path} className="group/suggestion relative">
+                  <li key={folder.path} className="group/suggestion relative" onContextMenu={(event) => onSuggestionMenu(event, folder)}>
                     <NavButton selected={false} onClick={() => onSuggestion(folder)} title={`${folder.path}\n${folder.summary}`}>
                       <span className="text-mist/70 grid size-6 shrink-0 place-items-center" aria-hidden>
                         <FolderPlus className="size-3.5" />

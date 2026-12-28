@@ -13,6 +13,7 @@ import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useFileIcons } from '@/hooks/useFileIcons'
+import type { FileMenu } from '@/hooks/useFileMenu'
 import { useLeftAlone } from '@/hooks/useLeftAlone'
 import { canLookInside, diskName, tagFor, type FocusDetail } from '@/lib/browse'
 import { formatBytes } from '@/lib/format'
@@ -29,7 +30,8 @@ export function Inspector({
   actionError,
   onReveal,
   onTrash,
-  onOpen
+  onOpen,
+  menu
 }: {
   item: StorageItem | null
   focus: FocusDetail | null
@@ -38,6 +40,7 @@ export function Inspector({
   onReveal: (filePath: string) => void
   onTrash: (target: TrashTarget) => void
   onOpen: (filePath: string, label: string, summary: string) => void
+  menu: FileMenu
 }) {
   const icons = useFileIcons([item?.path ?? '', ...(item?.children.map((child) => child.path) ?? [])])
   const alone = useLeftAlone()
@@ -124,7 +127,11 @@ export function Inspector({
                 {item.children.map((child) => {
                   const openable = canLookInside(child.path)
                   return (
-                  <li key={child.path} className="rounded-xl bg-fog/80 px-3 py-2 compact:rounded-lg compact:px-2.5 compact:py-1.5">
+                  <li
+                    key={child.path}
+                    className="rounded-xl bg-fog/80 px-3 py-2 compact:rounded-lg compact:px-2.5 compact:py-1.5"
+                    onContextMenu={(event) => menu.show(event, { ...child, title: child.name, canOpen: openable })}
+                  >
                     <div className="flex items-center gap-2">
                       <FileIcon src={icons[child.path]} kind={child.kind ?? (openable ? 'folder' : 'file')} className="size-7" />
                       <span className="min-w-0 flex-1">

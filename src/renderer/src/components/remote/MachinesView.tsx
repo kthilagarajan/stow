@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { ChevronRight, Folder, RefreshCw, Settings2 } from 'lucide-react'
 import type { RemoteMachine, RemotePlace, RemoteScan } from '@shared/remote/protocol'
 import type { SegmentTotals } from '@shared/segments'
@@ -12,7 +12,7 @@ import { formatBytes, formatScannedAt } from '@/lib/format'
 import { OS_LABEL, statusLine } from '@/lib/remote'
 import { verdicts } from '@/lib/verdicts'
 import { cn } from '@/lib/utils'
-import { clearable, type RemoteFocus } from './focus'
+import { clearable, entryTarget, placeTarget, type RemoteFocus, type RemoteTarget } from './focus'
 import { LiveDot, OsIcon } from './icons'
 
 // The middle pane for a paired machine: its places, or what is inside one.
@@ -21,13 +21,16 @@ export function MachinePane({
   machine,
   focus,
   compact,
-  onFocus
+  onFocus,
+  onMenu
 }: {
   remote: Remote
   machine: RemoteMachine
   focus: RemoteFocus
   compact: boolean
   onFocus: (focus: RemoteFocus) => void
+  // `onOpen` is there when the row can be looked inside.
+  onMenu: (event: MouseEvent, target: RemoteTarget, onOpen?: () => void) => void
 }) {
   const view = remote.view(machine.id)
   const place = view.scan?.places.find((entry) => entry.id === focus.placeId) ?? null
@@ -125,6 +128,10 @@ export function MachinePane({
                       selected={focus.picked === entry.path}
                       compact={compact}
                       onClick={() => onFocus({ ...focus, picked: focus.picked === entry.path ? null : entry.path })}
+                      onMenu={(event) => {
+                        onFocus({ ...focus, picked: entry.path })
+                        onMenu(event, entryTarget(machine, place, entry))
+                      }}
                     />
                   ))}
                 </ul>
@@ -144,6 +151,14 @@ export function MachinePane({
                     selected={focus.picked === entry.path}
                     compact={compact}
                     onClick={() => onFocus({ ...focus, picked: focus.picked === entry.path ? null : entry.path })}
+                    onMenu={(event) => {
+                      onFocus({ ...focus, picked: entry.path })
+                      onMenu(
+                        event,
+                        placeTarget(machine, entry),
+                        entry.children.length > 0 ? () => onFocus({ machineId: machine.id, placeId: entry.id, picked: null }) : undefined
+                      )
+                    }}
                     actions={
                       entry.children.length > 0 ? (
                         <IconAction

@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { ContextMenuProvider } from './components/common/ContextMenu'
 import { LeftAloneProvider } from './hooks/useLeftAlone'
 import { applyTheme, storedTheme } from './lib/theme'
 import { trackFocusMode } from './lib/focusMode'
@@ -14,6 +15,8 @@ const root = document.getElementById('root')
 if (root)
   createRoot(root).render(
     <LeftAloneProvider>
-      <App />
+      <ContextMenuProvider>
+        <App />
+      </ContextMenuProvider>
     </LeftAloneProvider>
   )

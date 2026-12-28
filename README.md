@@ -45,6 +45,7 @@ Click **Not sorted** on the storage bar to see the parts of System Data macOS le
 - **Click** a row to see why it is on its shelf, when it was modified, created and last opened, and what is inside.
 - Use a folder's **arrow** to look inside it.
 - **⌘-click** to select several rows. The details pane lists them with their total size and moves them to the Bin together. **⌘A** selects every row that can go and **Esc** clears the selection.
+- **Right-click** a row for the same actions as the details pane: look inside, reveal in Finder, copy the path, ask AI, leave alone or move to the Bin.
 - **⇧⌘G** goes to any folder by path, like Finder's Go to Folder. Outside the usual places, only caches, installers and dependencies can be moved.
 - **Ask AI** builds a prompt about the selected folder and opens it in ChatGPT, Claude, Cursor or Codex, or copies it. Spaera never sends it anywhere itself.
 - **Ready to free**, under the storage bar after a scan, says how much is safe to delete. **Review** lists it all at once: Safe rows ticked, Optional rows for you to decide.

@@ -55,7 +55,8 @@ export function MovedBanner({
   }
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
+    // Sits above the multi-select bar while that is up, so its Move button stays in reach.
+    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex group-has-[[role=toolbar]]/pane:bottom-18 justify-center px-4">
       <div
         role="status"
         aria-live="polite"

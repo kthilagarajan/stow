@@ -8,7 +8,7 @@ import { formatBytes } from '@/lib/format'
 
 export function UpdateDialog({ update, current }: { update: Update; current: string | null }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const { info, phase, progress, error, requested } = update
+  const { info, phase, progress, error, checkError, requested } = update
 
   useEffect(() => {
     const dialog = ref.current
@@ -38,6 +38,13 @@ export function UpdateDialog({ update, current }: { update: Update; current: str
               </h2>
               <Skeleton className="mt-4 h-3 w-56" />
             </div>
+          ) : !info && checkError ? (
+            <>
+              <h2 id="update-title" className="font-display text-[1.35rem] leading-tight tracking-tight">
+                Could not check for updates
+              </h2>
+              <p className="text-mist mt-2 text-sm leading-relaxed">{checkError}</p>
+            </>
           ) : !info ? (
             <>
               <h2 id="update-title" className="font-display text-[1.35rem] leading-tight tracking-tight">
@@ -83,6 +90,12 @@ export function UpdateDialog({ update, current }: { update: Update; current: str
             <button value="cancel" className={buttonVariants({ variant: 'outline' })}>
               {phase === 'downloading' ? 'Hide' : phase === 'ready' ? 'Later' : 'Close'}
             </button>
+            {!info && checkError && phase !== 'checking' && (
+              <button type="button" className={buttonVariants()} onClick={update.request}>
+                <RotateCw aria-hidden />
+                Try again
+              </button>
+            )}
             {info && !info.asset && (
               <button type="button" className={buttonVariants()} onClick={() => void update.openRelease()}>
                 <ExternalLink aria-hidden />

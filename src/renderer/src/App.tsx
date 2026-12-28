@@ -70,8 +70,21 @@ import { binFor, REMOTE_ENABLED, statusLine } from '@/lib/remote'
 import { shelves, type ShelfId } from '@/lib/verdicts'
 
 export function App() {
-  const { available, state, busyPath, emptying, emptyError, dismissEmptyError, reveal, trashMany, emptyTrash, noteMoved, refreshVolumeOnceSettled, rescan } =
-    useStow()
+  const {
+    available,
+    state,
+    busyPath,
+    emptying,
+    emptyError,
+    dismissEmptyError,
+    dismissActionError,
+    reveal,
+    trashMany,
+    emptyTrash,
+    noteMoved,
+    refreshVolumeOnceSettled,
+    rescan
+  } = useStow()
   const browse = useBrowse()
   const update = useUpdate()
   const activity = useActivity()
@@ -167,10 +180,23 @@ export function App() {
   const selected = state.items.find((item) => item.id === selectedId) ?? null
   const progress = state.total > 0 ? Math.min(100, (state.completed / state.total) * 100) : 0
   const trashItem = state.items.find((item) => item.id === 'trash')
-  const openPath = (filePath: string, label?: string, summary?: string) => void browse.open(filePath, label, summary)
+  const openPath = (filePath: string, label?: string, summary?: string) => {
+    dismissActionError()
+    void browse.open(filePath, label, summary)
+  }
   const tool = devTools.tools?.find((entry) => entry.id === toolId) ?? null
   const worktree = worktrees.report?.worktrees.find((entry) => entry.path === worktreePath) ?? null
   const activePlace = !panel && places.some((place) => place.path === browse.stack[0]?.path) ? (browse.stack[0]?.path ?? null) : null
+
+  // The details pane shows what went wrong with its own row. Without one there, it goes under the storage bar.
+  const inspecting = !panel && !(showSystem && !browse.current) && Boolean(group ?? browse.focus ?? selected)
+  const unseenError = (inspecting ? null : state.actionError) ?? (showSystem && !browse.current ? browse.error : null)
+
+  // A new click in the list moves on from what went wrong before. Rows also change on their own after a move, and that must not hide why it failed.
+  function moveOn(): void {
+    if (state.actionError) dismissActionError()
+    if (browse.error) browse.fail(null)
+  }
 
   const showMenu = useContextMenu()
   const fileMenu = useFileMenu({ busyPath, onOpen: openPath, onReveal: (filePath) => void reveal(filePath), onTrash: setTrashTargets })
@@ -225,6 +251,11 @@ export function App() {
     if (!worktrees.report) void worktrees.check()
   }
 
+  // From the sidebar, where no dialog is open to show what went wrong.
+  function visitPlace(filePath: string): void {
+    void goTo(filePath).then((failure) => failure && browse.fail(failure))
+  }
+
   // Resolves to an error to show, or null once the folder is open; either way it lands in the sidebar.
   function goTo(filePath: string): Promise<string | null> {
     setPanel(null)
@@ -264,7 +295,7 @@ export function App() {
 
   async function addFolder(): Promise<void> {
     const picked = await window.stow?.pickFolder()
-    if (picked) await goTo(picked)
+    if (picked) visitPlace(picked)
   }
 
   if (!available) {
@@ -331,6 +362,20 @@ export function App() {
               <StorageWall totals={totals} active={shelf} onSelect={selectShelf} ready={Boolean(state.volume)} compact={compact} />
               {state.done && !state.scanning && <ReadyNote plan={plan} onReview={() => setReviewing(true)} />}
               {state.done && <AccessNote limited={state.limited} />}
+              {unseenError && (
+                <p role="alert" className="text-coral mt-2 flex items-center gap-2 text-sm">
+                  <span className="min-w-0">{unseenError}</span>
+                  <button
+                    type="button"
+                    aria-label="Hide this message"
+                    title="Hide this message"
+                    onClick={moveOn}
+                    className="hover:bg-fog focus-visible:outline-harbor grid size-6 shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                </p>
+              )}
             </>
           )}
         </section>
@@ -359,11 +404,11 @@ export function App() {
               worktreeBytes={worktrees.report ? worktrees.report.worktrees.reduce((sum, entry) => sum + entry.bytes, 0) : null}
               places={places}
               activePlace={activePlace}
-              onPlace={(place) => void goTo(place.path)}
+              onPlace={(place) => visitPlace(place.path)}
               onPlaceMenu={(event, place) =>
                 showMenu(event, place.name, [
                   [
-                    { label: 'Open', icon: FolderOpen, onSelect: () => void goTo(place.path) },
+                    { label: 'Open', icon: FolderOpen, onSelect: () => visitPlace(place.path) },
                     // Rust only reveals what this window has measured, and an unopened folder may not be.
                     ...(place.path === activePlace ? [revealAction(() => void reveal(place.path))] : []),
                     copyPathAction(place.path)
@@ -374,10 +419,10 @@ export function App() {
               onAddPlace={() => void addFolder()}
               onRemovePlace={removePlace}
               suggestions={sidebar.shown.suggested ? suggestions : []}
-              onSuggestion={(folder) => void goTo(folder.path)}
+              onSuggestion={(folder) => visitPlace(folder.path)}
               onSuggestionMenu={(event, folder) =>
                 showMenu(event, folder.name, [
-                  [{ label: 'Open', icon: FolderOpen, onSelect: () => void goTo(folder.path) }, copyPathAction(folder.path)],
+                  [{ label: 'Open', icon: FolderOpen, onSelect: () => visitPlace(folder.path) }, copyPathAction(folder.path)],
                   [{ label: 'Stop suggesting', icon: X, onSelect: () => hideSuggestion(folder.path) }]
                 ])
               }
@@ -387,7 +432,7 @@ export function App() {
               onSettings={() => openSettings()}
             />
           )}
-          <main className="bg-sheet relative flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
+          <main onClickCapture={moveOn} className="group/pane bg-sheet relative flex min-h-0 min-w-0 flex-col rounded-2xl compact:rounded-xl">
             {machine ? (
               <MachinePane
                 remote={remote}

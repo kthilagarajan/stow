@@ -69,6 +69,8 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
             _ => return,
         };
         if let Some(window) = app.get_webview_window("main") {
+            // Both open a dialog, which nobody would see in a window closed into the menu bar.
+            crate::menubar::show_main(app);
             let _ = window.emit(name, ());
         }
     });

@@ -300,7 +300,7 @@ impl Claude {
             "move_to_bin" => self.move_to_bin(&state, arguments).await,
             "put_back" => {
                 let Some(ids) = arguments.get("ids").and_then(Value::as_array) else { return tool_error("Pass ids from list_recently_moved.") };
-                let ids: Vec<i64> = ids.iter().filter_map(Value::as_i64).take(200).collect();
+                let ids: Vec<i64> = ids.iter().filter_map(Value::as_i64).take(crate::scanner::MOVE_AT_ONCE).collect();
                 if ids.is_empty() {
                     return tool_error("Pass ids from list_recently_moved.");
                 }

@@ -16,6 +16,8 @@ export function useBrowse() {
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const progress = useRef(new Map<string, FolderProgress>())
+  // Counts every move between folders, so a slow answer cannot reopen a folder the person already left.
+  const visit = useRef(0)
   const current = stack.at(-1) ?? null
 
   useEffect(() => {
@@ -38,11 +40,13 @@ export function useBrowse() {
 
   async function open(filePath: string, label?: string, summary?: string): Promise<void> {
     if (!filePath || !canLookInside(filePath) || !window.stow) return
+    const mine = ++visit.current
     setOpening(true)
     setError(null)
     setPicked(null)
     try {
       const result = await window.stow.openFolder(filePath)
+      if (mine !== visit.current) return
       if (!result.ok) {
         setError(result.error)
         return
@@ -60,29 +64,33 @@ export function useBrowse() {
         return frames.map((entry) => paint(entry, progress.current))
       })
     } finally {
-      setOpening(false)
+      if (mine === visit.current) setOpening(false)
     }
   }
 
   // Resolves to an error message, or null once the folder is showing. `onOpened` gets the folder as it is on disk.
   async function goTo(filePath: string, onOpened?: (place: Place) => void): Promise<string | null> {
     if (!window.stow) return 'Open this window from the Spaera app.'
+    const mine = ++visit.current
     setOpening(true)
     setError(null)
     setPicked(null)
     try {
       const result = await window.stow.goTo(filePath)
+      if (mine !== visit.current) return null
       if (!result.ok) return result.error
       setStack([paint({ ...result.listing, label: result.listing.name }, progress.current)])
       onOpened?.({ path: result.listing.path, name: result.listing.name })
       return null
     } finally {
-      setOpening(false)
+      if (mine === visit.current) setOpening(false)
     }
   }
 
   // -1 goes back to the shelf. A folder crumb pulls the sizes collected while it was out of view.
   function crumb(index: number): void {
+    visit.current++
+    setOpening(false)
     setPicked(null)
     setError(null)
     if (index < 0) {
@@ -105,6 +113,8 @@ export function useBrowse() {
   }
 
   function reset(): void {
+    visit.current++
+    setOpening(false)
     progress.current.clear()
     setStack([])
     setPicked(null)
@@ -118,7 +128,7 @@ export function useBrowse() {
     )
   }
 
-  return { stack, current, picked, opening, error, open, goTo, crumb, reset, forget, pick: setPicked, focus: focusFor(picked, current) }
+  return { stack, current, picked, opening, error, open, goTo, crumb, reset, forget, fail: setError, pick: setPicked, focus: focusFor(picked, current) }
 }
 
 // What the details pane shows while browsing: the picked row, or else the folder being browsed.

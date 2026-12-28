@@ -11,6 +11,7 @@ export function useUpdate() {
   const [phase, setPhase] = useState<UpdatePhase>('idle')
   const [progress, setProgress] = useState<UpdateProgress | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [checkError, setCheckError] = useState<string | null>(null)
   // True when the person asked from the menu, so "you're up to date" is worth saying.
   const [requested, setRequested] = useState(false)
 
@@ -18,9 +19,15 @@ export function useUpdate() {
     const api = window.stow
     if (!api) return
     setPhase((current) => (current === 'downloading' || current === 'ready' || current === 'installing' ? current : 'checking'))
-    const found = await api.checkUpdate()
-    setInfo(found)
-    setPhase((current) => (current === 'checking' ? 'idle' : current))
+    setCheckError(null)
+    try {
+      setInfo(await api.checkUpdate())
+    } catch (error: unknown) {
+      // An update found earlier is still there, so only the failed check is noted.
+      setCheckError(typeof error === 'string' ? error : 'Spaera could not check for updates. Try again in a moment.')
+    } finally {
+      setPhase((current) => (current === 'checking' ? 'idle' : current))
+    }
   }
 
   useEffect(() => {
@@ -74,6 +81,7 @@ export function useUpdate() {
     phase,
     progress,
     error,
+    checkError,
     requested,
     request: () => {
       setRequested(true)

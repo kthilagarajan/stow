@@ -1,7 +1,7 @@
 ---
 import Frame from '../components/Frame.astro'
 import Base from '../layouts/Base.astro'
-import { MACHINES, PLUS_LIVE, PRICE_YEARLY, TRIAL_DAYS } from '../lib/plus'
+import { MACHINES, PLUS_CARD, PLUS_LIVE, PRICE_YEARLY, TRIAL_DAYS } from '../lib/plus'
 
 const repo = 'https://github.com/kthilagarajan/stow'
 const base = import.meta.env.BASE_URL
@@ -383,7 +383,7 @@ const faqLd = {
     </section>
 
     {
-      PLUS_LIVE && (
+      PLUS_LIVE && PLUS_CARD && (
         <section class="mx-auto max-w-6xl px-5 pt-28 sm:pt-36" aria-labelledby="plus-title">
           <div class="reveal plus-card grid items-center gap-8 rounded-[2rem] p-8 sm:p-12 lg:grid-cols-[1.3fr_1fr]">
             <div>

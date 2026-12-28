@@ -31,6 +31,7 @@ import { MachineSwitcher } from '@/components/remote/MachineSwitcher'
 import { canMove, NO_FOCUS, type RemoteFocus, type RemoteTarget } from '@/components/remote/focus'
 import { PairDialog } from '@/components/remote/PairDialog'
 import { RemoteTrashDialog } from '@/components/remote/RemoteTrashDialog'
+import { ClaudeSettings } from '@/components/settings/ClaudeSettings'
 import { LeftAloneSettings } from '@/components/settings/LeftAloneSettings'
 import { MenuBarSettings } from '@/components/settings/MenuBarSettings'
 import { SettingsDialog, type Pane } from '@/components/settings/SettingsDialog'
@@ -45,6 +46,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useActivity } from '@/hooks/useActivity'
 import { useAutoScan } from '@/hooks/useAutoScan'
+import { useClaudeRequest } from '@/hooks/useClaude'
 import { useBrowse } from '@/hooks/useBrowse'
 import { useDevTools } from '@/hooks/useDevTools'
 import { copyPathAction, revealAction, useFileMenu } from '@/hooks/useFileMenu'
@@ -68,7 +70,8 @@ import { binFor, REMOTE_ENABLED, statusLine } from '@/lib/remote'
 import { shelves, type ShelfId } from '@/lib/verdicts'
 
 export function App() {
-  const { available, state, busyPath, emptying, emptyError, dismissEmptyError, reveal, trashMany, emptyTrash, rescan } = useStow()
+  const { available, state, busyPath, emptying, emptyError, dismissEmptyError, reveal, trashMany, emptyTrash, noteMoved, refreshVolumeOnceSettled, rescan } =
+    useStow()
   const browse = useBrowse()
   const update = useUpdate()
   const activity = useActivity()
@@ -79,6 +82,7 @@ export function App() {
   const [systemPartId, setSystemPartId] = useState<string | null>(null)
   const [lastMove, setLastMove] = useState<LastMove | null>(null)
   const alone = useLeftAlone()
+  const claude = useClaudeRequest()
   const [reviewing, setReviewing] = useState(false)
   const [menuBar, setMenuBar] = useMenuBar()
   const { places, suggestions, add: addPlace, remove: removePlace, hideSuggestion } = usePlaces()
@@ -173,13 +177,27 @@ export function App() {
 
   const dismissMove = useCallback(() => setLastMove(null), [])
 
-  function moveToBin(targets: TrashTarget[]): void {
-    if (targets.length === 0) return
-    void trashMany(targets).then((result) => {
-      if (result.trashed.length === 0) return
+  async function moveToBin(targets: TrashTarget[]): Promise<{ trashed: string[]; moved: number[]; bytes: number }> {
+    if (targets.length === 0) return { trashed: [], moved: [], bytes: 0 }
+    const result = await trashMany(targets)
+    if (result.trashed.length > 0) {
       browse.forget(result.trashed)
       setLastMove({ ids: result.moved, count: result.trashed.length, bytes: result.bytes, at: Date.now() })
-    })
+    }
+    return result
+  }
+
+  // Claude's request goes through the same dialog and the same move as the person's own, so every check and warning holds.
+  function answerClaude(approved: boolean): void {
+    const request = claude.request
+    if (!request) return
+    if (!approved) {
+      claude.answer(request.id, { approved: false, trashed: [], moved: [], bytes: 0 })
+      return
+    }
+    void moveToBin(request.targets)
+      .then((result) => claude.answer(request.id, { approved: true, ...result }))
+      .catch(() => claude.answer(request.id, { approved: true, trashed: [], moved: [], bytes: 0, error: 'Spaera could not move them.' }))
   }
 
   function selectShelf(id: ShelfId): void {
@@ -490,6 +508,7 @@ export function App() {
               <MovedBanner
                 move={lastMove}
                 onPutBack={moved.putBack}
+                onEmpty={() => setConfirmEmpty(true)}
                 onScan={() => {
                   setLastMove(null)
                   rescan()
@@ -577,6 +596,7 @@ export function App() {
         moved={<RecentlyMoved items={moved.items} putting={moved.putting} onRefresh={moved.refresh} onPutBack={moved.putBack} onScan={rescan} />}
         leftAlone={<LeftAloneSettings />}
         menuBar={<MenuBarSettings prefs={menuBar} onChange={setMenuBar} />}
+        claude={<ClaudeSettings />}
         machines={REMOTE_ENABLED ? <MachinesSettings remote={remote} onPair={openPairing} /> : undefined}
       />
       {REMOTE_ENABLED && (
@@ -618,7 +638,10 @@ export function App() {
         onConfirm={() => {
           const id = confirmTool
           setConfirmTool(null)
-          if (id) void devTools.clean(id)
+          if (!id) return
+          void devTools.clean(id).then((cleaned) => {
+            if (cleaned) refreshVolumeOnceSettled()
+          })
         }}
       />
       <RemoveWorktreeDialog
@@ -628,9 +651,10 @@ export function App() {
           const target = confirmWorktree
           setConfirmWorktree(null)
           if (!target) return
-          void worktrees.remove(target).then((removed) => {
-            if (removed) {
+          void worktrees.remove(target).then((bytes) => {
+            if (bytes !== null) {
               setWorktreePath(null)
+              if (bytes > 0) noteMoved(target, bytes)
               browse.forget([target])
             }
           })
@@ -655,7 +679,7 @@ export function App() {
         onCancel={() => setReviewing(false)}
         onConfirm={(targets) => {
           setReviewing(false)
-          moveToBin(targets)
+          void moveToBin(targets)
         }}
       />
       <TrashDialog
@@ -664,8 +688,14 @@ export function App() {
         onConfirm={() => {
           const targets = trashTargets
           setTrashTargets(null)
-          if (targets) moveToBin(targets)
+          if (targets) void moveToBin(targets)
         }}
+      />
+      <TrashDialog
+        targets={claude.request?.targets ?? null}
+        asker={claude.request ? { name: 'Claude', reason: claude.request.reason } : undefined}
+        onCancel={() => answerClaude(false)}
+        onConfirm={() => answerClaude(true)}
       />
     </TooltipProvider>
   )

@@ -408,6 +408,17 @@ impl Scanner {
         }
     }
 
+    /// Whether Claude may ask about this path: what Move to Bin would allow, less anything Spaera does not recognise. Moves nothing.
+    pub fn bin_candidate(&self, file_path: &str) -> Result<(Verdict, Option<u64>), String> {
+        let approved = self.approve(file_path)?;
+        let inner = lock(&self.shared.inner);
+        let record = guard::lookup_record(&inner.registry, file_path).or_else(|| guard::lookup_record(&inner.registry, &approved.real));
+        match record {
+            Some(record) if record.verdict != Verdict::Keep => Ok((record.verdict, approved.bytes)),
+            _ => Err("Spaera does not recognise this, so only the person can choose to move it, in Spaera.".to_string()),
+        }
+    }
+
     fn approve(&self, file_path: &str) -> Result<Approved, String> {
         let Some(real) = real_path(file_path) else {
             return Err("That path is no longer there.".to_string());
@@ -506,10 +517,14 @@ impl Scanner {
     }
 
     /// Something else moved this folder to the Bin, such as a worktree removal, so its measured rows go too.
-    pub fn forget_moved(&self, real_path: &str) {
-        let mut inner = lock(&self.shared.inner);
-        forget(&mut inner, &self.shared.db, real_path);
-        inner.removed.insert(real_path.to_string());
+    pub fn forget_moved(&self, real_path: &str, bytes: u64) {
+        {
+            let mut inner = lock(&self.shared.inner);
+            forget(&mut inner, &self.shared.db, real_path);
+            inner.removed.insert(real_path.to_string());
+        }
+        let moved = vec![TrashedPath { path: real_path.to_string(), bytes }];
+        self.shared.db.write(move |store| store.persist_trash(&moved));
     }
 
     pub async fn trash(&self, file_path: &str) -> TrashResult {
